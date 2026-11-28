@@ -485,9 +485,9 @@
     <!-- --------------------------------------------------------------------- -->
     <!-- VIEW 1: PROYECCIÓN, LETRAS & FONDOS DINÁMICOS                         -->
     <!-- --------------------------------------------------------------------- -->
-    <div id="viewLetras" class="w-full h-full flex flex-col md:flex-row p-3 gap-3 overflow-hidden">
+    <div id="viewLetras" class="w-full h-full flex flex-col xl:flex-row p-2.5 sm:p-3 gap-2.5 sm:gap-3 overflow-y-auto xl:overflow-hidden">
       <!-- Column A: Unified Library & Minuto a Minuto Sidebar -->
-      <section class="w-full md:w-80 bg-[#0d131f] border border-slate-800/80 rounded-xl flex flex-col overflow-hidden shrink-0 shadow-lg">
+      <section class="w-full xl:w-80 bg-[#0d131f] border border-slate-800/80 rounded-xl flex flex-col overflow-hidden shrink-0 shadow-lg min-h-[260px] xl:min-h-0">
         <!-- Header: Servicio de Hoy (Setlist Activo del Culto) -->
         <div class="p-3 border-b border-slate-800 bg-slate-900/80 flex items-center justify-between shrink-0 select-none">
           <div class="flex items-center gap-2">
@@ -573,7 +573,7 @@
         </section>
 
       <!-- Column B: Slide Deck & Master Rundown Dashboard -->
-      <section class="flex-1 bg-[#0d131f] border border-slate-800/80 rounded-xl flex flex-col overflow-hidden shadow-lg relative">
+      <section class="flex-1 min-w-0 bg-[#0d131f] border border-slate-800/80 rounded-xl flex flex-col overflow-hidden shadow-lg relative min-h-[420px] xl:min-h-0">
         
         <!-- 1. SLIDES VIEW CONTAINER (STANDARD PRESENTATION MODE) -->
         <div id="viewLetrasSlidesContainer" class="flex-1 flex flex-col overflow-hidden">
@@ -682,7 +682,7 @@
         </section>
 
       <!-- Column C: Multi-Monitor Outputs Live Preview -->
-      <section class="w-full md:w-80 bg-[#0d131f] border border-slate-800/80 rounded-xl flex flex-col p-3 gap-3 shrink-0 shadow-lg overflow-y-auto max-h-full">
+      <section class="w-full xl:w-80 bg-[#0d131f] border border-slate-800/80 rounded-xl flex flex-col p-3 gap-3 shrink-0 shadow-lg overflow-y-auto max-h-full min-h-[300px] xl:min-h-0">
         <span class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
           <i data-lucide="tv-2" class="w-4 h-4 text-emerald-400"></i>
           Monitores de Salida
@@ -3815,7 +3815,7 @@ Te adoraré, te adoraré..."
   <!-- ========================================================================= -->
   <!-- SAAS LOGIN SCREEN (STRICT MULTI-TENANT COMMERCIAL ISOLATION)              -->
   <!-- ========================================================================= -->
-  <div id="loginScreen" class="fixed inset-0 z-[100] bg-[#070b12] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+  <div id="loginScreen" class="hidden fixed inset-0 z-[100] bg-[#070b12] flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
     <!-- Glowing Background Ambience -->
     <div class="absolute -top-40 -left-40 w-96 h-96 bg-sky-500/10 rounded-full blur-3xl pointer-events-none"></div>
     <div class="absolute -bottom-40 -right-40 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
@@ -8983,7 +8983,12 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       } catch (e) {
         console.warn('Session parse error:', e);
       }
-      // Sin sesión válida: permanecer en pantalla de autenticación segura (cero auto-login a cuentas ajenas)
+      // Sin sesión previa guardada: auto-iniciar sesión en la sede local Hebrón para que el operador NUNCA quede bloqueado
+      const defaultAcc = resolveAccount('hebron', 'admin') || resolveAccount('gdl', 'admin') || resolveAccount('admin', 'admin');
+      if (defaultAcc) {
+        applyTenantSession(defaultAcc, false);
+        return;
+      }
       showLoginScreen();
     }
 
@@ -20974,9 +20979,12 @@ Pues resucitaste, Rey`
       }).catch(() => {});
     }
 
+    let isStudioCamPolling = false;
     function startStudioCamSignalingEngine() {
       if (studioCamPollInterval) clearInterval(studioCamPollInterval);
       studioCamPollInterval = setInterval(async () => {
+        if (isStudioCamPolling) return;
+        isStudioCamPolling = true;
         try {
           const res = await fetch(`/api/cam/poll?from=studio&church=${encodeURIComponent(getActiveChurchId())}`);
           if (res.ok) {
@@ -21005,7 +21013,10 @@ Pues resucitaste, Rey`
               }
             }
           }
-        } catch (e) {}
+        } catch (e) {
+        } finally {
+          isStudioCamPolling = false;
+        }
       }, 1000);
     }
 
