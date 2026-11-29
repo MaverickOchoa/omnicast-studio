@@ -1820,6 +1820,28 @@ const requestHandler = (req, res) => {
         });
 
         console.log(`[OmniCast Video Upload] Saved ${finalFilename} (${sizeMb} MB) -> ${videoUrl}`);
+        if (ext === '.mp4' && hasFfmpeg()) {
+          try {
+            const ffPath = getFfmpegPath();
+            const fastTempPath = `${destPath}.faststart.mp4`;
+            const ffRemux = spawn(ffPath, ['-y', '-i', destPath, '-c', 'copy', '-movflags', '+faststart', fastTempPath], { stdio: 'ignore' });
+            ffRemux.on('close', (code) => {
+              try {
+                if (code === 0 && fs.existsSync(fastTempPath) && fs.statSync(fastTempPath).size > 0) {
+                  fs.renameSync(fastTempPath, destPath);
+                  console.log(`[OmniCast Video Upload] Applied +faststart moov optimization to ${finalFilename}`);
+                } else if (fs.existsSync(fastTempPath)) {
+                  fs.unlinkSync(fastTempPath);
+                }
+              } catch (remuxErr) {
+                try { if (fs.existsSync(fastTempPath)) fs.unlinkSync(fastTempPath); } catch (e) {}
+              }
+            });
+            ffRemux.on('error', () => {
+              try { if (fs.existsSync(fastTempPath)) fs.unlinkSync(fastTempPath); } catch (e) {}
+            });
+          } catch (e) {}
+        }
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
           success: true,

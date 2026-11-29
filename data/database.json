@@ -1,6 +1,25 @@
 {
   "libraryItems": [
     {
+      "id": "media-1795913413679",
+      "category": "medios",
+      "isImage": true,
+      "imageUrl": "/uploads/images/1795913413408_20261121_134451_0000.png",
+      "filename": "1795913413408_20261121_134451_0000.png",
+      "title": "20261121 134451 0000",
+      "author": "Fondo Personalizado • Imagen HD",
+      "scope": "📍 SEDE LOCAL",
+      "targetOrgId": "org-imec",
+      "targetChurchId": "church-hebron",
+      "slides": [
+        {
+          "text": "20261121 134451 0000",
+          "subText": "Fondo / Imagen HD • Listo para Proyectar",
+          "badge": "🖼️ IMAGEN HD"
+        }
+      ]
+    },
+    {
       "id": "media-1795349162149",
       "category": "medios",
       "isImage": true,
@@ -354,7 +373,7 @@
       "duration": 60,
       "durationFormatted": "01:00",
       "priority": "alta",
-      "targetOrgId": "org-alianza",
+      "targetOrgId": "org-imec",
       "scope": "👑 OFICIAL RED (Alianza Cristiana)",
       "expiresAt": "2026-11-23T16:01:48.340Z",
       "createdAt": "2026-10-24T16:02:50.477Z",
@@ -367,7 +386,8 @@
       ],
       "videoUrl": "/uploads/videos/1792857708345_Count_down_hebron.mp4",
       "filename": "1792857708345_Count_down_hebron.mp4",
-      "sizeMb": "11.4"
+      "sizeMb": "11.4",
+      "targetChurchId": "church-hebron"
     },
     {
       "id": "bible-chapter-1792855630979",
@@ -648,7 +668,8 @@
           "badge": "🎬 VIDEO HD"
         }
       ],
-      "targetOrgId": "org-alianza"
+      "targetOrgId": "org-imec",
+      "targetChurchId": "church-hebron"
     },
     {
       "id": "song-1",
@@ -875,7 +896,8 @@
       "duration": 6,
       "durationFormatted": "00:06",
       "sizeMb": "1.3",
-      "targetOrgId": "org-alianza"
+      "targetOrgId": "org-imec",
+      "targetChurchId": "church-hebron"
     },
     {
       "id": "vid-org-1792856878226",
@@ -893,7 +915,8 @@
       "videoUrl": "/uploads/videos/1792857708345_Count_down_hebron.mp4",
       "duration": 60,
       "durationFormatted": "01:00",
-      "targetOrgId": "org-alianza"
+      "targetOrgId": "org-imec",
+      "targetChurchId": "church-hebron"
     },
     {
       "id": "media-1793012844447",
