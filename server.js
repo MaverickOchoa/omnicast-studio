@@ -2257,7 +2257,7 @@ const requestHandler = (req, res) => {
       return;
     }
 
-    const isMedia = /\.(mp4|webm|mov|mkv|mp3|wav|ogg)$/i.test(ext);
+    const isMedia = /\.(mp4|webm|mov|mkv|mp3|wav|ogg|png|jpe?g|webp|gif|svg)$/i.test(ext);
     const headers = {
       'Content-Type': contentType,
       'Content-Length': stats.size,
