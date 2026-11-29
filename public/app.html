@@ -3107,7 +3107,7 @@ Te adoraré, te adoraré..."
         <div class="flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
           <div class="relative w-full sm:w-80">
             <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
-            <input type="text" id="catalogVideosSearchInput" placeholder="Buscar video por título..." oninput="renderCatalogVideos()"
+            <input type="text" id="catalogVideosSearchInput" placeholder="Buscar video o pegar liga de YouTube aquí..." oninput="renderCatalogVideos()"
                    class="w-full bg-slate-950 border border-slate-700 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-sky-500 transition">
           </div>
           <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
@@ -3508,19 +3508,44 @@ Te adoraré, te adoraré..."
         </button>
       </div>
 
+      <!-- Prominent YouTube / Direct URL Quick Paste -->
+      <div class="p-3.5 rounded-xl bg-gradient-to-r from-red-950/35 via-slate-900/90 to-slate-900 border border-red-500/35 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <label class="text-[11px] font-bold text-red-300 uppercase flex items-center gap-1.5">
+            <span>▶️ Pegar Liga de YouTube o URL Directa (.mp4)</span>
+          </label>
+          <span id="directVideoUrlDetectBadge" class="hidden text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">▶️ YouTube</span>
+        </div>
+        <input type="text" id="uploadVideoDirectUrl" oninput="handleDirectVideoUrlInput(this.value)" placeholder="Pega aquí: https://www.youtube.com/watch?v=... o https://youtu.be/..."
+               class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-red-500">
+        <!-- YouTube Visual Preview Card -->
+        <div id="youtubeDetectPreviewCard" class="hidden rounded-xl bg-slate-950 border border-emerald-500/40 p-2.5 flex items-center gap-3">
+          <img id="youtubeDetectThumbImg" src="" alt="Miniatura YouTube" class="w-28 aspect-video rounded-lg object-cover bg-black border border-slate-800 shrink-0">
+          <div class="flex-1 min-w-0 space-y-0.5">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                ✓ Video de YouTube reconocido (MP4 + Audio Estéreo)
+              </span>
+            </div>
+            <p id="youtubeDetectTitleText" class="text-xs font-bold text-white truncate">Cargando título de YouTube...</p>
+            <p id="youtubeDetectAuthorText" class="text-[10px] text-slate-400 truncate">YouTube</p>
+          </div>
+        </div>
+      </div>
+
       <!-- Drop Zone for Video File -->
       <div id="videoUploadDropZone"
            ondragover="event.preventDefault(); this.classList.add('border-rose-500', 'bg-rose-500/10')"
            ondragleave="event.preventDefault(); this.classList.remove('border-rose-500', 'bg-rose-500/10')"
            ondrop="handleVideoFileDrop(event)"
            onclick="document.getElementById('videoFileInput').click()"
-           class="border-2 border-dashed border-slate-700 hover:border-rose-500/60 rounded-xl p-5 text-center cursor-pointer transition bg-slate-900/60 hover:bg-rose-500/5 flex flex-col items-center gap-2">
+           class="border-2 border-dashed border-slate-700 hover:border-rose-500/60 rounded-xl p-4 text-center cursor-pointer transition bg-slate-900/60 hover:bg-rose-500/5 flex flex-col items-center gap-2">
         <input type="file" id="videoFileInput" class="hidden" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.mkv" onchange="handleVideoFileSelect(event)">
-        <div class="w-11 h-11 rounded-full bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
-          <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+        <div class="w-10 h-10 rounded-full bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
+          <i data-lucide="upload-cloud" class="w-5 h-5"></i>
         </div>
         <div>
-          <p id="videoDropZoneLabel" class="text-xs font-bold text-white">Haz clic aquí o arrastra tu archivo de video (.mp4, .webm, .mov)</p>
+          <p id="videoDropZoneLabel" class="text-xs font-bold text-white">O haz clic aquí / arrastra un archivo desde tu PC (.mp4, .webm, .mov)</p>
           <p id="videoDropZoneSub" class="text-[11px] text-slate-400 mt-0.5">El video se guardará en <code class="text-rose-300">public/uploads/videos/</code> y quedará listo en Biblioteca y Capa 3</p>
         </div>
       </div>
@@ -3541,7 +3566,7 @@ Te adoraré, te adoraré..."
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
         <div class="md:col-span-2">
           <label class="text-[10px] font-bold text-slate-400 uppercase block mb-1">Título del Video *</label>
-          <input type="text" id="uploadVideoTitle" placeholder="Ej: Anuncios de la Semana / Video Bienvenida"
+          <input type="text" id="uploadVideoTitle" oninput="handleUploadVideoTitleInput(this.value)" placeholder="Ej: Anuncios de la Semana / Video Bienvenida (se llena automático con YouTube)"
                  class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500 font-semibold">
         </div>
         <div>
@@ -3551,15 +3576,6 @@ Te adoraré, te adoraré..."
             <option value="👑 OFICIAL NACIONAL">👑 Oficial Nacional</option>
           </select>
         </div>
-      </div>
-
-      <div>
-        <div class="flex items-center justify-between mb-1">
-          <label class="block text-[10px] font-bold text-slate-400 uppercase">Opcional: Liga de YouTube o URL Directa (.mp4) si no subes archivo desde tu PC</label>
-          <span id="directVideoUrlDetectBadge" class="hidden text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/30">▶️ YouTube</span>
-        </div>
-        <input type="text" id="uploadVideoDirectUrl" oninput="handleDirectVideoUrlInput(this.value)" placeholder="Ej: https://www.youtube.com/watch?v=... o https://ejemplo.com/video.mp4"
-               class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-300 font-mono focus:outline-none focus:border-rose-500">
       </div>
 
       <!-- Progress Bar -->
@@ -11507,13 +11523,122 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       renderCatalogVideos();
     }
 
+    async function quickImportYouTubeFromCatalog(rawUrl, goToLive = false) {
+      const ytId = extractYouTubeId(rawUrl);
+      if (!ytId) return;
+      const tEl = document.getElementById(`catalogYtQuickTitle_${ytId}`);
+      const resolvedTitle = (tEl && tEl.textContent && !tEl.textContent.startsWith('Video YouTube ('))
+        ? tEl.textContent.trim()
+        : `Video YouTube (${ytId})`;
+
+      const currentOrgId = (typeof currentAccount !== 'undefined' && currentAccount && currentAccount.orgId) ? currentAccount.orgId : null;
+      const currentChurchId = (typeof currentAccount !== 'undefined' && currentAccount && !currentAccount.isOrgAdmin && !currentAccount.isSuperAdmin) ? (currentAccount.churchId || currentAccount.id) : null;
+
+      showToast('⏳ Extrayendo video y audio MP4 de YouTube...', '🎬');
+      try {
+        const res = await fetch('/api/youtube/import', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(currentOrgId ? { 'X-Org-Id': currentOrgId } : {}),
+            ...(currentChurchId ? { 'X-Church-Id': currentChurchId } : {})
+          },
+          body: JSON.stringify({
+            url: rawUrl,
+            ytId,
+            title: resolvedTitle,
+            scope: '📍 SEDE LOCAL',
+            targetOrgId: currentOrgId,
+            targetChurchId: currentChurchId
+          })
+        });
+        const resp = await res.json();
+        if (res.ok && resp.success) {
+          if (Array.isArray(resp.libraryItems)) {
+            libraryItems.splice(0, libraryItems.length, ...resp.libraryItems);
+          } else if (resp.item) {
+            libraryItems.unshift(resp.item);
+          }
+          if (Array.isArray(resp.layer3Videos)) {
+            layer3Videos = resp.layer3Videos;
+          }
+          const createdId = resp.item ? resp.item.id : (libraryItems[0] ? libraryItems[0].id : null);
+          if (createdId && !serviceItemIds.includes(createdId)) {
+            serviceItemIds.unshift(createdId);
+            saveServiceItems();
+          }
+          const searchIn = document.getElementById('catalogVideosSearchInput');
+          if (searchIn) searchIn.value = '';
+          renderSongsList();
+          renderSlidesGrid();
+          renderLayer3VideoShots();
+          renderCatalogVideos();
+          if (goToLive && createdId) {
+            closeMediaCatalogModal();
+            switchAtemTab('letras');
+            selectItem(createdId);
+            showToast(`⚡ Video de YouTube "${resolvedTitle}" proyectado con audio`, '🎬');
+          } else {
+            showToast(`✓ YouTube "${resolvedTitle}" importado al Servicio y Catálogo`, '🎬');
+          }
+        } else {
+          showToast(`⚠️ Error importando video: ${resp.error || 'Desconocido'}`, '⚠️');
+        }
+      } catch (e) {
+        showToast('⚠️ Error de red conectando con YouTube', '⚠️');
+      }
+    }
+
     function renderCatalogVideos() {
       const grid = document.getElementById('catalogVideosGrid');
       if (!grid) return;
       grid.innerHTML = '';
 
       const searchIn = document.getElementById('catalogVideosSearchInput');
-      const q = (searchIn ? searchIn.value : '').toLowerCase().trim();
+      const rawSearch = (searchIn ? searchIn.value : '').trim();
+      const q = rawSearch.toLowerCase();
+      const detectedYtId = (typeof extractYouTubeId === 'function') ? extractYouTubeId(rawSearch) : null;
+
+      if (detectedYtId) {
+        const safeUrlArg = rawSearch.replace(/'/g, "\\'");
+        const ytCard = document.createElement('div');
+        ytCard.id = 'catalogYtQuickCard';
+        ytCard.className = 'col-span-full rounded-xl border-2 border-red-500/50 bg-gradient-to-r from-red-950/35 via-slate-900 to-slate-950 p-3 flex flex-col sm:flex-row items-center gap-3 shadow-lg';
+        ytCard.innerHTML = `
+          <img src="/api/proxy/yt-thumb?id=${detectedYtId}" alt="YouTube" class="w-36 aspect-video rounded-lg object-cover bg-black border border-slate-800 shrink-0">
+          <div class="flex-1 min-w-0 space-y-1 text-center sm:text-left">
+            <div class="flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                ✓ Liga de YouTube reconocida (${detectedYtId})
+              </span>
+              <span class="text-[10px] font-mono text-sky-300 bg-sky-500/10 px-2 py-0.5 rounded border border-sky-500/25">
+                MP4 + Audio Estéreo
+              </span>
+            </div>
+            <h4 id="catalogYtQuickTitle_${detectedYtId}" class="text-xs font-bold text-white truncate">Video YouTube (${detectedYtId})</h4>
+            <p id="catalogYtQuickAuthor_${detectedYtId}" class="text-[10px] text-slate-400 truncate">Se extraerá con video HD y audio real hacia Proyector y Transmisión</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" onclick="quickImportYouTubeFromCatalog('${safeUrlArg}', false)" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center gap-1 transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>+ Importar al Servicio</span>
+            </button>
+            <button type="button" onclick="quickImportYouTubeFromCatalog('${safeUrlArg}', true)" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white text-xs font-black flex items-center gap-1 shadow transition">
+              <i data-lucide="play" class="w-3.5 h-3.5"></i>
+              <span>⚡ Importar y Proyectar</span>
+            </button>
+          </div>
+        `;
+        grid.appendChild(ytCard);
+        fetch(`/api/youtube/oembed?id=${encodeURIComponent(detectedYtId)}`).then(r => r.ok ? r.json() : null).then(info => {
+          if (info && info.title) {
+            const tEl = document.getElementById(`catalogYtQuickTitle_${detectedYtId}`);
+            const aEl = document.getElementById(`catalogYtQuickAuthor_${detectedYtId}`);
+            if (tEl) tEl.textContent = info.title;
+            if (aEl && info.author_name) aEl.textContent = `${info.author_name} • Video HD + Audio Estéreo listo para importar`;
+          }
+        }).catch(() => {});
+      }
 
       const videos = libraryItems.filter(item => {
         const isImage = Boolean(item.isImage || (item.imageUrl && !item.videoUrl));
@@ -11531,13 +11656,16 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         const isMaster = Boolean(item.scope && (item.scope.includes('NACIONAL') || item.scope.includes('OFICIAL') || item.scope.includes('RED') || item.scope.includes('👑') || item.scope.includes('🏢')));
         if (catVidFilter === 'master' && !isMaster) return false;
         if (catVidFilter === 'local' && isMaster) return false;
+        if (detectedYtId) {
+          return item.youtubeId === detectedYtId || (item.videoUrl && item.videoUrl.includes(detectedYtId));
+        }
         if (q) {
           return item.title && item.title.toLowerCase().includes(q);
         }
         return true;
       });
 
-      if (videos.length === 0) {
+      if (videos.length === 0 && !detectedYtId) {
         grid.innerHTML = `
           <div class="col-span-full py-12 text-center text-slate-500 flex flex-col items-center gap-2">
             <i data-lucide="film" class="w-8 h-8 opacity-40"></i>
@@ -14833,8 +14961,11 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
             </div>
 
             <div>
-              <label class="block text-[10px] font-bold text-slate-300 mb-0.5">Liga de YouTube o URL / Ruta de Video MP4</label>
-              <input type="text" id="shotInputVideoUrl" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs font-mono" placeholder="https://www.youtube.com/watch?v=... o /uploads/videos/clip.mp4" value="${shot.videoUrl || ''}">
+              <div class="flex items-center justify-between mb-0.5">
+                <label class="block text-[10px] font-bold text-slate-300">Liga de YouTube o URL / Ruta de Video MP4</label>
+                <span id="shotYtDetectStatus" class="hidden text-[10px] font-bold text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded border border-emerald-500/30">▶️ YouTube MP4 + Audio Estéreo</span>
+              </div>
+              <input type="text" id="shotInputVideoUrl" oninput="handleShotVideoUrlInput(this.value)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs font-mono" placeholder="https://www.youtube.com/watch?v=... o /uploads/videos/clip.mp4" value="${shot.videoUrl || ''}">
             </div>
             <p class="text-[10px] text-slate-400">
               💡 Este video conmuta directamente dentro de la Capa 4 (Cámaras). Se verá tanto en PREVIEW como en PRODUCCIÓN (PROGRAM) con CUT o AUTO.
@@ -15203,6 +15334,40 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         } else {
           qrContainer.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(mobileUrl)}" alt="QR CAM ${targetCh}" class="w-full h-full object-contain"/>`;
         }
+      }
+    }
+
+    let lastShotYtOembedId = '';
+    async function handleShotVideoUrlInput(val) {
+      const badge = document.getElementById('shotYtDetectStatus');
+      const titleIn = document.getElementById('shotInputTitle');
+      const subIn = document.getElementById('shotInputSubtitle');
+      const ytId = extractYouTubeId(val);
+      if (ytId) {
+        if (badge) {
+          badge.textContent = `✓ Video de YouTube reconocido (${ytId})`;
+          badge.classList.remove('hidden');
+        }
+        if (lastShotYtOembedId !== ytId) {
+          lastShotYtOembedId = ytId;
+          try {
+            const res = await fetch(`/api/youtube/oembed?id=${encodeURIComponent(ytId)}`);
+            if (res.ok) {
+              const info = await res.json();
+              if (info && info.title && titleIn && (!titleIn.value.trim() || titleIn.value.startsWith('AUX') || titleIn.value.startsWith('TOMA') || titleIn.value.startsWith('Video YouTube'))) {
+                titleIn.value = info.title;
+              }
+              if (info && info.author_name && subIn) {
+                subIn.value = `${info.author_name} • YouTube MP4`;
+              }
+              updateShotModalPreview();
+            }
+          } catch (e) {}
+        }
+        updateShotModalPreview();
+      } else {
+        lastShotYtOembedId = '';
+        if (badge) badge.classList.add('hidden');
       }
     }
 
@@ -16409,12 +16574,16 @@ Pues resucitaste, Rey`
       const titleIn = document.getElementById('uploadVideoTitle');
       const urlIn = document.getElementById('uploadVideoDirectUrl');
       const badge = document.getElementById('directVideoUrlDetectBadge');
+      const ytCard = document.getElementById('youtubeDetectPreviewCard');
+      const ytThumb = document.getElementById('youtubeDetectThumbImg');
       const prevBox = document.getElementById('videoUploadPreviewContainer');
       const progBox = document.getElementById('videoUploadProgressBox');
       const fileIn = document.getElementById('videoFileInput');
       if (titleIn) titleIn.value = '';
       if (urlIn) urlIn.value = '';
       if (badge) badge.classList.add('hidden');
+      if (ytCard) ytCard.classList.add('hidden');
+      if (ytThumb) ytThumb.src = '';
       if (fileIn) fileIn.value = '';
       if (prevBox) prevBox.classList.add('hidden');
       if (progBox) progBox.classList.add('hidden');
@@ -16479,16 +16648,40 @@ Pues resucitaste, Rey`
       }
     }
 
+    function handleUploadVideoTitleInput(val) {
+      const ytId = extractYouTubeId(val);
+      if (ytId) {
+        const urlIn = document.getElementById('uploadVideoDirectUrl');
+        const titleIn = document.getElementById('uploadVideoTitle');
+        if (urlIn && !urlIn.value.trim()) {
+          urlIn.value = val.trim();
+        }
+        if (titleIn) {
+          titleIn.value = '';
+        }
+        handleDirectVideoUrlInput(val.trim());
+      }
+    }
+
     let lastFetchedYtOembedId = '';
     async function handleDirectVideoUrlInput(val) {
       const badge = document.getElementById('directVideoUrlDetectBadge');
       const titleIn = document.getElementById('uploadVideoTitle');
+      const ytCard = document.getElementById('youtubeDetectPreviewCard');
+      const ytThumb = document.getElementById('youtubeDetectThumbImg');
+      const ytTitleEl = document.getElementById('youtubeDetectTitleText');
+      const ytAuthorEl = document.getElementById('youtubeDetectAuthorText');
       const ytId = extractYouTubeId(val);
       if (ytId) {
         if (badge) {
-          badge.textContent = `▶️ YouTube detectado (${ytId})`;
+          badge.textContent = `✓ YouTube (${ytId})`;
           badge.classList.remove('hidden');
         }
+        if (ytThumb) ytThumb.src = `/api/proxy/yt-thumb?id=${ytId}`;
+        if (ytTitleEl) ytTitleEl.textContent = `Video YouTube (${ytId})`;
+        if (ytAuthorEl) ytAuthorEl.textContent = 'Extrayendo información del canal...';
+        if (ytCard) ytCard.classList.remove('hidden');
+
         if (titleIn && (!titleIn.value.trim() || titleIn.value.startsWith('Video YouTube ('))) {
           titleIn.value = `Video YouTube (${ytId})`;
         }
@@ -16498,8 +16691,12 @@ Pues resucitaste, Rey`
             const res = await fetch(`/api/youtube/oembed?id=${encodeURIComponent(ytId)}`);
             if (res.ok) {
               const info = await res.json();
-              if (info && info.title && titleIn && (!titleIn.value.trim() || titleIn.value.startsWith('Video YouTube ('))) {
-                titleIn.value = info.title;
+              if (info && info.title) {
+                if (ytTitleEl) ytTitleEl.textContent = info.title;
+                if (ytAuthorEl) ytAuthorEl.textContent = info.author_name || 'YouTube';
+                if (titleIn && (!titleIn.value.trim() || titleIn.value.startsWith('Video YouTube ('))) {
+                  titleIn.value = info.title;
+                }
               }
             }
           } catch (e) {}
@@ -16507,6 +16704,7 @@ Pues resucitaste, Rey`
       } else {
         lastFetchedYtOembedId = '';
         if (badge) badge.classList.add('hidden');
+        if (ytCard) ytCard.classList.add('hidden');
       }
     }
 
@@ -16881,8 +17079,23 @@ Pues resucitaste, Rey`
 
     function extractYouTubeId(url) {
       if (!url || typeof url !== 'string') return null;
-      const m = url.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:embed\/|v\/|live\/|shorts\/|watch\?v=|watch\?.+&v=))([\w-]{11})/i);
-      return m ? m[1] : null;
+      const s = url.trim();
+      if (!s || s.startsWith('/uploads/') || s.startsWith('/api/')) return null;
+      const m = s.match(/(?:youtu\.be\/|(?:www\.|m\.|music\.)?youtube(?:-nocookie)?\.com\/(?:embed\/|v\/|live\/|shorts\/|watch\/?\?(?:.*&)?v=))([\w-]{11})/i);
+      if (m && m[1]) return m[1];
+      if (/youtu\.?be/i.test(s)) {
+        try {
+          const u = new URL(s.startsWith('http') ? s : 'https://' + s);
+          const v = u.searchParams.get('v');
+          if (v && /^[\w-]{11}$/.test(v)) return v;
+          const seg = u.pathname.split('/').filter(Boolean).pop();
+          if (seg && /^[\w-]{11}$/.test(seg)) return seg;
+        } catch (e) {
+          const qp = s.match(/[?&]v=([\w-]{11})/i);
+          if (qp && qp[1]) return qp[1];
+        }
+      }
+      return null;
     }
 
     function syncAllSlaveVideoPlayers(cmd) {

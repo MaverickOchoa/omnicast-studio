@@ -134,8 +134,23 @@
 
     function extractYouTubeId(url) {
       if (!url || typeof url !== 'string') return null;
-      const m = url.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:embed\/|v\/|live\/|shorts\/|watch\?v=|watch\?.+&v=))([\w-]{11})/i);
-      return m ? m[1] : null;
+      const s = url.trim();
+      if (!s || s.startsWith('/uploads/') || s.startsWith('/api/')) return null;
+      const m = s.match(/(?:youtu\.be\/|(?:www\.|m\.|music\.)?youtube(?:-nocookie)?\.com\/(?:embed\/|v\/|live\/|shorts\/|watch\/?\?(?:.*&)?v=))([\w-]{11})/i);
+      if (m && m[1]) return m[1];
+      if (/youtu\.?be/i.test(s)) {
+        try {
+          const u = new URL(s.startsWith('http') ? s : 'https://' + s);
+          const v = u.searchParams.get('v');
+          if (v && /^[\w-]{11}$/.test(v)) return v;
+          const seg = u.pathname.split('/').filter(Boolean).pop();
+          if (seg && /^[\w-]{11}$/.test(seg)) return seg;
+        } catch (e) {
+          const qp = s.match(/[?&]v=([\w-]{11})/i);
+          if (qp && qp[1]) return qp[1];
+        }
+      }
+      return null;
     }
 
     // High DPI Canvas setup

@@ -1960,8 +1960,8 @@ const requestHandler = (req, res) => {
   // Endpoint: Same-Origin Thumbnail Proxy for YouTube videos (prevents Canvas CORS tainting during RTMP broadcast)
   if (parsedUrl === '/api/proxy/yt-thumb' && (req.method === 'GET' || req.method === 'HEAD')) {
     const fullUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-    const ytId = (fullUrl.searchParams.get('id') || '').trim();
-    if (!ytId || !/^[\w-]{11}$/.test(ytId)) {
+    const ytId = parseYouTubeId(fullUrl.searchParams.get('id') || fullUrl.searchParams.get('url') || '');
+    if (!ytId) {
       res.writeHead(400, { 'Content-Type': 'text/plain' });
       res.end('Invalid YouTube ID');
       return;
@@ -1992,19 +1992,14 @@ const requestHandler = (req, res) => {
   // Endpoint: Fetch YouTube oEmbed metadata (title & author) without API key
   if (parsedUrl === '/api/youtube/oembed' && req.method === 'GET') {
     const fullUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-    let ytId = (fullUrl.searchParams.get('id') || '').trim();
-    const rawUrl = (fullUrl.searchParams.get('url') || '').trim();
-    if (!ytId && rawUrl) {
-      const m = rawUrl.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:embed\/|v\/|live\/|shorts\/|watch\?v=|watch\?.+&v=))([\w-]{11})/i);
-      if (m) ytId = m[1];
-    }
-    if (!ytId || !/^[\w-]{11}$/.test(ytId)) {
+    const ytId = parseYouTubeId(fullUrl.searchParams.get('id') || fullUrl.searchParams.get('url') || '');
+    if (!ytId) {
       res.writeHead(400, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ success: false, error: 'Invalid YouTube URL or ID' }));
       return;
     }
     const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${ytId}`)}&format=json`;
-    const upReq = https.get(oembedUrl, { rejectUnauthorized: false, headers: { 'User-Agent': 'Mozilla/5.0' } }, (upRes) => {
+    const upReq = https.get(oembedUrl, { rejectUnauthorized: false, maxHeaderSize: 65536, headers: { 'User-Agent': 'Mozilla/5.0' } }, (upRes) => {
       let body = '';
       upRes.on('data', c => body += c);
       upRes.on('end', () => {
@@ -2036,8 +2031,8 @@ const requestHandler = (req, res) => {
   // Endpoint: Same-Origin HTTP 206 Proxy & Extractor for YouTube Videos (enables real H.264 video + AAC audio in WebAudio CH 4)
   if (parsedUrl === '/api/proxy/youtube-mp4' && (req.method === 'GET' || req.method === 'HEAD')) {
     const fullUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-    const ytId = (fullUrl.searchParams.get('id') || '').trim();
-    if (!ytId || !/^[\w-]{11}$/.test(ytId)) {
+    const ytId = parseYouTubeId(fullUrl.searchParams.get('id') || fullUrl.searchParams.get('url') || '');
+    if (!ytId) {
       res.writeHead(400, { 'Content-Type': 'text/plain' });
       res.end('Invalid YouTube ID');
       return;
@@ -2065,13 +2060,8 @@ const requestHandler = (req, res) => {
     req.on('end', async () => {
       try {
         const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
-        const rawUrl = (body.url || '').trim();
-        let ytId = (body.ytId || '').trim();
-        if (!ytId && rawUrl) {
-          const m = rawUrl.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:embed\/|v\/|live\/|shorts\/|watch\?v=|watch\?.+&v=))([\w-]{11})/i);
-          if (m) ytId = m[1];
-        }
-        if (!ytId || !/^[\w-]{11}$/.test(ytId)) {
+        const ytId = parseYouTubeId(body.ytId || body.url || '');
+        if (!ytId) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ success: false, error: 'Enlace de YouTube no válido' }));
           return;
@@ -2315,11 +2305,34 @@ function serveMp4FileWithRange(req, res, filePath) {
   }
 }
 
+function parseYouTubeId(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  const s = raw.trim();
+  if (!s) return null;
+  if (/^[\w-]{11}$/.test(s)) return s;
+  if (s.startsWith('/uploads/') || s.startsWith('/api/')) return null;
+  const directMatch = s.match(/(?:youtu\.be\/|(?:www\.|m\.|music\.)?youtube(?:-nocookie)?\.com\/(?:embed\/|v\/|live\/|shorts\/|watch\/?\?(?:.*&)?v=))([\w-]{11})/i);
+  if (directMatch && directMatch[1]) return directMatch[1];
+  if (/youtu\.?be/i.test(s)) {
+    try {
+      const u = new URL(s.startsWith('http') ? s : 'https://' + s);
+      const vParam = u.searchParams.get('v');
+      if (vParam && /^[\w-]{11}$/.test(vParam)) return vParam;
+      const seg = u.pathname.split('/').filter(Boolean).pop();
+      if (seg && /^[\w-]{11}$/.test(seg)) return seg;
+    } catch (e) {
+      const qp = s.match(/[?&]v=([\w-]{11})/i);
+      if (qp && qp[1]) return qp[1];
+    }
+  }
+  return null;
+}
+
 const inFlightYouTubeDownloads = new Map();
 
 function ytHttpGet(targetUrl, headers = {}, redirectsLeft = 4) {
   return new Promise((resolve, reject) => {
-    const req = https.get(targetUrl, { rejectUnauthorized: false, headers }, (res) => {
+    const req = https.get(targetUrl, { rejectUnauthorized: false, maxHeaderSize: 65536, headers }, (res) => {
       if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirectsLeft > 0) {
         res.resume();
         return resolve(ytHttpGet(res.headers.location, headers, redirectsLeft - 1));
@@ -2341,6 +2354,7 @@ function ytHttpPostJson(targetUrl, bodyObj, headers = {}) {
     const req = https.request(targetUrl, {
       method: 'POST',
       rejectUnauthorized: false,
+      maxHeaderSize: 65536,
       headers: Object.assign({
         'Content-Type': 'application/json',
         'Content-Length': Buffer.byteLength(data)
@@ -2365,15 +2379,54 @@ function ytHttpPostJson(targetUrl, bodyObj, headers = {}) {
   });
 }
 
+function runFfmpegAsync(ffPath, args, timeoutMs = 45000) {
+  return new Promise((resolve) => {
+    let proc = null;
+    try {
+      proc = spawn(ffPath, args, { stdio: 'ignore', windowsHide: true });
+    } catch (err) {
+      return resolve(-1);
+    }
+    const timer = setTimeout(() => {
+      try { if (proc && !proc.killed) proc.kill('SIGKILL'); } catch (e) {}
+      resolve(-1);
+    }, timeoutMs);
+    proc.on('error', () => { clearTimeout(timer); resolve(-1); });
+    proc.on('close', (code) => { clearTimeout(timer); resolve(code); });
+  });
+}
+
 async function downloadYouTubeStreamChunked(baseUrl, totalLen, ua, maxBytes = 85 * 1024 * 1024) {
   const knownLen = Number(totalLen) || 0;
-  const targetLen = knownLen > 0 ? Math.min(knownLen, maxBytes) : (25 * 1024 * 1024);
-  const chunkSize = 5 * 1024 * 1024;
+  const chunkSize = 4 * 1024 * 1024;
+  const sep = baseUrl.includes('?') ? '&' : '?';
+
+  if (knownLen > 0) {
+    const targetLen = Math.min(knownLen, maxBytes);
+    const ranges = [];
+    for (let s = 0; s < targetLen; s += chunkSize) {
+      ranges.push([s, Math.min(targetLen - 1, s + chunkSize - 1)]);
+    }
+    const bufs = new Array(ranges.length);
+    const batchSize = 4;
+    for (let i = 0; i < ranges.length; i += batchSize) {
+      const slice = ranges.slice(i, i + batchSize);
+      await Promise.all(slice.map(async ([s, e], localIdx) => {
+        const res = await ytHttpGet(`${baseUrl}${sep}range=${s}-${e}`, { 'User-Agent': ua });
+        if (res.status !== 200 && res.status !== 206) {
+          throw new Error(`YouTube chunk HTTP ${res.status}`);
+        }
+        bufs[i + localIdx] = res.buf;
+      }));
+    }
+    return Buffer.concat(bufs.filter(Boolean));
+  }
+
+  const targetLen = 25 * 1024 * 1024;
   const parts = [];
   let start = 0;
   while (start < targetLen) {
     const end = Math.min(targetLen - 1, start + chunkSize - 1);
-    const sep = baseUrl.includes('?') ? '&' : '?';
     const res = await ytHttpGet(`${baseUrl}${sep}range=${start}-${end}`, { 'User-Agent': ua });
     if (res.status !== 200 && res.status !== 206) {
       throw new Error(`YouTube chunk HTTP ${res.status}`);
@@ -2381,13 +2434,14 @@ async function downloadYouTubeStreamChunked(baseUrl, totalLen, ua, maxBytes = 85
     if (!res.buf || res.buf.length === 0) break;
     parts.push(res.buf);
     start += res.buf.length;
-    if (knownLen === 0 && res.buf.length < chunkSize) break;
+    if (res.buf.length < chunkSize) break;
   }
   return Buffer.concat(parts);
 }
 
 async function ensureYouTubeMp4Cached(ytId) {
-  if (!ytId || !/^[\w-]{11}$/.test(ytId)) return null;
+  ytId = parseYouTubeId(ytId);
+  if (!ytId) return null;
   const finalFilename = `yt_${ytId}.mp4`;
   const destPath = path.join(UPLOADS_VIDEOS_DIR, finalFilename);
 
@@ -2430,8 +2484,25 @@ async function ensureYouTubeMp4Cached(ytId) {
         if (vm) visitorData = vm[1];
       } catch (e) {}
 
-      // 2. Consultar Innertube con múltiples clientes nativos
+      // 2. Consultar Innertube priorizando VISIONOS (sin poToken, HTTP 200 directo incluso en música/alabanza)
       const clients = [
+        {
+          name: 'VISIONOS',
+          ctx: {
+            client: {
+              clientName: 'VISIONOS',
+              clientVersion: '0.1',
+              deviceMake: 'Apple',
+              deviceModel: 'RealityDevice14,1',
+              osName: 'visionOS',
+              osVersion: '1.3.21O771',
+              hl: 'en',
+              gl: 'US',
+              visitorData
+            }
+          },
+          ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15'
+        },
         {
           name: 'IOS',
           ctx: {
@@ -2502,6 +2573,8 @@ async function ensureYouTubeMp4Cached(ytId) {
       let progFmt = null;
       let vFmt = null;
       let aFmt = null;
+      let hlsFallbackUrl = null;
+      let hlsFallbackUa = '';
 
       for (const cl of clients) {
         try {
@@ -2515,6 +2588,12 @@ async function ensureYouTubeMp4Cached(ytId) {
           }, reqHeaders);
           if (!r || !r.streamingData) continue;
 
+          if (!hlsFallbackUrl && r.streamingData.hlsManifestUrl) {
+            hlsFallbackUrl = r.streamingData.hlsManifestUrl;
+            hlsFallbackUa = cl.ua;
+            if (!playerInfo) playerInfo = r;
+          }
+
           const fmts = Array.isArray(r.streamingData.formats) ? r.streamingData.formats : [];
           const afmts = Array.isArray(r.streamingData.adaptiveFormats) ? r.streamingData.adaptiveFormats : [];
 
@@ -2524,17 +2603,24 @@ async function ensureYouTubeMp4Cached(ytId) {
             .find(f => (f.height || 0) <= 720) || fmts.find(f => f && f.url && f.mimeType && f.mimeType.includes('video/mp4'));
 
           if (bestProg) {
-            playerInfo = r;
-            usedUa = cl.ua;
-            progFmt = bestProg;
-            console.log(`[YouTube Extractor] ${ytId} resolved progressive via ${cl.name} (itag ${bestProg.itag}, ${bestProg.height}p)`);
-            break;
+            const sep = bestProg.url.includes('?') ? '&' : '?';
+            const probe = await ytHttpGet(`${bestProg.url}${sep}range=0-65535`, { 'User-Agent': cl.ua }).catch(() => null);
+            if (probe && (probe.status === 200 || probe.status === 206)) {
+              playerInfo = r;
+              usedUa = cl.ua;
+              progFmt = bestProg;
+              console.log(`[YouTube Extractor] ${ytId} verified progressive via ${cl.name} (itag ${bestProg.itag}, ${bestProg.height}p)`);
+              break;
+            }
           }
 
-          const bestV = afmts
+          const vCandidates = afmts
             .filter(f => f && f.url && f.mimeType && f.mimeType.includes('video/mp4') && f.mimeType.includes('avc1'))
-            .sort((a, b) => (b.height || 0) - (a.height || 0))
-            .find(f => (f.height || 0) <= 720) || afmts.find(f => f && f.url && f.mimeType && f.mimeType.includes('video/mp4'));
+            .sort((a, b) => (b.height || 0) - (a.height || 0));
+          const bestV = vCandidates.find(f => (f.height || 0) <= 720 && Number(f.contentLength || 0) <= 22 * 1024 * 1024)
+            || vCandidates.find(f => (f.height || 0) <= 480)
+            || vCandidates.find(f => (f.height || 0) <= 720)
+            || afmts.find(f => f && f.url && f.mimeType && f.mimeType.includes('video/mp4'));
 
           const bestA = afmts.find(f => f && f.url && f.itag === 140)
             || afmts.find(f => f && f.url && f.mimeType && f.mimeType.includes('audio/mp4') && f.mimeType.includes('mp4a.40.2'))
@@ -2542,12 +2628,18 @@ async function ensureYouTubeMp4Cached(ytId) {
             || afmts.find(f => f && f.url && f.mimeType && f.mimeType.includes('audio/'));
 
           if (bestV && bestA) {
-            playerInfo = r;
-            usedUa = cl.ua;
-            vFmt = bestV;
-            aFmt = bestA;
-            console.log(`[YouTube Extractor] ${ytId} resolved adaptive via ${cl.name} (v:${bestV.itag} ${bestV.height}p + a:${bestA.itag})`);
-            break;
+            const sep = bestV.url.includes('?') ? '&' : '?';
+            const probe = await ytHttpGet(`${bestV.url}${sep}range=0-65535`, { 'User-Agent': cl.ua }).catch(() => null);
+            if (probe && (probe.status === 200 || probe.status === 206)) {
+              playerInfo = r;
+              usedUa = cl.ua;
+              vFmt = bestV;
+              aFmt = bestA;
+              console.log(`[YouTube Extractor] ${ytId} verified adaptive via ${cl.name} (v:${bestV.itag} ${bestV.height}p + a:${bestA.itag})`);
+              break;
+            } else {
+              console.warn(`[YouTube Extractor] ${ytId} probe rejected via ${cl.name}: HTTP ${probe ? probe.status : 'err'}`);
+            }
           }
         } catch (clErr) {}
       }
@@ -2560,8 +2652,8 @@ async function ensureYouTubeMp4Cached(ytId) {
         if (pBuf && pBuf.length > 10240) {
           fs.writeFileSync(vTmp, pBuf);
           const ffPath = getFfmpegPath();
-          const mux = spawnSync(ffPath, ['-y', '-i', vTmp, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-ac', '2', '-movflags', '+faststart', muxTmp], { stdio: 'ignore', timeout: 30000, windowsHide: true });
-          if (mux && mux.status === 0 && fs.existsSync(muxTmp) && fs.statSync(muxTmp).size > 10240) {
+          const code = await runFfmpegAsync(ffPath, ['-y', '-i', vTmp, '-c:v', 'copy', '-c:a', 'copy', '-movflags', '+faststart', muxTmp], 30000);
+          if (code === 0 && fs.existsSync(muxTmp) && fs.statSync(muxTmp).size > 10240) {
             fs.renameSync(muxTmp, destPath);
             cleanupTemps();
             const sizeMb = (fs.statSync(destPath).size / (1024 * 1024)).toFixed(1);
@@ -2578,11 +2670,17 @@ async function ensureYouTubeMp4Cached(ytId) {
           fs.writeFileSync(aTmp, aBuf);
           const ffPath = getFfmpegPath();
           const vCodec = (vFmt.mimeType && vFmt.mimeType.includes('avc1')) ? 'copy' : 'libx264';
+          const isAacMp4 = Boolean(aFmt.mimeType && aFmt.mimeType.includes('audio/mp4'));
           const ffArgs = ['-y', '-i', vTmp, '-i', aTmp, '-c:v', vCodec];
           if (vCodec === 'libx264') ffArgs.push('-preset', 'veryfast', '-pix_fmt', 'yuv420p');
-          ffArgs.push('-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-ac', '2', '-shortest', '-movflags', '+faststart', muxTmp);
-          const mux = spawnSync(ffPath, ffArgs, { stdio: 'ignore', timeout: 45000, windowsHide: true });
-          if (mux && mux.status === 0 && fs.existsSync(muxTmp) && fs.statSync(muxTmp).size > 10240) {
+          if (isAacMp4) {
+            ffArgs.push('-c:a', 'copy');
+          } else {
+            ffArgs.push('-c:a', 'aac', '-b:a', '160k', '-ar', '44100', '-ac', '2');
+          }
+          ffArgs.push('-shortest', '-movflags', '+faststart', muxTmp);
+          const code = await runFfmpegAsync(ffPath, ffArgs, 45000);
+          if (code === 0 && fs.existsSync(muxTmp) && fs.statSync(muxTmp).size > 10240) {
             fs.renameSync(muxTmp, destPath);
             cleanupTemps();
             const sizeMb = (fs.statSync(destPath).size / (1024 * 1024)).toFixed(1);
@@ -2590,6 +2688,20 @@ async function ensureYouTubeMp4Cached(ytId) {
             return { filePath: destPath, sizeMb, title: ytTitle, durationSec: ytDuration };
           }
         }
+      }
+
+      if (hlsFallbackUrl && hasFfmpeg()) {
+        try {
+          const ffPath = getFfmpegPath();
+          const code = await runFfmpegAsync(ffPath, ['-y', '-user_agent', hlsFallbackUa || 'Mozilla/5.0', '-i', hlsFallbackUrl, '-c:v', 'copy', '-c:a', 'copy', '-t', '1200', '-movflags', '+faststart', muxTmp], 45000);
+          if (code === 0 && fs.existsSync(muxTmp) && fs.statSync(muxTmp).size > 10240) {
+            fs.renameSync(muxTmp, destPath);
+            cleanupTemps();
+            const sizeMb = (fs.statSync(destPath).size / (1024 * 1024)).toFixed(1);
+            console.log(`[YouTube Extractor] Muxed via HLS ${finalFilename} (${sizeMb} MB)`);
+            return { filePath: destPath, sizeMb, title: ytTitle, durationSec: ytDuration };
+          }
+        } catch (e) {}
       }
 
       cleanupTemps();
@@ -2623,8 +2735,8 @@ async function ensureYouTubeMp4Cached(ytId) {
           try {
             const ffPath = getFfmpegPath();
             const fastTemp = `${destPath}.faststart.mp4`;
-            const remuxRes = spawnSync(ffPath, ['-y', '-i', destPath, '-c', 'copy', '-movflags', '+faststart', fastTemp], { stdio: 'ignore', timeout: 10000, windowsHide: true });
-            if (remuxRes && remuxRes.status === 0 && fs.existsSync(fastTemp) && fs.statSync(fastTemp).size > 0) {
+            const code = await runFfmpegAsync(ffPath, ['-y', '-i', destPath, '-c', 'copy', '-movflags', '+faststart', fastTemp], 15000);
+            if (code === 0 && fs.existsSync(fastTemp) && fs.statSync(fastTemp).size > 0) {
               fs.renameSync(fastTemp, destPath);
             } else if (fs.existsSync(fastTemp)) {
               fs.unlinkSync(fastTemp);
