@@ -618,42 +618,46 @@
           </div>
 
           <!-- FONDOS DINÁMICOS & LAYOUT SELECTOR -->
-          <div class="px-3 py-2 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between gap-3 overflow-x-auto shrink-0 select-none">
-            <div class="flex items-center gap-2 shrink-0">
+          <div class="px-3 py-2 bg-slate-900/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0 select-none">
+            <div class="flex items-center flex-wrap gap-1.5">
               <span class="text-[10px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1 shrink-0">
                 <i data-lucide="film" class="w-3 h-3"></i> Loop:
               </span>
-              <button onclick="setTheme('purple')" id="themeBtn-purple" class="theme-pill active-theme px-2.5 py-1 rounded-md text-[11px] font-semibold bg-gradient-to-r from-indigo-900 to-purple-900 text-white border border-purple-500/60 transition shrink-0">
+              <button onclick="setTheme('purple')" id="themeBtn-purple" class="theme-pill active-theme px-2 py-1 rounded-md text-[10.5px] font-semibold bg-gradient-to-r from-indigo-900 to-purple-900 text-white border border-purple-500/60 transition shrink-0">
                 🌌 Celestial
               </button>
-              <button onclick="setTheme('gold')" id="themeBtn-gold" class="theme-pill px-2.5 py-1 rounded-md text-[11px] font-semibold bg-gradient-to-r from-amber-900 to-yellow-800 text-white border border-amber-500/60 transition shrink-0">
+              <button onclick="setTheme('gold')" id="themeBtn-gold" class="theme-pill px-2 py-1 rounded-md text-[10.5px] font-semibold bg-gradient-to-r from-amber-900 to-yellow-800 text-white border border-amber-500/60 transition shrink-0">
                 🌟 Oro
               </button>
-              <button onclick="setTheme('blue')" id="themeBtn-blue" class="theme-pill px-2.5 py-1 rounded-md text-[11px] font-semibold bg-gradient-to-r from-sky-950 to-blue-900 text-white border border-sky-500/60 transition shrink-0">
+              <button onclick="setTheme('blue')" id="themeBtn-blue" class="theme-pill px-2 py-1 rounded-md text-[10.5px] font-semibold bg-gradient-to-r from-sky-950 to-blue-900 text-white border border-sky-500/60 transition shrink-0">
                 🌊 Aguas
               </button>
               <div class="relative inline-flex items-center">
-                <button onclick="handleQuickCustomLoopClick()" id="themeBtn-custom" class="theme-pill px-2.5 py-1 rounded-md text-[11px] font-semibold bg-gradient-to-r from-sky-950 to-indigo-900 text-white border border-sky-500/60 hover:border-sky-400 transition shrink-0 flex items-center gap-1" title="Fondo o Video Loop personalizado (Clic para aplicar o subir)">
+                <button onclick="handleQuickCustomLoopClick()" id="themeBtn-custom" class="theme-pill px-2 py-1 rounded-md text-[10.5px] font-semibold bg-gradient-to-r from-sky-950 to-indigo-900 text-white border border-sky-500/60 hover:border-sky-400 transition shrink-0 flex items-center gap-1" title="Fondo o Video Loop personalizado (Clic para aplicar o subir)">
                   <span id="quickCustomThemeLabel">🎨 Personalizado</span>
                 </button>
                 <input type="file" id="quickCustomLoopFileInput" accept="image/*,video/*" class="hidden" onchange="handleCustomLoopFileUpload(this)">
               </div>
-              <button onclick="setTheme('crimson')" id="themeBtn-crimson" class="theme-pill px-2.5 py-1 rounded-md text-[11px] font-semibold bg-gradient-to-r from-red-950 to-rose-900 text-white border border-rose-500/60 transition shrink-0">
+              <button onclick="setTheme('crimson')" id="themeBtn-crimson" class="theme-pill px-2 py-1 rounded-md text-[10.5px] font-semibold bg-gradient-to-r from-red-950 to-rose-900 text-white border border-rose-500/60 transition shrink-0">
                 🔥 Fuego
               </button>
-              <button onclick="setTheme('bokeh')" id="themeBtn-bokeh" class="theme-pill px-2.5 py-1 rounded-md text-[11px] font-semibold bg-gradient-to-r from-violet-950 to-slate-900 text-white border border-violet-500/60 transition shrink-0">
+              <button onclick="setTheme('bokeh')" id="themeBtn-bokeh" class="theme-pill px-2 py-1 rounded-md text-[10.5px] font-semibold bg-gradient-to-r from-violet-950 to-slate-900 text-white border border-violet-500/60 transition shrink-0">
                 ✨ Bokeh
               </button>
-              <button onclick="setTheme('dark')" id="themeBtn-dark" class="theme-pill px-2.5 py-1 rounded-md text-[11px] font-semibold bg-black text-slate-300 border border-slate-700 transition shrink-0">
+              <button onclick="setTheme('dark')" id="themeBtn-dark" class="theme-pill px-2 py-1 rounded-md text-[10.5px] font-semibold bg-black text-slate-300 border border-slate-700 transition shrink-0">
                 ⬛ Negro
               </button>
             </div>
 
             <!-- Layout Quick Toggles -->
-            <div class="flex items-center gap-2 shrink-0">
-              <button onclick="toggleProjectorLayoutQuick()" id="quickProjectorLayoutBtn" title="Alternar disposición Proyector HDMI" class="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition">
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="toggleProjectorLayoutQuick()" id="quickProjectorLayoutBtn" title="Alternar disposición Proyector HDMI" class="flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition">
                 <span class="text-slate-500">SALA:</span>
                 <span id="quickProjectorLayoutLabel" class="text-sky-400">🎯 CENTRADO</span>
+              </button>
+              <button onclick="toggleStreamLayoutQuick()" id="quickStreamLayoutBtn" title="Alternar disposición de Letras en Streaming (Lower Third vs Pantalla Completa)" class="flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition">
+                <span class="text-slate-500">STREAM:</span>
+                <span id="quickStreamLayoutLabel" class="text-emerald-400 font-bold">📺 LOWER THIRD</span>
               </button>
               <button onclick="openLyricsStyleModal()" class="p-1 rounded-md text-slate-400 hover:text-white bg-slate-800 hover:bg-slate-700 transition" title="Configuración avanzada de estilos y fuentes">
                 <i data-lucide="settings" class="w-3.5 h-3.5"></i>
@@ -12287,6 +12291,10 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
     function playMediaVideoElement(vidEl, rawUrl, options = {}) {
       const url = normalizePlayableVideoUrl(rawUrl);
       if (!vidEl || !url) return;
+      if (typeof extractYouTubeId === 'function' && extractYouTubeId(url)) {
+        if (!vidEl.paused) vidEl.pause();
+        return;
+      }
       const loop = options.loop !== undefined ? options.loop : true;
       const muted = options.muted !== undefined ? options.muted : Boolean(activeVideoMuted);
 
@@ -13327,9 +13335,13 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
 
                 // Synchronize video player if active item is a video
                 const activeItem = libraryItems[currentItemIndex];
-                const isVid = activeItem && (activeItem.category === 'medios' || Boolean(activeItem.isVideo) || Boolean(activeItem.videoUrl));
+                const isVid = activeItem && !activeItem.isImage && (activeItem.category === 'medios' || Boolean(activeItem.isVideo) || Boolean(activeItem.videoUrl));
                 const progVid = document.getElementById('programMediaVideo');
-                if (isVid && activeItem.videoUrl && progVid) {
+                if (isVid && activeItem.videoUrl && extractYouTubeId(activeItem.videoUrl)) {
+                  if (progVid && !progVid.paused) progVid.pause();
+                  studioVideoIntendedPlay = !state.isBlackout;
+                  syncAllSlaveVideoPlayers({ action: state.isBlackout ? 'pause' : 'play', videoUrl: activeItem.videoUrl, ts: Date.now() });
+                } else if (isVid && activeItem.videoUrl && progVid) {
                   const playableItemUrl = normalizePlayableVideoUrl(activeItem.videoUrl);
                   if (progVid.getAttribute('data-src') !== playableItemUrl) {
                     progVid.src = playableItemUrl;
@@ -13368,6 +13380,12 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
 
             if (cmd.action === 'play') {
               const playableCmdUrl = cmd.videoUrl ? normalizePlayableVideoUrl(cmd.videoUrl) : '';
+              if (playableCmdUrl && extractYouTubeId(playableCmdUrl)) {
+                studioVideoIntendedPlay = true;
+                if (!progVid.paused) progVid.pause();
+                syncAllSlaveVideoPlayers({ ...cmd, ts: cmd.ts || Date.now() });
+                return;
+              }
               if (playableCmdUrl && progVid.getAttribute('data-src') !== playableCmdUrl) {
                 progVid.src = playableCmdUrl;
                 progVid.setAttribute('data-src', playableCmdUrl);
@@ -13592,7 +13610,14 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
           if (monStreamVideoBg) monStreamVideoBg.classList.add('hidden');
           if (monLowerThird) monLowerThird.classList.add('hidden');
         } else if (isVideo) {
-          if (monProyectorVideoCanvas) monProyectorVideoCanvas.classList.remove('hidden');
+          const monYtId = item.videoUrl ? extractYouTubeId(item.videoUrl) : null;
+          if (monProyectorVideoCanvas) {
+            if (monYtId) monProyectorVideoCanvas.classList.add('hidden');
+            else monProyectorVideoCanvas.classList.remove('hidden');
+          }
+          if (monYtId && monProyectorBg) {
+            monProyectorBg.style.background = `#000000 url("/api/proxy/yt-thumb?id=${monYtId}") center / cover no-repeat`;
+          }
           if (monStreamVideoCanvas) monStreamVideoCanvas.classList.remove('hidden');
           if (monProyectorText) monProyectorText.classList.add('hidden');
           if (monProyectorSub) monProyectorSub.classList.add('hidden');
@@ -19582,7 +19607,7 @@ Pues resucitaste, Rey`
         videoPlayback.preview.isPlaying = false;
         const prevVid = document.getElementById('previewMediaVideo');
         const customVid = getLayer3VideoForShot(shotId);
-        if (prevVid && customVid && customVid.videoUrl) {
+        if (prevVid && customVid && customVid.videoUrl && !extractYouTubeId(customVid.videoUrl)) {
           const playableUrl = normalizePlayableVideoUrl(customVid.videoUrl);
           if (prevVid.getAttribute('data-src') !== playableUrl) {
             prevVid.src = playableUrl;
@@ -19592,6 +19617,8 @@ Pues resucitaste, Rey`
           prevVid.currentTime = 0;
           prevVid.pause();
           videoPlayback.preview.duration = customVid.duration || 120;
+        } else if (prevVid) {
+          if (!prevVid.paused) prevVid.pause();
         }
       } else if (layer === 4) {
         const wPrev = document.getElementById('wirecastPreviewVideo');
@@ -19707,7 +19734,7 @@ Pues resucitaste, Rey`
       const prevShot = wirecastState.preview[3];
       const customVid = getLayer3VideoForShot(prevShot);
       const prevVid = document.getElementById('previewMediaVideo');
-      if (prevVid && customVid && customVid.videoUrl) {
+      if (prevVid && customVid && customVid.videoUrl && !extractYouTubeId(customVid.videoUrl)) {
         const playableUrl = normalizePlayableVideoUrl(customVid.videoUrl);
         if (prevVid.getAttribute('data-src') !== playableUrl) {
           prevVid.src = playableUrl;
@@ -19847,7 +19874,7 @@ Pues resucitaste, Rey`
       const prevShot = wirecastState.preview[3];
       const prevCustomVid = getLayer3VideoForShot(prevShot);
       const prevVid = document.getElementById('previewMediaVideo');
-      if (prevVid && prevCustomVid && prevCustomVid.videoUrl) {
+      if (prevVid && prevCustomVid && prevCustomVid.videoUrl && !extractYouTubeId(prevCustomVid.videoUrl)) {
         const playableUrl = normalizePlayableVideoUrl(prevCustomVid.videoUrl);
         if (prevVid.getAttribute('data-src') !== playableUrl) {
           prevVid.src = playableUrl;
@@ -20426,7 +20453,19 @@ Pues resucitaste, Rey`
         const customVid = getLayer3VideoForShot(state[3]);
         const vidEl = document.getElementById(isProgram ? 'layer3ProgramVideo' : 'previewMediaVideo');
 
-        if (customVid && customVid.videoUrl && vidEl) {
+        if (customVid && customVid.videoUrl && extractYouTubeId(customVid.videoUrl)) {
+          const l3YtId = extractYouTubeId(customVid.videoUrl);
+          const ytThumb = getCachedCompositorImage(`/api/proxy/yt-thumb?id=${l3YtId}`);
+          ctx.fillStyle = '#060a12';
+          ctx.fillRect(0, 0, w, h);
+          if (ytThumb) drawImageAspectContain(ctx, ytThumb, w, h, '#060a12');
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+          ctx.fillRect(0, h - 100, w, 100);
+          ctx.fillStyle = '#ef4444';
+          ctx.font = 'bold 28px Inter, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText(`▶ YOUTUBE CAPA 3: ${customVid.title}`, 60, h - 42);
+        } else if (customVid && customVid.videoUrl && vidEl) {
           const playableVidUrl = normalizePlayableVideoUrl(customVid.videoUrl);
           if (vidEl.getAttribute('data-src') !== playableVidUrl) {
             playMediaVideoElement(vidEl, playableVidUrl, {
