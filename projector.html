@@ -655,6 +655,7 @@
       if (ts) lastVideoMsgTs = ts;
 
       const ytId = extractYouTubeId(st.url);
+      const effectiveUrl = ytId ? `/api/proxy/youtube-mp4?id=${encodeURIComponent(ytId)}` : st.url;
 
       if (st.action === 'stop') {
         desiredVideoPlaying = false;
@@ -671,24 +672,7 @@
         return;
       }
 
-      if (ytId) {
-        desiredVideoPlaying = true;
-        if (mediaProjectorVideo) {
-          mediaProjectorVideo.pause();
-          mediaProjectorVideo.classList.add('hidden');
-        }
-        if (youtubeProjectorLayer && youtubeProjectorIframe) {
-          youtubeProjectorLayer.classList.remove('hidden');
-          if (youtubeProjectorIframe.getAttribute('data-active-yt') !== ytId) {
-            youtubeProjectorIframe.src = `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&mute=0&controls=0&loop=1&playlist=${ytId}&enablejsapi=1`;
-            youtubeProjectorIframe.setAttribute('data-active-yt', ytId);
-          }
-        }
-        lyricsWrapper.classList.add('hidden');
-        return;
-      }
-
-      // Direct Video (.mp4 / .webm)
+      // Direct Video (.mp4 / .webm / YouTube proxied MP4)
       if (youtubeProjectorLayer && youtubeProjectorIframe) {
         youtubeProjectorLayer.classList.add('hidden');
         youtubeProjectorIframe.src = '';
@@ -697,10 +681,10 @@
 
       if (!mediaProjectorVideo) return;
 
-      if (st.url && mediaProjectorVideo.getAttribute('data-src') !== st.url) {
-        const sep = st.url.includes('?') ? '&' : '?';
-        mediaProjectorVideo.src = `${st.url}${sep}screen=projector`;
-        mediaProjectorVideo.setAttribute('data-src', st.url);
+      if (effectiveUrl && mediaProjectorVideo.getAttribute('data-src') !== effectiveUrl) {
+        const sep = effectiveUrl.includes('?') ? '&' : '?';
+        mediaProjectorVideo.src = `${effectiveUrl}${sep}screen=projector`;
+        mediaProjectorVideo.setAttribute('data-src', effectiveUrl);
       }
       if (typeof st.loop === 'boolean') mediaProjectorVideo.loop = st.loop;
       mediaProjectorVideo.muted = true; // el audio sale del estudio; muted evita bloqueos de autoplay

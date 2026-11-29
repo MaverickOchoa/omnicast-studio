@@ -1617,8 +1617,8 @@
             <span class="text-slate-400 font-semibold flex items-center gap-1">
               <i data-lucide="clock" class="w-3.5 h-3.5 text-sky-400"></i> Sincronía A/V (Delay):
             </span>
-            <input type="range" id="audioDelaySlider" min="0" max="300" step="10" value="80" oninput="updateAudioDelay(this.value)" class="w-20 accent-sky-400 cursor-pointer">
-            <span id="audioDelayVal" class="text-sky-300 font-mono font-bold w-12 text-right">80 ms</span>
+            <input type="range" id="audioDelaySlider" min="0" max="300" step="10" value="0" oninput="updateAudioDelay(this.value)" class="w-20 accent-sky-400 cursor-pointer">
+            <span id="audioDelayVal" class="text-sky-300 font-mono font-bold w-12 text-right">0 ms</span>
           </div>
 
           <!-- Monitor Mic Headphones Toggle (Prevents speaker feedback by default) -->
@@ -1898,8 +1898,8 @@
           <div class="py-2 border-b border-slate-800/80 flex flex-col gap-1">
             <div class="flex items-center justify-between text-[9px] font-bold">
               <span class="text-slate-400 uppercase flex items-center gap-1">🦆 Auto-Ducking <span id="ch4DuckingActiveTag" class="hidden text-[8px] font-mono font-black text-amber-300 bg-amber-500/20 px-1 rounded border border-amber-500/30">-12dB</span></span>
-              <button onclick="toggleAutoDucking()" id="duckingToggleBtn" class="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[9px] font-mono font-bold">
-                ON (-12dB)
+              <button onclick="toggleAutoDucking()" id="duckingToggleBtn" class="px-1.5 py-0.2 rounded bg-slate-800 text-slate-500 border border-slate-700 text-[9px] font-mono font-bold">
+                OFF
               </button>
             </div>
             <span class="text-[8.5px] text-slate-500">Atenúa automáticamente al hablar el Pastor</span>
@@ -1923,13 +1923,13 @@
               <span>-∞</span>
             </div>
             <div class="flex flex-col items-center justify-center h-36">
-              <input type="range" orient="vertical" id="ch4Fader" min="0" max="100" value="65" oninput="handleChFader(4, this.value)" class="fader-slider accent-blue-500">
+              <input type="range" orient="vertical" id="ch4Fader" min="0" max="100" value="82" oninput="handleChFader(4, this.value)" class="fader-slider accent-blue-500">
             </div>
           </div>
 
           <div class="flex flex-col gap-1.5 pt-2 border-t border-slate-800">
             <div class="text-center">
-              <span id="ch4DbText" class="text-[11px] font-mono font-bold text-blue-300">-4.5 dB</span>
+              <span id="ch4DbText" class="text-[11px] font-mono font-bold text-blue-300">0.0 dB</span>
             </div>
             <div class="grid grid-cols-2 gap-1.5">
               <button onclick="toggleAudioSolo(4)" id="ch4SoloBtn" class="py-1 rounded bg-slate-900 hover:bg-slate-800 text-slate-400 text-[10px] font-bold border border-slate-800 transition">
@@ -12246,6 +12246,12 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
     function normalizePlayableVideoUrl(rawUrl) {
       if (!rawUrl || typeof rawUrl !== 'string') return '';
       const trimmed = rawUrl.trim();
+      if (typeof extractYouTubeId === 'function') {
+        const ytId = extractYouTubeId(trimmed);
+        if (ytId) {
+          return `/api/proxy/youtube-mp4?id=${encodeURIComponent(ytId)}`;
+        }
+      }
       const gDriveMatch = trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i) || trimmed.match(/[?&]id=([a-zA-Z0-9_-]{20,})/i);
       if (gDriveMatch && gDriveMatch[1] && trimmed.includes('google.com')) {
         return `/api/proxy/gdrive?id=${encodeURIComponent(gDriveMatch[1])}`;
@@ -12291,10 +12297,6 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
     function playMediaVideoElement(vidEl, rawUrl, options = {}) {
       const url = normalizePlayableVideoUrl(rawUrl);
       if (!vidEl || !url) return;
-      if (typeof extractYouTubeId === 'function' && extractYouTubeId(url)) {
-        if (!vidEl.paused) vidEl.pause();
-        return;
-      }
       const loop = options.loop !== undefined ? options.loop : true;
       const muted = options.muted !== undefined ? options.muted : Boolean(activeVideoMuted);
 
@@ -12648,58 +12650,9 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       const progVid = document.getElementById('programMediaVideo');
 
       // =======================================================================
-      // CASO 1: VIDEO (MP4 LOCAL / YOUTUBE EMBED)
+      // CASO 1: VIDEO (MP4 LOCAL / YOUTUBE MP4 PROXY CON AUDIO REAL)
       // =======================================================================
       if (isVideo && item.videoUrl) {
-        const ytId = extractYouTubeId(item.videoUrl);
-        if (ytId) {
-          if (progVid && !progVid.paused) progVid.pause();
-          const isYtLive = Boolean(studioVideoIntendedPlay);
-          const card = document.createElement('div');
-          card.className = 'col-span-full md:col-span-2 rounded-2xl border-2 border-slate-800 bg-slate-950 overflow-hidden shadow-2xl flex flex-col';
-          card.innerHTML = `
-            <div class="p-4 bg-gradient-to-r from-slate-900 via-slate-950 to-slate-900 border-b border-slate-800 flex items-center justify-between gap-3">
-              <div class="flex items-center gap-3 min-w-0">
-                <div class="w-11 h-11 rounded-xl ${isYtLive ? 'bg-red-600/20 text-red-400 border border-red-500/40' : 'bg-slate-800 text-slate-400 border border-slate-700'} flex items-center justify-center shrink-0">
-                  <i data-lucide="youtube" class="w-6 h-6"></i>
-                </div>
-                <div class="min-w-0">
-                  <div class="flex items-center gap-2">
-                    <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${isYtLive ? 'bg-red-600 text-white animate-pulse' : 'bg-slate-800 text-slate-300'}">
-                      ${isYtLive ? '🔴 YOUTUBE AL AIRE' : '⏸️ YOUTUBE EN PAUSA'}
-                    </span>
-                    <span class="text-[10px] font-mono text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded border border-amber-500/30">▶️ ENLACE YOUTUBE</span>
-                  </div>
-                  <h3 class="text-sm font-black text-white mt-1 truncate">${item.title}</h3>
-                </div>
-              </div>
-            </div>
-            <div class="aspect-video w-full bg-black relative">
-              <iframe src="https://www.youtube-nocookie.com/embed/${ytId}?autoplay=${isYtLive ? 1 : 0}&enablejsapi=1&rel=0&loop=${activeVideoLoopEnabled ? 1 : 0}&playlist=${ytId}"
-                      class="w-full h-full border-0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
-            </div>
-            <div class="p-3 bg-slate-950 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
-              <span class="text-[11px] text-slate-400">
-                💡 Reproduce en Estudio y Proyector HDMI (para capturar video+audio directo a RTMP, sube archivo MP4)
-              </span>
-              <div class="flex items-center gap-2">
-                <button type="button" onclick="toggleActiveVideoPlayPause(event)" class="px-3 py-1.5 rounded-xl ${isYtLive ? 'bg-amber-600 hover:bg-amber-500' : 'bg-emerald-600 hover:bg-emerald-500'} text-white text-xs font-bold flex items-center gap-1.5 transition">
-                  <i data-lucide="${isYtLive ? 'pause' : 'play'}" class="w-4 h-4"></i>
-                  <span>${isYtLive ? 'Pausar Proyector' : 'Proyectar en Sala'}</span>
-                </button>
-                <button type="button" onclick="stopAndBlackoutVideo(event)" class="px-3 py-1.5 rounded-xl bg-rose-950/60 hover:bg-rose-900 text-rose-300 text-xs font-bold border border-rose-800/50 flex items-center gap-1.5 transition">
-                  <i data-lucide="square" class="w-4 h-4"></i>
-                  <span>Detener</span>
-                </button>
-              </div>
-            </div>
-          `;
-          slidesGrid.appendChild(card);
-          if (window.lucide) lucide.createIcons();
-          updateMonitors();
-          return;
-        }
-
         if (progVid) {
           const playableItemUrl = normalizePlayableVideoUrl(item.videoUrl);
           if (progVid.getAttribute('data-src') !== playableItemUrl) {
@@ -13008,16 +12961,12 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       }
 
       const progVid = document.getElementById('programMediaVideo');
-      if (isVideo && item && item.videoUrl && extractYouTubeId(item.videoUrl)) {
-        studioVideoIntendedPlay = true;
-        if (progVid && !progVid.paused) progVid.pause();
-        renderSongsList();
-        renderSlidesGrid();
-        sendProjectorVideoCommand({ action: 'play', videoUrl: item.videoUrl, time: 0, loop: Boolean(activeVideoLoopEnabled) });
-        broadcastSlide(false, true, 'play');
-        return;
-      }
       if (item && item.videoUrl && progVid) {
+        // Evitar mezcla simultánea de audio en CH 4 si otro reproductor de Capa 3 o Capa 4 seguía activo
+        ['layer3ProgramVideo', 'wirecastProgramVideo'].forEach(otherId => {
+          const ov = document.getElementById(otherId);
+          if (ov && !ov.paused) ov.pause();
+        });
         const playableUrl = normalizePlayableVideoUrl(item.videoUrl);
         const isSameVideo = (progVid.getAttribute('data-src') === playableUrl);
         if (!isSameVideo) {
@@ -13337,11 +13286,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
                 const activeItem = libraryItems[currentItemIndex];
                 const isVid = activeItem && !activeItem.isImage && (activeItem.category === 'medios' || Boolean(activeItem.isVideo) || Boolean(activeItem.videoUrl));
                 const progVid = document.getElementById('programMediaVideo');
-                if (isVid && activeItem.videoUrl && extractYouTubeId(activeItem.videoUrl)) {
-                  if (progVid && !progVid.paused) progVid.pause();
-                  studioVideoIntendedPlay = !state.isBlackout;
-                  syncAllSlaveVideoPlayers({ action: state.isBlackout ? 'pause' : 'play', videoUrl: activeItem.videoUrl, ts: Date.now() });
-                } else if (isVid && activeItem.videoUrl && progVid) {
+                if (isVid && activeItem.videoUrl && progVid) {
                   const playableItemUrl = normalizePlayableVideoUrl(activeItem.videoUrl);
                   if (progVid.getAttribute('data-src') !== playableItemUrl) {
                     progVid.src = playableItemUrl;
@@ -13380,12 +13325,6 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
 
             if (cmd.action === 'play') {
               const playableCmdUrl = cmd.videoUrl ? normalizePlayableVideoUrl(cmd.videoUrl) : '';
-              if (playableCmdUrl && extractYouTubeId(playableCmdUrl)) {
-                studioVideoIntendedPlay = true;
-                if (!progVid.paused) progVid.pause();
-                syncAllSlaveVideoPlayers({ ...cmd, ts: cmd.ts || Date.now() });
-                return;
-              }
               if (playableCmdUrl && progVid.getAttribute('data-src') !== playableCmdUrl) {
                 progVid.src = playableCmdUrl;
                 progVid.setAttribute('data-src', playableCmdUrl);
@@ -13615,14 +13554,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
           if (monStreamVideoBg) monStreamVideoBg.classList.add('hidden');
           if (monLowerThird) monLowerThird.classList.add('hidden');
         } else if (isVideo) {
-          const monYtId = item.videoUrl ? extractYouTubeId(item.videoUrl) : null;
-          if (monProyectorVideoCanvas) {
-            if (monYtId) monProyectorVideoCanvas.classList.add('hidden');
-            else monProyectorVideoCanvas.classList.remove('hidden');
-          }
-          if (monYtId && monProyectorBg) {
-            monProyectorBg.style.background = `#000000 url("/api/proxy/yt-thumb?id=${monYtId}") center / cover no-repeat`;
-          }
+          if (monProyectorVideoCanvas) monProyectorVideoCanvas.classList.remove('hidden');
           if (monStreamVideoCanvas) monStreamVideoCanvas.classList.remove('hidden');
           if (monProyectorText) monProyectorText.classList.add('hidden');
           if (monProyectorSub) monProyectorSub.classList.add('hidden');
@@ -17063,24 +16995,6 @@ Pues resucitaste, Rey`
       const progVid = document.getElementById('programMediaVideo');
       if (!item || !item.videoUrl || !progVid) return;
 
-      if (extractYouTubeId(item.videoUrl)) {
-        const shouldPlayYt = forcePlay !== null ? forcePlay : !studioVideoIntendedPlay;
-        studioVideoIntendedPlay = shouldPlayYt;
-        if (shouldPlayYt) {
-          layerPower[2] = true;
-          wirecastState.program[2] = 1;
-          wirecastState.preview[2] = 1;
-          if (typeof updateLayerPowerUI === 'function') updateLayerPowerUI(2);
-          sendProjectorVideoCommand({ action: 'play', videoUrl: item.videoUrl, time: 0, loop: Boolean(activeVideoLoopEnabled) });
-          broadcastSlide(false, true, 'play');
-        } else {
-          sendProjectorVideoCommand({ action: 'pause', videoUrl: item.videoUrl, time: 0 });
-          broadcastSlide(false, true, 'pause');
-        }
-        renderSlidesGrid();
-        return;
-      }
-
       const playableItemUrl = normalizePlayableVideoUrl(item.videoUrl);
 
       if (progVid.getAttribute('data-src') !== playableItemUrl) {
@@ -17381,17 +17295,17 @@ Pues resucitaste, Rey`
 
 
     // -------------------------------------------------------------------------
-    // FAIRLIGHT DIGITAL AUDIO CONSOLE (REAL WEBAUDIO 48kHz DSP & DYNAMICS ENGINE)
+    // FAIRLIGHT DIGITAL AUDIO CONSOLE (REAL WEBAUDIO 44.1kHz DSP & DYNAMICS ENGINE)
     // -------------------------------------------------------------------------
     const fairlightState = {
       channels: {
         1: { name: 'Pastor Principal', fader: 78, db: -1.2, mute: false, solo: false, comp: true, eqHi: 2, eqMid: 3, eqLo: -2 },
         2: { name: 'Voz Alabanza', fader: 70, db: -3.0, mute: false, solo: false, eqHi: 1, eqMid: 1, eqLo: -1 },
         3: { name: 'Banda Stereo', fader: 72, db: -2.4, mute: false, solo: false, pan: 0 },
-        4: { name: 'Videos / Medios', fader: 65, db: -4.5, mute: false, solo: false, ducking: true }
+        4: { name: 'Videos / Medios', fader: 82, db: 0.0, mute: false, solo: false, ducking: false }
       },
       master: { fader: 82, db: -2.4, mute: false, limiter: true },
-      delayMs: 80,
+      delayMs: 0,
       testTone: false,
       monitorMic: false
     };
@@ -17459,7 +17373,7 @@ Pues resucitaste, Rey`
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return null;
         try {
-          this.ctx = new AudioCtx({ sampleRate: 48000 });
+          this.ctx = new AudioCtx({ sampleRate: 44100 });
         } catch (e) {
           this.ctx = new AudioCtx();
         }
@@ -17640,25 +17554,7 @@ Pues resucitaste, Rey`
         n.testToneGain.connect(n.mixBusGain);
         n.testToneGain.connect(n.monitorMasterMuteGain);
 
-        // 7. Piso de Confort / Dither Broadcast Inaudible (-62 dBFS, inaudible, previene que codificadores AAC emitan silencio digital puro de ceros)
-        try {
-          const sRate = c.sampleRate || 48000;
-          const ditherBuf = c.createBuffer(2, Math.floor(sRate * 1.5), sRate);
-          for (let ch = 0; ch < 2; ch++) {
-            const chData = ditherBuf.getChannelData(ch);
-            for (let i = 0; i < chData.length; i++) {
-              chData[i] = (Math.random() * 2 - 1) * 0.0008; // -62 dBFS
-            }
-          }
-          const ditherSrc = c.createBufferSource();
-          ditherSrc.buffer = ditherBuf;
-          ditherSrc.loop = true;
-          ditherSrc.connect(n.mixBusGain);
-          ditherSrc.start(0);
-          this.ditherSrc = ditherSrc;
-        } catch (ditherErr) {}
-
-        // Buffers temporales Float32 para medición RMS / True Peak
+        // Buffers temporales Float32 para medición RMS / True Peak (sin inyectar ruido sintético de fondo)
         this._tmpBuf = new Float32Array(256);
         this.built = true;
         c.addEventListener('statechange', () => {
@@ -17953,10 +17849,10 @@ Pues resucitaste, Rey`
         this.pcmPrevR = 0;
 
         const targetRate = 44100;
-        const srcRate = c.sampleRate || 48000;
+        const srcRate = c.sampleRate || 44100;
         const step = srcRate / targetRate;
 
-        const proc = c.createScriptProcessor(2048, 2, 2);
+        const proc = c.createScriptProcessor(4096, 2, 2);
         const zeroSink = c.createGain();
         // Evita optimizaciones de Chromium que silencian a cero el buffer de entrada si la ganancia es 0 exacta
         zeroSink.gain.value = 0.00001;
@@ -17967,6 +17863,26 @@ Pues resucitaste, Rey`
           const inR = ev.inputBuffer.numberOfChannels > 1 ? ev.inputBuffer.getChannelData(1) : inL;
           const len = inL.length;
           if (!len) return;
+
+          if (Math.abs(srcRate - targetRate) < 1) {
+            // Copia directa 1:1 a 44.1 kHz nativos sin interpolación ni aliasing
+            const totalBytes = 4 + len * 4;
+            const buf = new ArrayBuffer(totalBytes);
+            const hdr = new Uint8Array(buf, 0, 4);
+            hdr[0] = 0x50; // 'P'
+            hdr[1] = 0x43; // 'C'
+            hdr[2] = 0x4D; // 'M'
+            hdr[3] = 0x30; // '0'
+            const pcmSamples = new Int16Array(buf, 4);
+            for (let i = 0; i < len; i++) {
+              const l = inL[i];
+              const r = inR[i];
+              pcmSamples[i * 2] = l >= 1 ? 32767 : (l <= -1 ? -32768 : Math.round(l * 32767));
+              pcmSamples[i * 2 + 1] = r >= 1 ? 32767 : (r <= -1 ? -32768 : Math.round(r * 32767));
+            }
+            this.pcmSender(buf);
+            return;
+          }
 
           const maxOut = Math.ceil((len + 2) / step) + 2;
           const pcmSamples = new Int16Array(maxOut * 2);
@@ -19177,40 +19093,45 @@ Pues resucitaste, Rey`
       updateAudioStatusIndicators();
     }
 
+    function buildAudioConstraintsForDevice(deviceId, exactMode = true) {
+      const dev = (typeof detectedAudioDevices !== 'undefined') ? detectedAudioDevices.find(d => d.deviceId === deviceId) : null;
+      const savedLabel = (hardwareConfig && hardwareConfig.audioInput && hardwareConfig.audioInput.deviceId === deviceId)
+        ? hardwareConfig.audioInput.label
+        : ((hardwareConfig && hardwareConfig.audioInput2 && hardwareConfig.audioInput2.deviceId === deviceId) ? hardwareConfig.audioInput2.label : '');
+      const label = ((dev && dev.label) || savedLabel || '').toLowerCase();
+      const isDedicatedInterface = /usb|scarlett|behringer|yamaha|focusrite|allen|midas|soundcraft|presonus|mackie|interface|mixer|consola|line in|aux/i.test(label);
+      const constraints = {
+        echoCancellation: !isDedicatedInterface,
+        noiseSuppression: !isDedicatedInterface,
+        autoGainControl: false
+      };
+      if (deviceId && deviceId !== 'default' && deviceId !== 'none') {
+        constraints.deviceId = exactMode ? { exact: deviceId } : { ideal: deviceId };
+      }
+      return constraints;
+    }
+
     async function connectAudioStream(deviceId) {
       stopAudioStream();
+      if (!deviceId || deviceId === 'none') return;
       try {
         let stream = null;
-        if (deviceId && deviceId !== 'default' && deviceId !== 'none') {
+        if (deviceId !== 'default') {
           try {
             stream = await navigator.mediaDevices.getUserMedia({
-              audio: {
-                deviceId: { exact: deviceId },
-                echoCancellation: false,
-                noiseSuppression: false,
-                autoGainControl: false
-              }
+              audio: buildAudioConstraintsForDevice(deviceId, true)
             });
           } catch (eExact) {
             stream = await navigator.mediaDevices.getUserMedia({
-              audio: {
-                deviceId: { ideal: deviceId },
-                echoCancellation: false,
-                noiseSuppression: false,
-                autoGainControl: false
-              }
+              audio: buildAudioConstraintsForDevice(deviceId, false)
             }).catch(() => null);
           }
-        }
-        if (!stream) {
+        } else {
           stream = await navigator.mediaDevices.getUserMedia({
-            audio: {
-              echoCancellation: false,
-              noiseSuppression: false,
-              autoGainControl: false
-            }
-          }).catch(() => navigator.mediaDevices.getUserMedia({ audio: true }));
+            audio: buildAudioConstraintsForDevice('default', false)
+          }).catch(() => null);
         }
+        if (!stream) return;
         activeHardwareStreams.audio = stream;
         omniAudio.connectCh1Stream(stream);
         updateAudioStatusIndicators();
@@ -19250,14 +19171,10 @@ Pues resucitaste, Rey`
 
     async function connectAudioCh2Stream(deviceId) {
       stopAudioCh2Stream();
+      if (!deviceId || deviceId === 'none') return;
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            deviceId: { exact: deviceId },
-            echoCancellation: false,
-            noiseSuppression: false,
-            autoGainControl: false
-          }
+          audio: buildAudioConstraintsForDevice(deviceId, true)
         });
         activeHardwareStreams.audio2 = stream;
         omniAudio.connectCh2Stream(stream);
@@ -19612,7 +19529,7 @@ Pues resucitaste, Rey`
         videoPlayback.preview.isPlaying = false;
         const prevVid = document.getElementById('previewMediaVideo');
         const customVid = getLayer3VideoForShot(shotId);
-        if (prevVid && customVid && customVid.videoUrl && !extractYouTubeId(customVid.videoUrl)) {
+        if (prevVid && customVid && customVid.videoUrl) {
           const playableUrl = normalizePlayableVideoUrl(customVid.videoUrl);
           if (prevVid.getAttribute('data-src') !== playableUrl) {
             prevVid.src = playableUrl;
@@ -19669,7 +19586,7 @@ Pues resucitaste, Rey`
 
         const l3ProgVid = document.getElementById('layer3ProgramVideo');
         const customVid = getLayer3VideoForShot(shotId);
-        if (customVid && customVid.videoUrl && !extractYouTubeId(customVid.videoUrl)) {
+        if (customVid && customVid.videoUrl) {
           if (l3ProgVid) {
             playMediaVideoElement(l3ProgVid, customVid.videoUrl, {
               loop: true,
@@ -19739,7 +19656,7 @@ Pues resucitaste, Rey`
       const prevShot = wirecastState.preview[3];
       const customVid = getLayer3VideoForShot(prevShot);
       const prevVid = document.getElementById('previewMediaVideo');
-      if (prevVid && customVid && customVid.videoUrl && !extractYouTubeId(customVid.videoUrl)) {
+      if (prevVid && customVid && customVid.videoUrl) {
         const playableUrl = normalizePlayableVideoUrl(customVid.videoUrl);
         if (prevVid.getAttribute('data-src') !== playableUrl) {
           prevVid.src = playableUrl;
@@ -19879,7 +19796,7 @@ Pues resucitaste, Rey`
       const prevShot = wirecastState.preview[3];
       const prevCustomVid = getLayer3VideoForShot(prevShot);
       const prevVid = document.getElementById('previewMediaVideo');
-      if (prevVid && prevCustomVid && prevCustomVid.videoUrl && !extractYouTubeId(prevCustomVid.videoUrl)) {
+      if (prevVid && prevCustomVid && prevCustomVid.videoUrl) {
         const playableUrl = normalizePlayableVideoUrl(prevCustomVid.videoUrl);
         if (prevVid.getAttribute('data-src') !== playableUrl) {
           prevVid.src = playableUrl;
@@ -20032,11 +19949,8 @@ Pues resucitaste, Rey`
     }
 
     function getLayer4EmbedUrl(rawUrl, isMuted = true) {
-      if (!rawUrl || typeof rawUrl !== 'string') return null;
-      const ytId = extractYouTubeId(rawUrl);
-      if (ytId) {
-        return `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=1&loop=1&playlist=${ytId}&enablejsapi=1&rel=0`;
-      }
+      // YouTube URLs se resuelven vía normalizePlayableVideoUrl -> /api/proxy/youtube-mp4?id=...
+      // para reproducir video H.264 + audio real estéreo por WebAudio CH 4 hacia Proyector y RTMP.
       return null;
     }
 
@@ -20458,19 +20372,7 @@ Pues resucitaste, Rey`
         const customVid = getLayer3VideoForShot(state[3]);
         const vidEl = document.getElementById(isProgram ? 'layer3ProgramVideo' : 'previewMediaVideo');
 
-        if (customVid && customVid.videoUrl && extractYouTubeId(customVid.videoUrl)) {
-          const l3YtId = extractYouTubeId(customVid.videoUrl);
-          const ytThumb = getCachedCompositorImage(`/api/proxy/yt-thumb?id=${l3YtId}`);
-          ctx.fillStyle = '#060a12';
-          ctx.fillRect(0, 0, w, h);
-          if (ytThumb) drawImageAspectContain(ctx, ytThumb, w, h, '#060a12');
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
-          ctx.fillRect(0, h - 100, w, 100);
-          ctx.fillStyle = '#ef4444';
-          ctx.font = 'bold 28px Inter, sans-serif';
-          ctx.textAlign = 'left';
-          ctx.fillText(`▶ YOUTUBE CAPA 3: ${customVid.title}`, 60, h - 42);
-        } else if (customVid && customVid.videoUrl && vidEl) {
+        if (customVid && customVid.videoUrl && vidEl) {
           const playableVidUrl = normalizePlayableVideoUrl(customVid.videoUrl);
           if (vidEl.getAttribute('data-src') !== playableVidUrl) {
             playMediaVideoElement(vidEl, playableVidUrl, {
@@ -20666,30 +20568,17 @@ Pues resucitaste, Rey`
               }
             } else if (isVideo) {
               const progVid = document.getElementById('programMediaVideo');
-              const letrasYtId = item.videoUrl ? extractYouTubeId(item.videoUrl) : null;
               const hasValidVideoUrl = Boolean(item.videoUrl && item.videoUrl.trim() !== '');
               const isLetrasVideoActivelyPlaying = Boolean(
                 isProgram &&
                 hasValidVideoUrl &&
-                (letrasYtId ? studioVideoIntendedPlay : ((studioVideoIntendedPlay || (progVid && !progVid.paused && !progVid.ended)) && (progVid && !progVid.ended)))
+                (studioVideoIntendedPlay || (progVid && !progVid.paused && !progVid.ended)) &&
+                (progVid && !progVid.ended)
               );
 
               if (isLetrasVideoActivelyPlaying) {
                 ctx.save();
-                if (letrasYtId) {
-                  const ytThumb = getCachedCompositorImage(`/api/proxy/yt-thumb?id=${letrasYtId}`);
-                  ctx.fillStyle = '#060a12';
-                  ctx.fillRect(0, 0, w, h);
-                  if (ytThumb) {
-                    drawImageAspectContain(ctx, ytThumb, w, h, '#060a12');
-                  }
-                  ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-                  ctx.fillRect(0, h - 110, w, 110);
-                  ctx.fillStyle = '#ef4444';
-                  ctx.font = 'bold 30px Inter, sans-serif';
-                  ctx.textAlign = 'left';
-                  ctx.fillText(`▶ YOUTUBE: ${item.title}`, 60, h - 48);
-                } else if (item.videoUrl && progVid) {
+                if (item.videoUrl && progVid) {
                   const playableItemUrl = normalizePlayableVideoUrl(item.videoUrl);
                   if (progVid.getAttribute('data-src') !== playableItemUrl) {
                     playMediaVideoElement(progVid, playableItemUrl, {
@@ -22764,12 +22653,13 @@ Pues resucitaste, Rey`
         omniAudio.resume();
         omniAudio.syncDspParameters();
       }
-      // Auto-connect default microphone / USB audio interface if not yet connected and audio is unmuted
-      if (!isStreamAudioMuted && (!activeHardwareStreams || !activeHardwareStreams.audio) && typeof connectAudioStream === 'function') {
-        const prefAudioDevId = (typeof hardwareConfig !== 'undefined' && hardwareConfig.audioInput && hardwareConfig.audioInput.deviceId)
-          ? hardwareConfig.audioInput.deviceId
-          : 'default';
-        connectAudioStream(prefAudioDevId).catch(() => {});
+      // Solo conectar micrófono / consola en CH 1 si el usuario configuró explícitamente hardware de audio (evita abrir el mic de laptop en crudo)
+      if (!isStreamAudioMuted && hardwareConfig && hardwareConfig.audioInput && hardwareConfig.audioInput.type === 'hardware' && hardwareConfig.audioInput.deviceId && hardwareConfig.audioInput.deviceId !== 'none') {
+        if ((!activeHardwareStreams || !activeHardwareStreams.audio) && typeof connectAudioStream === 'function') {
+          connectAudioStream(hardwareConfig.audioInput.deviceId).catch(() => {});
+        }
+      } else if (typeof stopAudioStream === 'function') {
+        stopAudioStream();
       }
       if (tvServiceFeedManual) {
         setTvDisplayMode('SERVICE');
@@ -23369,12 +23259,13 @@ Pues resucitaste, Rey`
         omniAudio.resume();
         omniAudio.syncDspParameters();
       }
-      // Auto-connect default microphone / USB audio interface if not yet connected and audio is unmuted
-      if (!isStreamAudioMuted && (!activeHardwareStreams || !activeHardwareStreams.audio) && typeof connectAudioStream === 'function') {
-        const prefAudioDevId = (typeof hardwareConfig !== 'undefined' && hardwareConfig.audioInput && hardwareConfig.audioInput.deviceId)
-          ? hardwareConfig.audioInput.deviceId
-          : 'default';
-        connectAudioStream(prefAudioDevId).catch(() => {});
+      // Solo conectar micrófono / consola en CH 1 si el usuario configuró explícitamente hardware de audio (evita abrir el mic de laptop en crudo)
+      if (!isStreamAudioMuted && hardwareConfig && hardwareConfig.audioInput && hardwareConfig.audioInput.type === 'hardware' && hardwareConfig.audioInput.deviceId && hardwareConfig.audioInput.deviceId !== 'none') {
+        if ((!activeHardwareStreams || !activeHardwareStreams.audio) && typeof connectAudioStream === 'function') {
+          connectAudioStream(hardwareConfig.audioInput.deviceId).catch(() => {});
+        }
+      } else if (typeof stopAudioStream === 'function') {
+        stopAudioStream();
       }
       setStreamUIState('live', liveDestinationsSummary);
       updateTvServiceBroadcastUI();
