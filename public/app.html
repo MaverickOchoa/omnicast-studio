@@ -6791,6 +6791,11 @@ Te adoraré, te adoraré..."
           }
         }
       } catch (e) {}
+      // Si la Capa 4 (Cámaras/Video) está encendida al iniciar, forzar Lower Third para nunca tapar cámaras
+      if (typeof layerPower !== 'undefined' && layerPower && layerPower[4] && lyricsStyleConfig.streamLayout !== 'lowerThird') {
+        lyricsStyleConfig.streamLayout = 'lowerThird';
+        saveLyricsStyleConfig();
+      }
       updateQuickLayoutBadges();
       updateCustomLoopUI();
       updateCustomStreamImageCache();
@@ -11897,18 +11902,31 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
 
     function resolveEffectiveLayer4VideoUrl(shot) {
       if (!shot) return '';
-      if (shot.videoUrl && shot.videoUrl.trim() !== '') {
+      if (shot.videoUrl && shot.videoUrl.trim() !== '' && !extractYouTubeId(shot.videoUrl)) {
         return normalizePlayableVideoUrl(shot.videoUrl);
       }
       if (shot.type !== 'video') return '';
-      // Auto-resolve to active video item or first uploaded MP4 so AUX 1 (VIDEO) works out of the box
+      const isVisible = (it) => (typeof isItemVisibleForCurrentTenant === 'function') ? isItemVisibleForCurrentTenant(it) : true;
+      // Auto-resolve al video activo en biblioteca o primer MP4 local visible para la sede activa (preferentemente Tour Nueva Plataforma IMEC)
       const curItem = (typeof libraryItems !== 'undefined' && Array.isArray(libraryItems) && currentItemIndex >= 0) ? libraryItems[currentItemIndex] : null;
-      if (curItem && curItem.videoUrl && !extractYouTubeId(curItem.videoUrl)) {
+      if (curItem && curItem.videoUrl && !extractYouTubeId(curItem.videoUrl) && isVisible(curItem)) {
         return normalizePlayableVideoUrl(curItem.videoUrl);
       }
+      if (typeof libraryItems !== 'undefined' && Array.isArray(libraryItems)) {
+        const visibleLibVideos = libraryItems.filter(it => it && it.videoUrl && !extractYouTubeId(it.videoUrl) && isVisible(it));
+        const tourVid = visibleLibVideos.find(it => it.videoUrl.includes('Tour_Nueva_Plataforma_IMEC'));
+        if (tourVid) return normalizePlayableVideoUrl(tourVid.videoUrl);
+        const localLibVid = visibleLibVideos.find(it => it.videoUrl.startsWith('/uploads/'));
+        if (localLibVid) return normalizePlayableVideoUrl(localLibVid.videoUrl);
+        if (visibleLibVideos[0]) return normalizePlayableVideoUrl(visibleLibVideos[0].videoUrl);
+      }
       if (typeof layer3Videos !== 'undefined' && Array.isArray(layer3Videos)) {
-        const l3 = layer3Videos.find(v => v && v.videoUrl && v.videoUrl.startsWith('/uploads/'));
-        if (l3) return normalizePlayableVideoUrl(l3.videoUrl);
+        const visibleL3 = layer3Videos.filter(v => v && v.videoUrl && v.videoUrl.startsWith('/uploads/') && isVisible(v));
+        const tourL3 = visibleL3.find(v => v.videoUrl.includes('Tour_Nueva_Plataforma_IMEC'));
+        if (tourL3) return normalizePlayableVideoUrl(tourL3.videoUrl);
+        if (visibleL3[0]) return normalizePlayableVideoUrl(visibleL3[0].videoUrl);
+        const anyL3 = layer3Videos.find(v => v && v.videoUrl && v.videoUrl.startsWith('/uploads/'));
+        if (anyL3) return normalizePlayableVideoUrl(anyL3.videoUrl);
       }
       if (typeof libraryItems !== 'undefined' && Array.isArray(libraryItems)) {
         const libV = libraryItems.find(it => it && it.videoUrl && !extractYouTubeId(it.videoUrl));
@@ -11924,7 +11942,6 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       const muted = options.muted !== undefined ? options.muted : Boolean(activeVideoMuted);
 
       vidEl.loop = loop;
-      vidEl.muted = muted;
       try {
         if (vidEl.getAttribute('crossorigin') !== 'anonymous') {
           vidEl.setAttribute('crossorigin', 'anonymous');
@@ -11941,21 +11958,39 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         omniAudio.resume();
       }
 
+      if (!muted) {
+        vidEl._autoplayMutedFallback = false;
+      }
+      vidEl.muted = muted;
+
       const isNewSource = (vidEl.getAttribute('data-src') !== url && vidEl.getAttribute('data-raw-src') !== rawUrl);
       if (isNewSource) {
         vidEl.src = url;
         vidEl.setAttribute('data-src', url);
         vidEl.setAttribute('data-raw-src', rawUrl);
         vidEl._lastPlayAttemptTs = 0;
+        vidEl.oncanplay = null;
+        if (typeof options.startTime === 'number' && options.startTime > 0) {
+          const targetT = options.startTime;
+          vidEl.addEventListener('loadedmetadata', () => {
+            try { vidEl.currentTime = targetT; } catch (e) {}
+          }, { once: true });
+        }
+      } else if (typeof options.startTime === 'number' && options.startTime > 0 && vidEl.readyState >= 1) {
+        try { vidEl.currentTime = options.startTime; } catch (e) {}
       }
 
       const now = performance.now();
-      if (!isNewSource && vidEl._lastPlayAttemptTs && (now - vidEl._lastPlayAttemptTs < 750)) {
+      if (!isNewSource && vidEl._lastPlayAttemptTs && (now - vidEl._lastPlayAttemptTs < 750) && !vidEl.paused) {
         return;
       }
       vidEl._lastPlayAttemptTs = now;
 
       const attemptPlay = () => {
+        if (isProgramDecoder && !muted) {
+          vidEl._autoplayMutedFallback = false;
+          vidEl.muted = false;
+        }
         const p = vidEl.play();
         if (p !== undefined) {
           p.catch(err => {
@@ -11986,14 +12021,8 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         }
       };
 
-      if (vidEl.readyState >= 2) {
-        attemptPlay();
-      } else {
-        vidEl.oncanplay = () => {
-          vidEl.oncanplay = null;
-          attemptPlay();
-        };
-      }
+      // Ejecutar play() síncronamente dentro del gesto de usuario para conservar permisos de audio real
+      attemptPlay();
     }
 
     async function deleteLibraryItem(id, event) {
@@ -13548,7 +13577,8 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         }
       }
 
-      // Asegurar que ninguna toma de cámara quede en modo PiP accidental sin borrar configuraciones de celular o video
+      // Asegurar que ninguna toma de cámara quede en modo PiP accidental y purgar URLs de YouTube incompatibles con RTMP
+      let shotsSanitized = false;
       if (loaded && loaded[4]) {
         loaded[4].forEach(s => {
           const keepChannel = (s.channel === 'mobile' || s.channel === 'screen' || (typeof s.channel === 'string' && s.channel.startsWith('dev_')));
@@ -13556,10 +13586,17 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
             if (!keepChannel) s.channel = s.id;
             if (s.type === 'pip') s.type = 'camera';
           }
+          if (s.videoUrl && typeof extractYouTubeId === 'function' && extractYouTubeId(s.videoUrl)) {
+            s.videoUrl = '';
+            shotsSanitized = true;
+          }
         });
       }
 
       shotConfig = loaded;
+      if (shotsSanitized) {
+        saveShotsToStorage();
+      }
       syncShotNamesFromConfig();
     }
 
@@ -18890,7 +18927,8 @@ Pues resucitaste, Rey`
         const wPrev = document.getElementById('wirecastPreviewVideo');
         const shotObj = (shotConfig && shotConfig[4]) ? shotConfig[4].find(s => s.id === shotId) : null;
         const isVid = Boolean(shotObj && (shotObj.type === 'video' || (shotObj.videoUrl && shotObj.videoUrl.trim() !== '')));
-        const isEmbed = (isVid && shotObj.videoUrl) ? Boolean(getLayer4EmbedUrl(shotObj.videoUrl, true)) : false;
+        const effUrl = isVid ? resolveEffectiveLayer4VideoUrl(shotObj) : '';
+        const isEmbed = (isVid && effUrl) ? Boolean(getLayer4EmbedUrl(effUrl, true)) : false;
         if (isVid && layerPower[1] && shotConfig && shotConfig[1]) {
           const prevL1 = shotConfig[1].find(s => s.id === wirecastState.preview[1]);
           if (prevL1 && prevL1.type === 'slate') {
@@ -18898,8 +18936,8 @@ Pues resucitaste, Rey`
           }
         }
         if (wPrev) {
-          if (isVid && shotObj.videoUrl && !isEmbed) {
-            playMediaVideoElement(wPrev, shotObj.videoUrl, { loop: true, muted: true });
+          if (isVid && effUrl && !isEmbed) {
+            playMediaVideoElement(wPrev, effUrl, { loop: true, muted: true });
           } else if (!wPrev.paused) {
             wPrev.pause();
           }
@@ -19160,6 +19198,7 @@ Pues resucitaste, Rey`
 
     // CUT Transition: Transfers Preview to Program instantly via Flip-Flop!
     function executeCutTransition() {
+      if (typeof omniAudio !== 'undefined') omniAudio.resume();
       if (transitionActive) {
         transitionActive = false;
         if (activeTransitionBtn) {
@@ -19174,6 +19213,7 @@ Pues resucitaste, Rey`
 
     // AUTO / MIX Transition: Smooth Crossfade Dissolve (0.5s) via Flip-Flop!
     function executeDissolveTransition(durationMs = 500) {
+      if (typeof omniAudio !== 'undefined') omniAudio.resume();
       if (transitionActive) {
         executeCutTransition();
         return;
@@ -19189,6 +19229,27 @@ Pues resucitaste, Rey`
       }
       if (!isDifferent) {
         return;
+      }
+
+      // Si la toma entrante en Preview (Capa 4) es un video y la saliente no es video activo,
+      // pre-arrancar #wirecastProgramVideo síncronamente dentro del gesto de usuario para preservar audio real
+      const incomingShot4 = (shotConfig && shotConfig[4]) ? shotConfig[4].find(s => s.id === wirecastState.preview[4]) : null;
+      const outgoingShot4 = (shotConfig && shotConfig[4]) ? shotConfig[4].find(s => s.id === wirecastState.program[4]) : null;
+      const isOutgoingVid = Boolean(layerPower[4] && outgoingShot4 && (outgoingShot4.type === 'video' || (outgoingShot4.videoUrl && outgoingShot4.videoUrl.trim() !== '')));
+      const effOutgoingUrl = isOutgoingVid ? resolveEffectiveLayer4VideoUrl(outgoingShot4) : '';
+      const isIncomingVid = Boolean(incomingShot4 && (incomingShot4.type === 'video' || (incomingShot4.videoUrl && incomingShot4.videoUrl.trim() !== '')));
+      const effPrevUrl = isIncomingVid ? resolveEffectiveLayer4VideoUrl(incomingShot4) : '';
+      if (effPrevUrl && !effOutgoingUrl) {
+        const wProg = document.getElementById('wirecastProgramVideo');
+        const wPrev = document.getElementById('wirecastPreviewVideo');
+        if (wProg) {
+          const syncTime = (wPrev && wPrev.getAttribute('data-src') === effPrevUrl && wPrev.readyState >= 1) ? (wPrev.currentTime || 0) : 0;
+          playMediaVideoElement(wProg, effPrevUrl, {
+            loop: true,
+            muted: Boolean(activeVideoMuted),
+            startTime: syncTime
+          });
+        }
       }
 
       transitionActive = true;
@@ -19266,12 +19327,8 @@ Pues resucitaste, Rey`
     }
 
     function getLayer4EmbedUrl(rawUrl, isMuted = true) {
-      if (!rawUrl || typeof rawUrl !== 'string') return null;
-      const ytId = extractYouTubeId(rawUrl);
-      if (ytId) {
-        return `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=0&loop=1&playlist=${ytId}&enablejsapi=1`;
-      }
-      // Google Drive links are proxied via /api/proxy/gdrive as native MP4 streams so <video>, Canvas and WebAudio capture them
+      // Deshabilitado: los iframes cross-origin de YouTube no pueden ser capturados por <canvas> ni WebAudio hacia RTMP.
+      // Siempre retornar null para usar videos MP4 locales/proxied capturables al 100%.
       return null;
     }
 
@@ -19380,7 +19437,7 @@ Pues resucitaste, Rey`
       // =======================================================================
       const targetWirecastVidId = options.wirecastVideoElId || (isProgram ? 'wirecastProgramVideo' : 'wirecastPreviewVideo');
       const wVidEl = document.getElementById(targetWirecastVidId);
-      if (!options.wirecastVideoElId && (!layerPower[4] || !isVideoShot || !effectiveL4VideoUrl || isEmbedActive)) {
+      if (!transitionActive && !options.wirecastVideoElId && (!layerPower[4] || !isVideoShot || !effectiveL4VideoUrl || isEmbedActive)) {
         if (wVidEl && !wVidEl.paused) {
           wVidEl.pause();
         }
@@ -19396,6 +19453,14 @@ Pues resucitaste, Rey`
             const shouldBeMuted = options.forceMuted !== undefined
               ? Boolean(options.forceMuted)
               : ((isProgram && !options.isTransitionIncoming) ? Boolean(activeVideoMuted) : true);
+            if (wVidEl._autoplayMutedFallback && isProgram && !options.isTransitionIncoming && !Boolean(activeVideoMuted)) {
+              const hasActiveAudioCtx = (typeof omniAudio !== 'undefined' && omniAudio.ctx && omniAudio.ctx.state === 'running');
+              const hasUserGesture = (typeof navigator !== 'undefined' && navigator.userActivation) ? navigator.userActivation.hasBeenActive : true;
+              if (hasActiveAudioCtx && hasUserGesture) {
+                wVidEl._autoplayMutedFallback = false;
+                wVidEl.muted = false;
+              }
+            }
             if (wVidEl.muted !== shouldBeMuted && !wVidEl._autoplayMutedFallback) wVidEl.muted = shouldBeMuted;
             if (wVidEl.getAttribute('data-src') !== effectiveL4VideoUrl || (wVidEl.paused && !wVidEl.ended)) {
               playMediaVideoElement(wVidEl, effectiveL4VideoUrl, {
@@ -19959,8 +20024,9 @@ Pues resucitaste, Rey`
             const subTxt = slide.subText ? (lyricsStyleConfig.isUppercase ? slide.subText.toUpperCase() : slide.subText) : '';
             const combinedTxt = subTxt ? (slideTxt + ' ' + subTxt) : slideTxt;
 
-            // Si Capa 4 está reproduciendo un Video Clip activo, mantener Capa 2 como Lower Third transparente para no tapar el video
-            const useFullScreenLyrics = (lyricsStyleConfig.streamLayout === 'fullScreen') && !(layerPower[4] && isVideoShot && currentShot && currentShot.videoUrl);
+            // Mientras Capa 4 (Cámaras/Video) o Capa 3 estén encendidas, Capa 2 siempre dibuja como Lower Third transparente
+            const isBaseLayerActive = Boolean(layerPower[4] || (hasLayer3Rack && layerPower[3]));
+            const useFullScreenLyrics = (lyricsStyleConfig.streamLayout === 'fullScreen') && !isBaseLayerActive;
             if (useFullScreenLyrics) {
               // Mode A: Full Screen Broadcast Over Cameras con ajuste dinámico multilínea
               ctx.save();
@@ -22166,6 +22232,8 @@ Pues resucitaste, Rey`
         "    encoding = true;",
         "    const encStart = performance.now();",
         "    try {",
+        "      offCtx.fillStyle = '#060a12';",
+        "      offCtx.fillRect(0, 0, 960, 540);",
         "      offCtx.drawImage(bmp, 0, 0, 960, 540);",
         "      bmp.close();",
         "      const blob = await offCanvas.convertToBlob({ type: 'image/jpeg', quality: 0.72 });",
