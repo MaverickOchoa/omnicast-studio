@@ -709,7 +709,7 @@
             <div id="monProyectorBg" class="absolute inset-0 bg-cover bg-center transition-all duration-700" 
                  style="background: linear-gradient(135deg, #09081a 0%, #1e103a 50%, #7c3aed 100%);">
             </div>
-            <div class="absolute inset-0 bg-black/40"></div>
+            <div id="monProyectorDimmer" class="absolute inset-0 bg-black/40"></div>
             <span id="monProyectorText" class="relative z-10 text-white font-bold text-xs leading-snug drop-shadow-md">
               ¿Quién rompe el poder del pecado y la oscuridad?
             </span>
@@ -13548,6 +13548,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       const monProyectorText = document.getElementById('monProyectorText');
       const monProyectorSub = document.getElementById('monProyectorSub');
       const monProyectorBg = document.getElementById('monProyectorBg');
+      const monProyectorDimmer = document.getElementById('monProyectorDimmer');
       const monProyectorVideo = document.getElementById('monProyectorVideo');
       const monStageCurrent = document.getElementById('monStageCurrent');
       const monStageNext = document.getElementById('monStageNext');
@@ -13567,8 +13568,12 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       if (monProyectorBg) {
         if (!isClear && isImage && item.imageUrl) {
           monProyectorBg.style.background = `#000000 url("${item.imageUrl}") center / contain no-repeat`;
-        } else if (themesPalette[currentTheme]) {
-          monProyectorBg.style.background = themesPalette[currentTheme].css;
+          if (monProyectorDimmer) monProyectorDimmer.classList.add('hidden');
+        } else {
+          if (monProyectorDimmer) monProyectorDimmer.classList.remove('hidden');
+          if (themesPalette[currentTheme]) {
+            monProyectorBg.style.background = themesPalette[currentTheme].css;
+          }
         }
       }
 
@@ -20638,30 +20643,23 @@ Pues resucitaste, Rey`
                 ctx.save();
                 ctx.fillStyle = '#000000';
                 ctx.fillRect(0, 0, w, h);
-                if (!item._cachedImg || item._cachedImgUrl !== item.imageUrl) {
-                  item._cachedImgUrl = item.imageUrl;
-                  item._cachedImg = new Image();
-                  if ((item.imageUrl.startsWith('http://') || item.imageUrl.startsWith('https://')) && !item.imageUrl.includes(window.location.host)) {
-                    item._cachedImg.crossOrigin = 'anonymous';
-                  }
-                  item._cachedImg.src = item.imageUrl;
-                }
-                if (item._cachedImg.complete && item._cachedImg.naturalWidth > 0) {
+                const imgObj = getCachedCompositorImage(item.imageUrl);
+                if (imgObj) {
                   try {
-                    drawImageAspectContain(ctx, item._cachedImg, w, h, '#000000');
+                    drawImageAspectContain(ctx, imgObj, w, h, '#000000');
                   } catch (e) {}
                 }
                 const isLetrasTabVisible = document.getElementById('viewLetras') && !document.getElementById('viewLetras').classList.contains('hidden');
-                if (isLetrasTabVisible && item._cachedImg.complete && item._cachedImg.naturalWidth > 0) {
+                if (isLetrasTabVisible && imgObj) {
                   const mpCanvas = document.getElementById('monProyectorVideoCanvas');
                   if (mpCanvas && !mpCanvas.classList.contains('hidden')) {
                     const mpCtx = mpCanvas.getContext('2d');
-                    if (mpCtx) drawImageAspectContain(mpCtx, item._cachedImg, mpCanvas.width, mpCanvas.height, '#000000');
+                    if (mpCtx) drawImageAspectContain(mpCtx, imgObj, mpCanvas.width, mpCanvas.height, '#000000');
                   }
                   const msCanvas = document.getElementById('monStreamVideoCanvas');
                   if (msCanvas && !msCanvas.classList.contains('hidden')) {
                     const msCtx = msCanvas.getContext('2d');
-                    if (msCtx) drawImageAspectContain(msCtx, item._cachedImg, msCanvas.width, msCanvas.height, '#000000');
+                    if (msCtx) drawImageAspectContain(msCtx, imgObj, msCanvas.width, msCanvas.height, '#000000');
                   }
                 }
                 ctx.restore();
