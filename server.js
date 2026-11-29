@@ -1711,6 +1711,13 @@ const requestHandler = (req, res) => {
             if (fs.existsSync(safePath)) fs.unlinkSync(safePath);
           } catch (delErr) {}
         }
+        if (itemToDelete && itemToDelete.imageUrl && itemToDelete.imageUrl.startsWith('/uploads/images/') && data.deleteFile !== false) {
+          try {
+            const filename = decodeURIComponent(itemToDelete.imageUrl.replace('/uploads/images/', ''));
+            const safePath = path.join(UPLOADS_IMAGES_DIR, path.basename(filename));
+            if (fs.existsSync(safePath)) fs.unlinkSync(safePath);
+          } catch (delErr) {}
+        }
 
         persistentDb.libraryItems = persistentDb.libraryItems.filter(i => i.id !== targetId);
         persistentDb.layer3Videos = persistentDb.layer3Videos.filter(v => v.id !== targetId);
@@ -1947,6 +1954,247 @@ const requestHandler = (req, res) => {
       res.writeHead(500, { 'Content-Type': 'application/json' });
       res.end(payload);
     }
+    return;
+  }
+
+  // Endpoint: Same-Origin Thumbnail Proxy for YouTube videos (prevents Canvas CORS tainting during RTMP broadcast)
+  if (parsedUrl === '/api/proxy/yt-thumb' && (req.method === 'GET' || req.method === 'HEAD')) {
+    const fullUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    const ytId = (fullUrl.searchParams.get('id') || '').trim();
+    if (!ytId || !/^[\w-]{11}$/.test(ytId)) {
+      res.writeHead(400, { 'Content-Type': 'text/plain' });
+      res.end('Invalid YouTube ID');
+      return;
+    }
+    const thumbUrl = `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`;
+    const upReq = https.get(thumbUrl, { rejectUnauthorized: false, headers: { 'User-Agent': 'Mozilla/5.0' } }, (upRes) => {
+      res.writeHead(upRes.statusCode || 200, {
+        'Content-Type': upRes.headers['content-type'] || 'image/jpeg',
+        'Access-Control-Allow-Origin': '*',
+        'Cache-Control': 'public, max-age=3600'
+      });
+      if (req.method === 'HEAD') {
+        upRes.resume();
+        res.end();
+        return;
+      }
+      upRes.pipe(res);
+    });
+    upReq.on('error', (err) => {
+      if (!res.headersSent) {
+        res.writeHead(502, { 'Content-Type': 'text/plain' });
+        res.end('Error fetching YouTube thumbnail: ' + err.message);
+      }
+    });
+    return;
+  }
+
+  // Endpoint: Fetch YouTube oEmbed metadata (title & author) without API key
+  if (parsedUrl === '/api/youtube/oembed' && req.method === 'GET') {
+    const fullUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    let ytId = (fullUrl.searchParams.get('id') || '').trim();
+    const rawUrl = (fullUrl.searchParams.get('url') || '').trim();
+    if (!ytId && rawUrl) {
+      const m = rawUrl.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:embed\/|v\/|live\/|shorts\/|watch\?v=|watch\?.+&v=))([\w-]{11})/i);
+      if (m) ytId = m[1];
+    }
+    if (!ytId || !/^[\w-]{11}$/.test(ytId)) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: false, error: 'Invalid YouTube URL or ID' }));
+      return;
+    }
+    const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${ytId}`)}&format=json`;
+    const upReq = https.get(oembedUrl, { rejectUnauthorized: false, headers: { 'User-Agent': 'Mozilla/5.0' } }, (upRes) => {
+      let body = '';
+      upRes.on('data', c => body += c);
+      upRes.on('end', () => {
+        try {
+          const info = JSON.parse(body);
+          res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+          res.end(JSON.stringify({
+            success: true,
+            ytId,
+            title: info.title || `Video YouTube (${ytId})`,
+            author_name: info.author_name || 'YouTube',
+            thumbnail_url: `/api/proxy/yt-thumb?id=${ytId}`
+          }));
+        } catch (e) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, ytId, title: `Video YouTube (${ytId})`, thumbnail_url: `/api/proxy/yt-thumb?id=${ytId}` }));
+        }
+      });
+    });
+    upReq.on('error', () => {
+      if (!res.headersSent) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, ytId, title: `Video YouTube (${ytId})`, thumbnail_url: `/api/proxy/yt-thumb?id=${ytId}` }));
+      }
+    });
+    return;
+  }
+
+  // Endpoint: Import YouTube video URL (downloads MP4 via yt-dlp when allowed, otherwise saves YouTube embed item)
+  if (parsedUrl === '/api/youtube/import' && req.method === 'POST') {
+    const chunks = [];
+    req.on('data', c => chunks.push(c));
+    req.on('end', () => {
+      try {
+        const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        const rawUrl = (body.url || '').trim();
+        let ytId = (body.ytId || '').trim();
+        if (!ytId && rawUrl) {
+          const m = rawUrl.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:embed\/|v\/|live\/|shorts\/|watch\?v=|watch\?.+&v=))([\w-]{11})/i);
+          if (m) ytId = m[1];
+        }
+        if (!ytId || !/^[\w-]{11}$/.test(ytId)) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Enlace de YouTube no válido' }));
+          return;
+        }
+
+        const canonicalWatchUrl = `https://www.youtube.com/watch?v=${ytId}`;
+        const scope = (body.scope || '📍 SEDE LOCAL').trim();
+        const targetOrgId = body.targetOrgId || req.headers['x-org-id'] || null;
+        const targetChurchId = body.targetChurchId || req.headers['x-church-id'] || null;
+        const title = (body.title || `Video YouTube (${ytId})`).trim();
+        const thumbUrl = `/api/proxy/yt-thumb?id=${ytId}`;
+
+        const finalFilename = `yt_${ytId}.mp4`;
+        const destPath = path.join(UPLOADS_VIDEOS_DIR, finalFilename);
+
+        const finishSave = (mode, videoUrl, sizeMb = null) => {
+          loadPersistentDatabase();
+          const newId = `media-yt-${Date.now()}`;
+          const newVideoItem = {
+            id: newId,
+            category: 'medios',
+            isVideo: true,
+            videoUrl: videoUrl,
+            youtubeId: ytId,
+            thumbUrl: thumbUrl,
+            duration: 180,
+            durationFormatted: mode === 'mp4' ? '03:00' : 'YOUTUBE',
+            sizeMb: sizeMb || undefined,
+            title: title,
+            author: mode === 'mp4' ? 'YouTube Importado MP4' : 'YouTube Live / Embed',
+            scope: scope,
+            targetOrgId: targetOrgId,
+            targetChurchId: targetChurchId,
+            slides: [
+              {
+                text: title,
+                subText: mode === 'mp4' ? 'Video MP4 • Proyector y Transmisión' : 'Enlace YouTube • Proyector y Estudio',
+                badge: mode === 'mp4' ? '🎬 VIDEO MP4' : '▶️ YOUTUBE'
+              }
+            ]
+          };
+
+          persistentDb.libraryItems.unshift(newVideoItem);
+          persistentDb.layer3Videos.push({
+            id: newVideoItem.id,
+            title: title,
+            scope: scope,
+            videoUrl: videoUrl,
+            youtubeId: ytId,
+            thumbUrl: thumbUrl,
+            duration: 180,
+            durationFormatted: newVideoItem.durationFormatted,
+            sizeMb: sizeMb || undefined,
+            targetOrgId: targetOrgId,
+            targetChurchId: targetChurchId
+          });
+          studioState.libraryItems = persistentDb.libraryItems;
+          savePersistentDatabase();
+
+          broadcastSSE('state', studioState);
+          broadcastSSE('db_update', {
+            libraryItems: persistentDb.libraryItems,
+            layer3Videos: persistentDb.layer3Videos,
+            updatedAt: persistentDb.updatedAt
+          });
+
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({
+            success: true,
+            mode,
+            videoUrl,
+            youtubeId: ytId,
+            item: newVideoItem,
+            libraryItems: persistentDb.libraryItems,
+            layer3Videos: persistentDb.layer3Videos
+          }));
+        };
+
+        // Si ya fue descargado previamente en caché local, reutilizar MP4
+        if (fs.existsSync(destPath) && fs.statSync(destPath).size > 10240) {
+          const sizeMb = (fs.statSync(destPath).size / (1024 * 1024)).toFixed(1);
+          finishSave('mp4', `/uploads/videos/${finalFilename}`, sizeMb);
+          return;
+        }
+
+        // Intentar descargar como MP4 compatible mediante yt-dlp si está instalado
+        let responded = false;
+        const respondOnce = (mode, videoUrl, sizeMb = null) => {
+          if (responded) return;
+          responded = true;
+          finishSave(mode, videoUrl, sizeMb);
+        };
+
+        let ytProc = null;
+        try {
+          ytProc = spawn('yt-dlp', [
+            '-f', 'best[ext=mp4][height<=720]/18/best[ext=mp4]/best',
+            '--no-playlist',
+            '--no-warnings',
+            '--max-filesize', '120M',
+            '-o', destPath,
+            canonicalWatchUrl
+          ], { stdio: 'ignore' });
+        } catch (spawnErr) {
+          respondOnce('embed', canonicalWatchUrl);
+          return;
+        }
+
+        const dlTimeout = setTimeout(() => {
+          try { if (ytProc && !ytProc.killed) ytProc.kill('SIGKILL'); } catch (e) {}
+          try { if (fs.existsSync(destPath)) fs.unlinkSync(destPath); } catch (e) {}
+          respondOnce('embed', canonicalWatchUrl);
+        }, 25000);
+
+        ytProc.on('error', () => {
+          clearTimeout(dlTimeout);
+          respondOnce('embed', canonicalWatchUrl);
+        });
+
+        ytProc.on('close', (code) => {
+          clearTimeout(dlTimeout);
+          if (code === 0 && fs.existsSync(destPath) && fs.statSync(destPath).size > 10240) {
+            if (hasFfmpeg()) {
+              try {
+                const ffPath = getFfmpegPath();
+                const fastTemp = `${destPath}.faststart.mp4`;
+                const remuxRes = spawnSync(ffPath, ['-y', '-i', destPath, '-c', 'copy', '-movflags', '+faststart', fastTemp], { stdio: 'ignore', timeout: 8000 });
+                if (remuxRes && remuxRes.status === 0 && fs.existsSync(fastTemp) && fs.statSync(fastTemp).size > 0) {
+                  fs.renameSync(fastTemp, destPath);
+                } else if (fs.existsSync(fastTemp)) {
+                  fs.unlinkSync(fastTemp);
+                }
+              } catch (e) {}
+            }
+            const sizeMb = (fs.statSync(destPath).size / (1024 * 1024)).toFixed(1);
+            respondOnce('mp4', `/uploads/videos/${finalFilename}`, sizeMb);
+          } else {
+            try { if (fs.existsSync(destPath)) fs.unlinkSync(destPath); } catch (e) {}
+            respondOnce('embed', canonicalWatchUrl);
+          }
+        });
+      } catch (err) {
+        if (!res.headersSent) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: err.message }));
+        }
+      }
+    });
     return;
   }
 

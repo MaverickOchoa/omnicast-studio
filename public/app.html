@@ -2984,12 +2984,17 @@ Te adoraré, te adoraré..."
           </div>
         </div>
         
-        <!-- 3 Primary Clean Section Tabs (Zero Clutter / No Mixed View) -->
-        <div class="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800 gap-1">
+        <!-- 4 Primary Clean Section Tabs (Zero Clutter / No Mixed View) -->
+        <div class="flex items-center flex-wrap bg-slate-950 p-1 rounded-xl border border-slate-800 gap-1">
           <button type="button" onclick="switchCatalogSection('songs')" id="catalogNavBtnSongs"
                   class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 bg-sky-500/20 text-sky-300 border border-sky-500/30">
             <i data-lucide="music" class="w-3.5 h-3.5"></i>
             <span>🎵 Canciones</span>
+          </button>
+          <button type="button" onclick="switchCatalogSection('images')" id="catalogNavBtnImages"
+                  class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition flex items-center gap-1.5 border border-transparent">
+            <i data-lucide="image" class="w-3.5 h-3.5"></i>
+            <span>🖼️ Imágenes</span>
           </button>
           <button type="button" onclick="switchCatalogSection('videos')" id="catalogNavBtnVideos"
                   class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition flex items-center gap-1.5 border border-transparent">
@@ -3029,7 +3034,71 @@ Te adoraré, te adoraré..."
         </div>
       </div>
 
-      <!-- SECTION 2: VIDEOS & MULTIMEDIA -->
+      <!-- SECTION 2: IMÁGENES PARA PROYECTAR -->
+      <div id="catalogSectionImages" class="flex-1 flex flex-col gap-3 overflow-hidden hidden">
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+          <div class="relative w-full sm:w-80">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+            <input type="text" id="catalogImagesSearchInput" placeholder="Buscar imagen por título..." oninput="renderCatalogImages()"
+                   class="w-full bg-slate-950 border border-slate-700 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition">
+          </div>
+          <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+            <span id="catalogImagesCountBadge" class="text-[11px] font-mono text-slate-400">0 imágenes</span>
+            <input type="file" id="catalogImageFileInput" class="hidden" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.png,.jpg,.jpeg,.webp,.gif,.svg" onchange="handleCatalogImageFileSelect(event)">
+            <button type="button" onclick="openCatalogImageUploadPanel()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow transition active:scale-95">
+              <i data-lucide="image-plus" class="w-3.5 h-3.5"></i>
+              <span>+ Subir Nueva Imagen</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Inline Upload & Prepare Panel for Images -->
+        <div id="catalogImageUploadPanel" class="hidden bg-slate-950/90 border border-emerald-500/40 rounded-xl p-3 flex flex-col sm:flex-row items-center gap-3 shrink-0 shadow-lg">
+          <div onclick="document.getElementById('catalogImageFileInput').click()"
+               class="w-32 aspect-video rounded-lg bg-slate-900 border-2 border-dashed border-slate-700 hover:border-emerald-400 flex items-center justify-center overflow-hidden cursor-pointer shrink-0 relative group">
+            <img id="catalogImagePreviewThumb" src="" alt="Vista previa" class="w-full h-full object-contain hidden">
+            <div id="catalogImagePlaceholder" class="text-center p-2 text-slate-400 group-hover:text-emerald-300 transition">
+              <i data-lucide="upload-cloud" class="w-5 h-5 mx-auto mb-1"></i>
+              <span class="text-[10px] font-bold block">Elegir Archivo</span>
+            </div>
+          </div>
+          <div class="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Título de la Imagen *</label>
+              <input type="text" id="catalogImageTitleInput" placeholder="Ej: Anuncio Santa Cena, Versículo Gráfico..."
+                     class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Ámbito / Sede</label>
+              <select id="catalogImageScopeSelect" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+                <option value="📍 SEDE LOCAL">📍 Sede Local</option>
+                <option value="👑 OFICIAL NACIONAL">👑 Oficial Nacional</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2 flex items-center justify-between gap-2 pt-1">
+              <button type="button" onclick="closeCatalogImageUploadPanel()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-semibold transition">
+                Cancelar
+              </button>
+              <div class="flex items-center gap-2">
+                <button type="button" id="btnSubmitCatalogImageSave" onclick="submitCatalogImageUpload(false)" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold flex items-center gap-1 shadow transition active:scale-95">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                  <span>Subir y Agregar al Servicio</span>
+                </button>
+                <button type="button" id="btnSubmitCatalogImageLive" onclick="submitCatalogImageUpload(true)" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-black flex items-center gap-1 shadow transition active:scale-95">
+                  <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+                  <span>¡Subir y Proyectar Ahora!</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="catalogImagesGrid" class="flex-1 overflow-y-auto pr-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 custom-scrollbar min-h-[260px]">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
+      <!-- SECTION 3: VIDEOS & MULTIMEDIA -->
       <div id="catalogSectionVideos" class="flex-1 flex flex-col gap-3 overflow-hidden hidden">
         <div class="flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
           <div class="relative w-full sm:w-80">
@@ -3481,8 +3550,11 @@ Te adoraré, te adoraré..."
       </div>
 
       <div>
-        <label class="text-[10px] font-bold text-slate-400 uppercase block mb-1">Opcional: URL Directa de Video (.mp4) si no subes archivo desde tu PC</label>
-        <input type="text" id="uploadVideoDirectUrl" placeholder="Opcional: https://ejemplo.com/video.mp4"
+        <div class="flex items-center justify-between mb-1">
+          <label class="block text-[10px] font-bold text-slate-400 uppercase">Opcional: Liga de YouTube o URL Directa (.mp4) si no subes archivo desde tu PC</label>
+          <span id="directVideoUrlDetectBadge" class="hidden text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/30">▶️ YouTube</span>
+        </div>
+        <input type="text" id="uploadVideoDirectUrl" oninput="handleDirectVideoUrlInput(this.value)" placeholder="Ej: https://www.youtube.com/watch?v=... o https://ejemplo.com/video.mp4"
                class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-300 font-mono focus:outline-none focus:border-rose-500">
       </div>
 
@@ -7028,6 +7100,17 @@ Te adoraré, te adoraré..."
         lyricsStyleConfig.projectorLayout = mode;
       } else if (target === 'stream') {
         lyricsStyleConfig.streamLayout = mode;
+        if (mode === 'fullScreen') {
+          isLiveTextCleared = false;
+          if (typeof layerPower !== 'undefined' && !layerPower[2]) {
+            layerPower[2] = true;
+            if (typeof updateLayerPowerUI === 'function') updateLayerPowerUI(2);
+          }
+          if (typeof wirecastState !== 'undefined' && wirecastState.program) {
+            wirecastState.program[2] = 1;
+            if (typeof updateWirecastRackUI === 'function') updateWirecastRackUI();
+          }
+        }
       }
       updateLyricsLayoutUI();
       updateLyricsPreviewBox();
@@ -7283,10 +7366,26 @@ Te adoraré, te adoraré..."
 
     function toggleStreamLayoutQuick() {
       lyricsStyleConfig.streamLayout = lyricsStyleConfig.streamLayout === 'lowerThird' ? 'fullScreen' : 'lowerThird';
+      if (lyricsStyleConfig.streamLayout === 'fullScreen') {
+        isLiveTextCleared = false;
+        if (typeof layerPower !== 'undefined' && !layerPower[2]) {
+          layerPower[2] = true;
+          if (typeof updateLayerPowerUI === 'function') updateLayerPowerUI(2);
+        }
+        if (typeof wirecastState !== 'undefined' && wirecastState.program) {
+          wirecastState.program[2] = 1;
+          if (typeof updateWirecastRackUI === 'function') updateWirecastRackUI();
+        }
+      }
       updateQuickLayoutBadges();
       broadcastSlide();
       saveLyricsStyleConfig();
-      showNotification(`Transmisión (Capa 2) cambiada a modo: ${lyricsStyleConfig.streamLayout.toUpperCase()}`, 'info');
+      showNotification(
+        lyricsStyleConfig.streamLayout === 'fullScreen'
+          ? 'Transmisión (Capa 2): Letras en PANTALLA COMPLETA activadas'
+          : 'Transmisión (Capa 2): Modo LOWER THIRD sobre cámaras',
+        'info'
+      );
     }
 
     function updateQuickLayoutBadges() {
@@ -11234,7 +11333,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
 
     function setCatalogActiveSection(sec) {
       catalogActiveSection = sec;
-      const sections = ['songs', 'videos', 'bibles'];
+      const sections = ['songs', 'images', 'videos', 'bibles'];
 
       sections.forEach(s => {
         const navBtn = document.getElementById(`catalogNavBtn${s.charAt(0).toUpperCase() + s.slice(1)}`);
@@ -11262,6 +11361,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       });
 
       if (sec === 'songs') renderCatalogSongs();
+      if (sec === 'images') renderCatalogImages();
       if (sec === 'videos') renderCatalogVideos();
       if (sec === 'bibles') initBibleSection();
       if (window.lucide) lucide.createIcons();
@@ -11310,7 +11410,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       const q = (searchIn ? searchIn.value : '').toLowerCase().trim();
 
       const songs = libraryItems.filter(item => {
-        if (item.category === 'medios' || Boolean(item.isVideo) || item.category === 'biblia') return false;
+        if (item.category === 'medios' || Boolean(item.isVideo) || Boolean(item.isImage) || Boolean(item.imageUrl) || item.category === 'biblia') return false;
 
         // Aislamiento multi-inquilino estricto (cero fuga de cantos de otras instituciones)
         if (!isItemVisibleForCurrentTenant(item)) return false;
@@ -11412,7 +11512,8 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       const q = (searchIn ? searchIn.value : '').toLowerCase().trim();
 
       const videos = libraryItems.filter(item => {
-        const isVideo = item.category === 'medios' || Boolean(item.isVideo) || Boolean(item.videoUrl);
+        const isImage = Boolean(item.isImage || (item.imageUrl && !item.videoUrl));
+        const isVideo = !isImage && (item.category === 'medios' || Boolean(item.isVideo) || Boolean(item.videoUrl));
         if (!isVideo) return false;
 
         // Ocultar videos que ya hayan caducado
@@ -11883,8 +11984,256 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
     // Master render coordinator for backward compatibility
     function renderMediaCatalogModal() {
       if (catalogActiveSection === 'songs') renderCatalogSongs();
+      else if (catalogActiveSection === 'images') renderCatalogImages();
       else if (catalogActiveSection === 'videos') renderCatalogVideos();
       else if (catalogActiveSection === 'bibles') initBibleSection();
+    }
+
+    // -------------------------------------------------------------------------
+    // CATALOG IMAGES SECTION CONTROLLER (UPLOAD, SERVICE GALLERY & PROJECTION)
+    // -------------------------------------------------------------------------
+    let selectedCatalogImageFile = null;
+
+    function openCatalogImageUploadPanel() {
+      const panel = document.getElementById('catalogImageUploadPanel');
+      if (panel) panel.classList.remove('hidden');
+      const fileIn = document.getElementById('catalogImageFileInput');
+      if (fileIn && !selectedCatalogImageFile) {
+        fileIn.click();
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeCatalogImageUploadPanel() {
+      selectedCatalogImageFile = null;
+      const panel = document.getElementById('catalogImageUploadPanel');
+      const fileIn = document.getElementById('catalogImageFileInput');
+      const titleIn = document.getElementById('catalogImageTitleInput');
+      const prevImg = document.getElementById('catalogImagePreviewThumb');
+      const ph = document.getElementById('catalogImagePlaceholder');
+      if (panel) panel.classList.add('hidden');
+      if (fileIn) fileIn.value = '';
+      if (titleIn) titleIn.value = '';
+      if (prevImg) {
+        prevImg.src = '';
+        prevImg.classList.add('hidden');
+      }
+      if (ph) ph.classList.remove('hidden');
+    }
+
+    function handleCatalogImageFileSelect(e) {
+      if (!e || !e.target || !e.target.files || e.target.files.length === 0) return;
+      const file = e.target.files[0];
+      const isValidImg = (file.type && file.type.startsWith('image/')) || /\.(png|jpe?g|webp|gif|svg)$/i.test(file.name);
+      if (!isValidImg) {
+        showToast('⚠️ Selecciona un archivo de imagen (.png, .jpg, .webp, .gif, .svg)', '⚠️');
+        return;
+      }
+      selectedCatalogImageFile = file;
+      const panel = document.getElementById('catalogImageUploadPanel');
+      const prevImg = document.getElementById('catalogImagePreviewThumb');
+      const ph = document.getElementById('catalogImagePlaceholder');
+      const titleIn = document.getElementById('catalogImageTitleInput');
+
+      if (panel) panel.classList.remove('hidden');
+      if (titleIn) {
+        titleIn.value = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
+      }
+      if (prevImg) {
+        prevImg.src = URL.createObjectURL(file);
+        prevImg.classList.remove('hidden');
+      }
+      if (ph) ph.classList.add('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function submitCatalogImageUpload(andProjectNow = false) {
+      if (!selectedCatalogImageFile) {
+        showToast('⚠️ Primero selecciona una imagen desde tu computadora', '⚠️');
+        const fileIn = document.getElementById('catalogImageFileInput');
+        if (fileIn) fileIn.click();
+        return;
+      }
+
+      const titleIn = document.getElementById('catalogImageTitleInput');
+      const scopeSel = document.getElementById('catalogImageScopeSelect');
+      const btnSave = document.getElementById('btnSubmitCatalogImageSave');
+      const btnLive = document.getElementById('btnSubmitCatalogImageLive');
+
+      const title = (titleIn ? titleIn.value.trim() : '') || selectedCatalogImageFile.name.replace(/\.[^/.]+$/, '');
+      const scope = scopeSel ? scopeSel.value : '📍 SEDE LOCAL';
+      const currentOrgId = (typeof currentAccount !== 'undefined' && currentAccount && currentAccount.orgId) ? currentAccount.orgId : '';
+      const currentChurchId = (typeof currentAccount !== 'undefined' && currentAccount && !currentAccount.isOrgAdmin && !currentAccount.isSuperAdmin)
+        ? (currentAccount.churchId || currentAccount.id || '')
+        : '';
+
+      if (btnSave) btnSave.disabled = true;
+      if (btnLive) btnLive.disabled = true;
+      showToast(`⏳ Subiendo imagen "${title}"...`, '🖼️');
+
+      try {
+        const params = new URLSearchParams({
+          filename: selectedCatalogImageFile.name,
+          title: title,
+          author: 'Imagen Local HD',
+          scope: scope,
+          addToLibrary: 'true',
+          targetOrgId: currentOrgId,
+          targetChurchId: (scope === '📍 SEDE LOCAL' ? currentChurchId : '')
+        });
+
+        const res = await fetch(`/api/upload/image?${params.toString()}`, {
+          method: 'POST',
+          headers: {
+            'X-Org-Id': currentOrgId,
+            'X-Church-Id': currentChurchId
+          },
+          body: selectedCatalogImageFile
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          if (Array.isArray(data.libraryItems)) {
+            libraryItems.splice(0, libraryItems.length, ...data.libraryItems);
+          } else if (data.item) {
+            libraryItems.unshift(data.item);
+          }
+          const createdId = data.item ? data.item.id : (libraryItems[0] ? libraryItems[0].id : null);
+          if (createdId && !serviceItemIds.includes(createdId)) {
+            serviceItemIds.unshift(createdId);
+            saveServiceItems();
+          }
+
+          closeCatalogImageUploadPanel();
+          renderSongsList();
+          renderCatalogImages();
+
+          if (andProjectNow && createdId) {
+            closeMediaCatalogModal();
+            switchAtemTab('letras');
+            selectItem(createdId);
+            showToast(`⚡ Imagen "${title}" proyectada en Proyector y Transmisión`, '🖼️');
+          } else {
+            showToast(`🖼️ "${title}" subida y agregada al Servicio de Hoy`, '✓');
+          }
+        } else {
+          showToast(`⚠️ Error subiendo imagen: ${data.error || 'Desconocido'}`, '⚠️');
+        }
+      } catch (err) {
+        showToast('⚠️ Error de conexión al subir la imagen', '⚠️');
+      } finally {
+        if (btnSave) btnSave.disabled = false;
+        if (btnLive) btnLive.disabled = false;
+      }
+    }
+
+    function useImageAsLyricsBackground(imageUrl, title = 'Imagen Personalizada') {
+      if (!imageUrl) return;
+      lyricsStyleConfig.customMediaUrl = imageUrl;
+      lyricsStyleConfig.customMediaType = 'image';
+      lyricsStyleConfig.customMediaName = title;
+      lyricsStyleConfig.videoLoopUrl = '';
+      themesPalette.custom.css = `url("${imageUrl}") center / cover no-repeat`;
+      setTheme('custom');
+      saveLyricsStyleConfig();
+      updateCustomLoopUI();
+      updateMotionLoopCardsUI();
+      updateLyricsPreviewBox();
+      showToast(`🎨 "${title}" aplicada como fondo para Letras`, '✓');
+    }
+
+    function renderCatalogImages() {
+      const grid = document.getElementById('catalogImagesGrid');
+      const badge = document.getElementById('catalogImagesCountBadge');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      const searchIn = document.getElementById('catalogImagesSearchInput');
+      const q = (searchIn ? searchIn.value : '').toLowerCase().trim();
+
+      const images = libraryItems.filter(item => {
+        const isImage = Boolean(item.isImage || (item.imageUrl && !item.videoUrl));
+        if (!isImage) return false;
+        if (!isItemVisibleForCurrentTenant(item)) return false;
+        if (q) {
+          const matchTitle = item.title && item.title.toLowerCase().includes(q);
+          const matchAuthor = item.author && item.author.toLowerCase().includes(q);
+          return matchTitle || matchAuthor;
+        }
+        return true;
+      });
+
+      if (badge) badge.textContent = `${images.length} ${images.length === 1 ? 'imagen' : 'imágenes'}`;
+
+      if (images.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full py-12 text-center text-slate-500 flex flex-col items-center gap-2">
+            <i data-lucide="image" class="w-8 h-8 opacity-40"></i>
+            <span class="text-xs">Aún no hay imágenes guardadas en tu galería de servicio</span>
+            <button type="button" onclick="openCatalogImageUploadPanel()" class="mt-2 px-3.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-xs font-bold border border-emerald-500/30 transition">
+              + Subir Primera Imagen (.png / .jpg)
+            </button>
+          </div>`;
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      images.forEach(item => {
+        const inService = serviceItemIds.includes(item.id);
+        const safeTitle = String(item.title || 'Imagen').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const safeUrlArg = String(item.imageUrl || '').replace(/'/g, "\\'");
+        const safeTitleArg = String(item.title || 'Imagen').replace(/'/g, "\\'");
+
+        const card = document.createElement('div');
+        card.className = `rounded-xl border overflow-hidden flex flex-col justify-between transition ${
+          inService ? 'bg-slate-900/95 border-emerald-500/50 shadow-md' : 'bg-slate-950/90 border-slate-800 hover:border-slate-700'
+        }`;
+        card.innerHTML = `
+          <div class="relative aspect-video bg-black overflow-hidden group cursor-pointer" onclick="addToService('${item.id}', true); closeMediaCatalogModal();" title="Clic para proyectar en Pantalla Completa">
+            <img src="${item.imageUrl}" alt="${safeTitle}" class="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300">
+            <div class="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-black/75 border border-emerald-500/40 text-[9px] font-mono font-bold text-emerald-300">
+              🖼️ IMAGEN HD
+            </div>
+            <button type="button" onclick="deleteLibraryItem('${item.id}', event)" title="Eliminar imagen"
+                    class="absolute top-2 right-2 p-1 rounded-md bg-black/70 hover:bg-rose-600 text-slate-300 hover:text-white opacity-0 group-hover:opacity-100 transition">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <div class="p-3 flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-white truncate">${safeTitle}</span>
+              <span class="text-[9px] font-mono text-slate-400 shrink-0">${item.scope || '📍 LOCAL'}</span>
+            </div>
+            <div class="flex items-center justify-between gap-1.5 pt-2 border-t border-slate-800/80">
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="addToService('${item.id}', true); closeMediaCatalogModal();" class="text-[10.5px] text-amber-300 hover:text-amber-200 font-bold flex items-center gap-1 transition" title="Proyectar en Pantalla Sala y Stream">
+                  <i data-lucide="play" class="w-3 h-3 fill-current"></i>
+                  <span>Proyectar</span>
+                </button>
+                <button type="button" onclick="useImageAsLyricsBackground('${safeUrlArg}', '${safeTitleArg}')" class="text-[10px] text-slate-400 hover:text-purple-300 flex items-center gap-0.5 transition px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800" title="Usar como fondo decorativo detrás de las letras">
+                  <span>🎨 Fondo</span>
+                </button>
+              </div>
+              <div class="flex items-center gap-1">
+                ${inService ? `
+                  <span class="text-[10px] font-bold text-emerald-400 flex items-center gap-0.5">
+                    <i data-lucide="check" class="w-3 h-3"></i> En Servicio
+                  </span>
+                  <button type="button" onclick="removeFromService('${item.id}', event); renderCatalogImages();" class="px-2 py-1 rounded bg-rose-950/50 hover:bg-rose-900/60 text-rose-300 text-[10px] font-bold border border-rose-800/40 transition">
+                    Quitar
+                  </button>
+                ` : `
+                  <button type="button" onclick="addToService('${item.id}', false); renderCatalogImages();" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-bold flex items-center gap-1 shadow transition active:scale-95">
+                    <i data-lucide="plus" class="w-3 h-3"></i>
+                    <span>+ Servicio</span>
+                  </button>
+                `}
+              </div>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+      if (window.lucide) lucide.createIcons();
     }
 
     // =========================================================================
@@ -11902,7 +12251,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
 
     function resolveEffectiveLayer4VideoUrl(shot) {
       if (!shot) return '';
-      if (shot.videoUrl && shot.videoUrl.trim() !== '' && !extractYouTubeId(shot.videoUrl)) {
+      if (shot.videoUrl && shot.videoUrl.trim() !== '') {
         return normalizePlayableVideoUrl(shot.videoUrl);
       }
       if (shot.type !== 'video') return '';
@@ -12097,7 +12446,8 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         const originalIndex = libraryItems.indexOf(item);
         const currentSelectedId = libraryItems[currentItemIndex] ? libraryItems[currentItemIndex].id : null;
         const isSelected = item.id === currentSelectedId;
-        const isVideo = item.category === 'medios' || Boolean(item.isVideo) || Boolean(item.videoUrl);
+        const isImage = Boolean(item.isImage || (item.imageUrl && !item.videoUrl));
+        const isVideo = !isImage && (item.category === 'medios' || Boolean(item.isVideo) || Boolean(item.videoUrl));
 
         // Detectar si proviene de oficinas centrales / red institucional
         const isMaster = Boolean(
@@ -12113,15 +12463,19 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         }`;
         div.onclick = () => selectItem(item.id);
 
-        const typeIcon = isVideo ? (isMaster ? '👑' : '🎬') : (item.category === 'biblia' ? '📖' : (isMaster ? '👑' : '🎵'));
+        const typeIcon = isImage ? '🖼️' : (isVideo ? (isMaster ? '👑' : '🎬') : (item.category === 'biblia' ? '📖' : (isMaster ? '👑' : '🎵')));
         
         let metaText = item.author || '';
-        if (isVideo && item.durationFormatted) {
+        if (isImage) {
+          metaText = 'Imagen HD • Lista para Proyectar';
+        } else if (isVideo && item.durationFormatted) {
           metaText = `${item.durationFormatted}${item.sizeMb ? ` • ${item.sizeMb} MB` : ''}`;
         }
 
         let badgeHtml = '';
-        if (isVideo) {
+        if (isImage) {
+          badgeHtml = `<span class="text-[8.5px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold shrink-0">🖼️ IMAGEN</span>`;
+        } else if (isVideo) {
           badgeHtml = isMaster
             ? `<span class="text-[8.5px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold flex items-center gap-1 shrink-0">
                  <span>👑</span> <span>OFICIAL RED</span>
@@ -12201,7 +12555,8 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
           }
         }
       }
-      const isVideo = item.category === 'medios' || Boolean(item.isVideo) || Boolean(item.videoUrl);
+      const isImage = Boolean(item.isImage || (item.imageUrl && !item.videoUrl));
+      const isVideo = !isImage && (item.category === 'medios' || Boolean(item.isVideo) || Boolean(item.videoUrl));
       const isBible = item.category === 'biblia' || item.scope === 'SAGRADAS ESCRITURAS' || (item.author && item.author.toLowerCase().includes('valera'));
 
       const activeTitleEl = document.getElementById('activeSongTitle');
@@ -12218,24 +12573,125 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
 
       const streamBadge = document.getElementById('activeSongStreamModeBadge');
       if (streamBadge) {
-        if (isVideo) {
+        if (isImage) {
+          streamBadge.textContent = '🖼️ IMAGEN PANTALLA COMPLETA';
+          streamBadge.className = 'text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        } else if (isVideo) {
           streamBadge.textContent = '🎬 TRANSMISIÓN: VIDEO PANTALLA COMPLETA';
           streamBadge.className = 'text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-500/40 animate-pulse';
         } else if (isBible) {
           streamBadge.textContent = '📖 SAGRADAS ESCRITURAS (LOWER THIRD ALFA)';
           streamBadge.className = 'text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40';
+        } else if (lyricsStyleConfig.streamLayout === 'fullScreen') {
+          streamBadge.textContent = 'TRANSMISIÓN: PANTALLA COMPLETA';
+          streamBadge.className = 'text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40';
         } else {
           streamBadge.textContent = 'TRANSMISIÓN: LOWER THIRD (ALFA)';
           streamBadge.className = 'text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-400 border border-sky-500/40';
         }
       }
 
+      // =======================================================================
+      // CASO 0: IMAGEN HD PARA PROYECTOR Y STREAMING
+      // =======================================================================
+      if (isImage && item.imageUrl) {
+        const safeUrlArg = String(item.imageUrl || '').replace(/'/g, "\\'");
+        const safeTitleArg = String(item.title || 'Imagen').replace(/'/g, "\\'");
+        const isImgLive = Boolean(studioImageIntendedProject && !isLiveTextCleared);
+
+        const card = document.createElement('div');
+        card.className = 'col-span-full md:col-span-2 rounded-2xl border-2 border-slate-800 bg-slate-950 overflow-hidden shadow-2xl flex flex-col';
+        card.innerHTML = `
+          <div class="p-3.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${isImgLive ? 'bg-emerald-600 text-white animate-pulse' : 'bg-slate-800 text-slate-300'}">
+                ${isImgLive ? '🔴 PROYECTANDO EN PANTALLA' : '⏸️ EN ESPERA'}
+              </span>
+              <h3 class="text-sm font-black text-white truncate">${item.title}</h3>
+            </div>
+            <span class="text-[10px] font-mono text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded border border-emerald-500/30 shrink-0">🖼️ IMAGEN HD</span>
+          </div>
+          <div class="relative aspect-video bg-black flex items-center justify-center overflow-hidden p-2 cursor-pointer" onclick="projectActiveImageFullScreen()" title="Clic para proyectar en Pantalla Completa">
+            <img src="${item.imageUrl}" alt="${item.title}" class="max-w-full max-h-full object-contain rounded shadow-lg">
+          </div>
+          <div class="p-3 bg-slate-950 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="projectActiveImageFullScreen()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow transition active:scale-95">
+                <i data-lucide="monitor" class="w-4 h-4"></i>
+                <span>Proyectar Pantalla Completa</span>
+              </button>
+              <button type="button" onclick="useImageAsLyricsBackground('${safeUrlArg}', '${safeTitleArg}')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-purple-300 text-xs font-semibold border border-slate-700 flex items-center gap-1.5 transition active:scale-95">
+                <i data-lucide="palette" class="w-4 h-4"></i>
+                <span>Usar como Fondo</span>
+              </button>
+            </div>
+            <button type="button" onclick="stopActiveImageProjection()" class="px-3 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 text-rose-300 text-xs font-bold border border-rose-800/50 flex items-center gap-1.5 transition active:scale-95">
+              <i data-lucide="eye-off" class="w-4 h-4"></i>
+              <span>Quitar / Volver a Cámara</span>
+            </button>
+          </div>
+        `;
+        slidesGrid.appendChild(card);
+        if (window.lucide) lucide.createIcons();
+        updateMonitors();
+        return;
+      }
+
       const progVid = document.getElementById('programMediaVideo');
 
       // =======================================================================
-      // CASO 1: VIDEO (DECK PROFESIONAL DE TRANSPORTE Y CONTROL EN VIVO)
+      // CASO 1: VIDEO (MP4 LOCAL / YOUTUBE EMBED)
       // =======================================================================
       if (isVideo && item.videoUrl) {
+        const ytId = extractYouTubeId(item.videoUrl);
+        if (ytId) {
+          if (progVid && !progVid.paused) progVid.pause();
+          const isYtLive = Boolean(studioVideoIntendedPlay);
+          const card = document.createElement('div');
+          card.className = 'col-span-full md:col-span-2 rounded-2xl border-2 border-slate-800 bg-slate-950 overflow-hidden shadow-2xl flex flex-col';
+          card.innerHTML = `
+            <div class="p-4 bg-gradient-to-r from-slate-900 via-slate-950 to-slate-900 border-b border-slate-800 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-11 h-11 rounded-xl ${isYtLive ? 'bg-red-600/20 text-red-400 border border-red-500/40' : 'bg-slate-800 text-slate-400 border border-slate-700'} flex items-center justify-center shrink-0">
+                  <i data-lucide="youtube" class="w-6 h-6"></i>
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${isYtLive ? 'bg-red-600 text-white animate-pulse' : 'bg-slate-800 text-slate-300'}">
+                      ${isYtLive ? '🔴 YOUTUBE AL AIRE' : '⏸️ YOUTUBE EN PAUSA'}
+                    </span>
+                    <span class="text-[10px] font-mono text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded border border-amber-500/30">▶️ ENLACE YOUTUBE</span>
+                  </div>
+                  <h3 class="text-sm font-black text-white mt-1 truncate">${item.title}</h3>
+                </div>
+              </div>
+            </div>
+            <div class="aspect-video w-full bg-black relative">
+              <iframe src="https://www.youtube-nocookie.com/embed/${ytId}?autoplay=${isYtLive ? 1 : 0}&enablejsapi=1&rel=0&loop=${activeVideoLoopEnabled ? 1 : 0}&playlist=${ytId}"
+                      class="w-full h-full border-0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
+            </div>
+            <div class="p-3 bg-slate-950 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[11px] text-slate-400">
+                💡 Reproduce en Estudio y Proyector HDMI (para capturar video+audio directo a RTMP, sube archivo MP4)
+              </span>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="toggleActiveVideoPlayPause(event)" class="px-3 py-1.5 rounded-xl ${isYtLive ? 'bg-amber-600 hover:bg-amber-500' : 'bg-emerald-600 hover:bg-emerald-500'} text-white text-xs font-bold flex items-center gap-1.5 transition">
+                  <i data-lucide="${isYtLive ? 'pause' : 'play'}" class="w-4 h-4"></i>
+                  <span>${isYtLive ? 'Pausar Proyector' : 'Proyectar en Sala'}</span>
+                </button>
+                <button type="button" onclick="stopAndBlackoutVideo(event)" class="px-3 py-1.5 rounded-xl bg-rose-950/60 hover:bg-rose-900 text-rose-300 text-xs font-bold border border-rose-800/50 flex items-center gap-1.5 transition">
+                  <i data-lucide="square" class="w-4 h-4"></i>
+                  <span>Detener</span>
+                </button>
+              </div>
+            </div>
+          `;
+          slidesGrid.appendChild(card);
+          if (window.lucide) lucide.createIcons();
+          updateMonitors();
+          return;
+        }
+
         if (progVid) {
           const playableItemUrl = normalizePlayableVideoUrl(item.videoUrl);
           if (progVid.getAttribute('data-src') !== playableItemUrl) {
@@ -12459,6 +12915,34 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
     }
 
     let studioVideoIntendedPlay = false;
+    let studioImageIntendedProject = false;
+    let isLiveTextCleared = false;
+
+    function projectActiveImageFullScreen() {
+      isLiveTextCleared = false;
+      studioImageIntendedProject = true;
+      studioVideoIntendedPlay = false;
+      if (typeof layerPower !== 'undefined' && !layerPower[2]) {
+        layerPower[2] = true;
+        if (typeof updateLayerPowerUI === 'function') updateLayerPowerUI(2);
+      }
+      if (typeof wirecastState !== 'undefined' && wirecastState.program) {
+        wirecastState.program[2] = 1;
+        wirecastState.preview[2] = 1;
+      }
+      renderSlidesGrid();
+      broadcastSlide();
+      showToast('🖼️ Imagen proyectada en Pantalla Completa', '✓');
+    }
+
+    function stopActiveImageProjection() {
+      studioImageIntendedProject = false;
+      isLiveTextCleared = true;
+      renderSlidesGrid();
+      broadcastSlide(true);
+      showToast('📷 Regresando a señal de Cámaras en vivo', '🎬');
+    }
+
     (() => {
       const pv = document.getElementById('programMediaVideo');
       if (pv) {
@@ -12495,8 +12979,11 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       if (index === -1 || !libraryItems[index]) return;
       currentItemIndex = index;
       currentSlideIndex = 0;
+      isLiveTextCleared = false;
       const item = libraryItems[currentItemIndex];
-      const isVideo = item.category === 'medios' || Boolean(item.isVideo) || Boolean(item.videoUrl);
+      const isImage = Boolean(item.isImage || (item.imageUrl && !item.videoUrl));
+      const isVideo = !isImage && (item.category === 'medios' || Boolean(item.isVideo) || Boolean(item.videoUrl));
+      studioImageIntendedProject = isImage;
 
       // Garantizar que Capa 2 (Sincronizar Letras y Medios) esté activa en el compositor de transmisión
       if (!layerPower[2]) {
@@ -12505,7 +12992,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       }
       wirecastState.program[2] = 1;
       wirecastState.preview[2] = 1;
-      if (isVideo && layerPower[1] && shotConfig && shotConfig[1]) {
+      if ((isVideo || isImage) && layerPower[1] && shotConfig && shotConfig[1]) {
         const activeL1 = shotConfig[1].find(s => s.id === wirecastState.program[1]);
         if (activeL1 && activeL1.type === 'slate') {
           wirecastState.program[1] = 1;
@@ -12513,6 +13000,15 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       }
 
       const progVid = document.getElementById('programMediaVideo');
+      if (isVideo && item && item.videoUrl && extractYouTubeId(item.videoUrl)) {
+        studioVideoIntendedPlay = true;
+        if (progVid && !progVid.paused) progVid.pause();
+        renderSongsList();
+        renderSlidesGrid();
+        sendProjectorVideoCommand({ action: 'play', videoUrl: item.videoUrl, time: 0, loop: Boolean(activeVideoLoopEnabled) });
+        broadcastSlide(false, true, 'play');
+        return;
+      }
       if (item && item.videoUrl && progVid) {
         const playableUrl = normalizePlayableVideoUrl(item.videoUrl);
         const isSameVideo = (progVid.getAttribute('data-src') === playableUrl);
@@ -12595,12 +13091,18 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
 
     function triggerSlide(index) {
       currentSlideIndex = index;
+      isLiveTextCleared = false;
+      const curItem = libraryItems[currentItemIndex];
+      if (curItem && (curItem.isImage || (curItem.imageUrl && !curItem.videoUrl))) {
+        studioImageIntendedProject = true;
+      }
       renderSlidesGrid();
       broadcastSlide();
       recordCurrentSongForRecap();
     }
 
     function broadcastSlide(isClear = false, sendServerSync = true, explicitVideoAction = null) {
+      isLiveTextCleared = Boolean(isClear);
       const item = libraryItems[currentItemIndex];
       if (!item) return;
       const isImage = Boolean(item.isImage || (item.imageUrl && !item.videoUrl));
@@ -12617,6 +13119,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
 
       if (isClear) {
         studioVideoIntendedPlay = false;
+        studioImageIntendedProject = false;
         const progVid = document.getElementById('programMediaVideo');
         if (progVid && !progVid.paused && !layerPower[3]) {
           progVid.pause();
@@ -12666,8 +13169,8 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         fontSize: lyricsStyleConfig.fontSize,
         isUppercase: lyricsStyleConfig.isUppercase,
         textShadow: lyricsStyleConfig.textShadow,
-        overlayDarkness: (lyricsStyleConfig.overlayDimmer || 40) / 100,
-        backgroundBlur: lyricsStyleConfig.backgroundBlur || 0,
+        overlayDarkness: isImageOnly ? 0 : ((lyricsStyleConfig.overlayDimmer || 40) / 100),
+        backgroundBlur: isImageOnly ? 0 : (lyricsStyleConfig.backgroundBlur || 0),
         videoLoopUrl: lyricsStyleConfig.videoLoopUrl || '',
         customBgUrl: activeCustomBg,
         campusName: resolvedCampusName,
@@ -13018,9 +13521,11 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
 
     function updateMonitors(isClear = false) {
       const item = libraryItems[currentItemIndex];
-      const slide = item.slides[currentSlideIndex];
-      const nextSlide = item.slides[currentSlideIndex + 1];
-      const isVideo = item.category === 'medios' || Boolean(item.isVideo) || Boolean(item.videoUrl);
+      if (!item) return;
+      const isImage = Boolean(item.isImage || (item.imageUrl && !item.videoUrl));
+      const isVideo = !isImage && (item.category === 'medios' || Boolean(item.isVideo) || Boolean(item.videoUrl));
+      const slide = (item.slides && item.slides[currentSlideIndex]) ? item.slides[currentSlideIndex] : { text: item.title || '', subText: item.author || '', badge: '' };
+      const nextSlide = item.slides ? item.slides[currentSlideIndex + 1] : null;
 
       const monProyectorText = document.getElementById('monProyectorText');
       const monProyectorSub = document.getElementById('monProyectorSub');
@@ -13041,8 +13546,12 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       const monProyectorVideoCanvas = document.getElementById('monProyectorVideoCanvas');
       const monStreamVideoCanvas = document.getElementById('monStreamVideoCanvas');
 
-      if (monProyectorBg && themesPalette[currentTheme]) {
-        monProyectorBg.style.background = themesPalette[currentTheme].css;
+      if (monProyectorBg) {
+        if (!isClear && isImage && item.imageUrl) {
+          monProyectorBg.style.background = `#000000 url("${item.imageUrl}") center / contain no-repeat`;
+        } else if (themesPalette[currentTheme]) {
+          monProyectorBg.style.background = themesPalette[currentTheme].css;
+        }
       }
 
       // Maintain single master video decoder; keep legacy duplicate video tags hidden
@@ -13067,7 +13576,22 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
           monLowerThird.style.opacity = '0';
         }
       } else {
-        if (isVideo) {
+        if (isImage) {
+          if (monProyectorVideoCanvas) monProyectorVideoCanvas.classList.add('hidden');
+          if (monStreamVideoCanvas) monStreamVideoCanvas.classList.remove('hidden');
+          if (monProyectorText) monProyectorText.classList.add('hidden');
+          if (monProyectorSub) monProyectorSub.classList.add('hidden');
+          monStageCurrent.textContent = `🖼️ ${item.title || 'Imagen Proyectada'}`;
+          monStageNext.textContent = 'Imagen en Pantalla Completa';
+          if (monStreamTitle) monStreamTitle.textContent = '3. Salida Transmisión (Capa 2)';
+          if (monStreamBadge) {
+            monStreamBadge.textContent = '🖼️ IMAGEN FULL SCREEN';
+            monStreamBadge.className = 'text-[10px] font-mono text-emerald-300 bg-emerald-500/20 px-1.5 py-0.5 rounded border border-emerald-500/40 font-bold';
+          }
+          if (monStreamCamBg) monStreamCamBg.classList.add('hidden');
+          if (monStreamVideoBg) monStreamVideoBg.classList.add('hidden');
+          if (monLowerThird) monLowerThird.classList.add('hidden');
+        } else if (isVideo) {
           if (monProyectorVideoCanvas) monProyectorVideoCanvas.classList.remove('hidden');
           if (monStreamVideoCanvas) monStreamVideoCanvas.classList.remove('hidden');
           if (monProyectorText) monProyectorText.classList.add('hidden');
@@ -13102,26 +13626,39 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
           if (monLowerThird) monLowerThird.classList.add('hidden');
         } else {
           if (monProyectorVideoCanvas) monProyectorVideoCanvas.classList.add('hidden');
-          if (monStreamVideoCanvas) monStreamVideoCanvas.classList.add('hidden');
           if (monProyectorText) { monProyectorText.classList.remove('hidden'); monProyectorText.textContent = slide.text; }
           if (monProyectorSub) { monProyectorSub.classList.remove('hidden'); monProyectorSub.textContent = slide.subText || ''; }
           monStageCurrent.textContent = slide.subText ? `${slide.text} / ${slide.subText}` : slide.text;
           monStageNext.textContent = nextSlide ? (nextSlide.subText ? `${nextSlide.text} / ${nextSlide.subText}` : nextSlide.text) : '--- Fin ---';
 
-          if (monStreamTitle) monStreamTitle.textContent = '3. Lower Third Streaming (Capa 2)';
-          if (monStreamBadge) {
-            monStreamBadge.textContent = 'ALFA';
-            monStreamBadge.className = 'text-[10px] font-mono text-sky-400 bg-sky-500/10 px-1.5 py-0.5 rounded border border-sky-500/20';
-          }
-          if (monStreamCamBg) monStreamCamBg.classList.remove('hidden');
-          if (monStreamVideoBg) monStreamVideoBg.classList.add('hidden');
-          if (monLowerThird) {
-            monLowerThird.classList.remove('hidden');
-            monLowerThird.style.opacity = '1';
-            monLowerThirdText.innerHTML = slide.subText 
-              ? `${slide.text}<br><span class="text-white font-bold">${slide.subText}</span>` 
-              : slide.text;
-            monLowerThirdSub.textContent = `${item.title} • ${slide.badge || 'En Vivo'}`;
+          const isFullLyricsStream = Boolean(lyricsStyleConfig && lyricsStyleConfig.streamLayout === 'fullScreen');
+          if (isFullLyricsStream) {
+            if (monStreamVideoCanvas) monStreamVideoCanvas.classList.remove('hidden');
+            if (monStreamTitle) monStreamTitle.textContent = '3. Salida Transmisión (Capa 2)';
+            if (monStreamBadge) {
+              monStreamBadge.textContent = '🖼️ FULL SCREEN';
+              monStreamBadge.className = 'text-[10px] font-mono text-purple-300 bg-purple-500/20 px-1.5 py-0.5 rounded border border-purple-500/40 font-bold';
+            }
+            if (monStreamCamBg) monStreamCamBg.classList.add('hidden');
+            if (monStreamVideoBg) monStreamVideoBg.classList.add('hidden');
+            if (monLowerThird) monLowerThird.classList.add('hidden');
+          } else {
+            if (monStreamVideoCanvas) monStreamVideoCanvas.classList.add('hidden');
+            if (monStreamTitle) monStreamTitle.textContent = '3. Lower Third Streaming (Capa 2)';
+            if (monStreamBadge) {
+              monStreamBadge.textContent = 'ALFA';
+              monStreamBadge.className = 'text-[10px] font-mono text-sky-400 bg-sky-500/10 px-1.5 py-0.5 rounded border border-sky-500/20';
+            }
+            if (monStreamCamBg) monStreamCamBg.classList.remove('hidden');
+            if (monStreamVideoBg) monStreamVideoBg.classList.add('hidden');
+            if (monLowerThird) {
+              monLowerThird.classList.remove('hidden');
+              monLowerThird.style.opacity = '1';
+              monLowerThirdText.innerHTML = slide.subText 
+                ? `${slide.text}<br><span class="text-white font-bold">${slide.subText}</span>` 
+                : slide.text;
+              monLowerThirdSub.textContent = `${item.title} • ${slide.badge || 'En Vivo'}`;
+            }
           }
         }
       }
@@ -13577,7 +14114,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         }
       }
 
-      // Asegurar que ninguna toma de cámara quede en modo PiP accidental y purgar URLs de YouTube incompatibles con RTMP
+      // Asegurar que ninguna toma de cámara quede en modo PiP accidental y limpiar solo el ID demo obsoleto SnmprNK_Yyo
       let shotsSanitized = false;
       if (loaded && loaded[4]) {
         loaded[4].forEach(s => {
@@ -13586,7 +14123,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
             if (!keepChannel) s.channel = s.id;
             if (s.type === 'pip') s.type = 'camera';
           }
-          if (s.videoUrl && typeof extractYouTubeId === 'function' && extractYouTubeId(s.videoUrl)) {
+          if (s.videoUrl && s.videoUrl.includes('SnmprNK_Yyo')) {
             s.videoUrl = '';
             shotsSanitized = true;
           }
@@ -14334,8 +14871,8 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
             </div>
 
             <div>
-              <label class="block text-[10px] font-bold text-slate-300 mb-0.5">URL o Ruta del Video MP4 (Selecciona uno arriba o pega ruta/URL)</label>
-              <input type="text" id="shotInputVideoUrl" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs font-mono" placeholder="https://.../video.mp4 o /media/clip.mp4" value="${shot.videoUrl || ''}">
+              <label class="block text-[10px] font-bold text-slate-300 mb-0.5">Liga de YouTube o URL / Ruta de Video MP4</label>
+              <input type="text" id="shotInputVideoUrl" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs font-mono" placeholder="https://www.youtube.com/watch?v=... o /uploads/videos/clip.mp4" value="${shot.videoUrl || ''}">
             </div>
             <p class="text-[10px] text-slate-400">
               💡 Este video conmuta directamente dentro de la Capa 4 (Cámaras). Se verá tanto en PREVIEW como en PRODUCCIÓN (PROGRAM) con CUT o AUTO.
@@ -14953,7 +15490,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         if (shot.type === 'video') {
           const vUrl = document.getElementById('shotInputVideoUrl');
           shot.videoUrl = vUrl ? vUrl.value.trim() : '';
-          shot.badge = '1080p Video';
+          shot.badge = (typeof extractYouTubeId === 'function' && extractYouTubeId(shot.videoUrl)) ? '▶️ YouTube' : '1080p Video';
           shot.channel = null;
         } else if (shot.type === 'pip') {
           shot.badge = '70/30 PiP';
@@ -15909,11 +16446,13 @@ Pues resucitaste, Rey`
       const modal = document.getElementById('uploadVideoModal');
       const titleIn = document.getElementById('uploadVideoTitle');
       const urlIn = document.getElementById('uploadVideoDirectUrl');
+      const badge = document.getElementById('directVideoUrlDetectBadge');
       const prevBox = document.getElementById('videoUploadPreviewContainer');
       const progBox = document.getElementById('videoUploadProgressBox');
       const fileIn = document.getElementById('videoFileInput');
       if (titleIn) titleIn.value = '';
       if (urlIn) urlIn.value = '';
+      if (badge) badge.classList.add('hidden');
       if (fileIn) fileIn.value = '';
       if (prevBox) prevBox.classList.add('hidden');
       if (progBox) progBox.classList.add('hidden');
@@ -15978,17 +16517,51 @@ Pues resucitaste, Rey`
       }
     }
 
-    function submitVideoUpload(goToLive = false) {
+    let lastFetchedYtOembedId = '';
+    async function handleDirectVideoUrlInput(val) {
+      const badge = document.getElementById('directVideoUrlDetectBadge');
+      const titleIn = document.getElementById('uploadVideoTitle');
+      const ytId = extractYouTubeId(val);
+      if (ytId) {
+        if (badge) {
+          badge.textContent = `▶️ YouTube detectado (${ytId})`;
+          badge.classList.remove('hidden');
+        }
+        if (titleIn && (!titleIn.value.trim() || titleIn.value.startsWith('Video YouTube ('))) {
+          titleIn.value = `Video YouTube (${ytId})`;
+        }
+        if (lastFetchedYtOembedId !== ytId) {
+          lastFetchedYtOembedId = ytId;
+          try {
+            const res = await fetch(`/api/youtube/oembed?id=${encodeURIComponent(ytId)}`);
+            if (res.ok) {
+              const info = await res.json();
+              if (info && info.title && titleIn && (!titleIn.value.trim() || titleIn.value.startsWith('Video YouTube ('))) {
+                titleIn.value = info.title;
+              }
+            }
+          } catch (e) {}
+        }
+      } else {
+        lastFetchedYtOembedId = '';
+        if (badge) badge.classList.add('hidden');
+      }
+    }
+
+    async function submitVideoUpload(goToLive = false) {
       const titleIn = document.getElementById('uploadVideoTitle');
       const scopeIn = document.getElementById('uploadVideoScope');
       const directUrlIn = document.getElementById('uploadVideoDirectUrl');
 
-      const title = (titleIn ? titleIn.value : '').trim() || (selectedUploadVideoFile ? selectedUploadVideoFile.name.replace(/\.[^/.]+$/, '') : '');
-      const scope = scopeIn ? scopeIn.value : '📍 SEDE LOCAL';
       const directUrl = (directUrlIn ? directUrlIn.value : '').trim();
+      const detectedYtId = extractYouTubeId(directUrl);
+      const title = (titleIn ? titleIn.value : '').trim()
+        || (selectedUploadVideoFile ? selectedUploadVideoFile.name.replace(/\.[^/.]+$/, '') : '')
+        || (detectedYtId ? `Video YouTube (${detectedYtId})` : '');
+      const scope = scopeIn ? scopeIn.value : '📍 SEDE LOCAL';
 
       if (!selectedUploadVideoFile && !directUrl) {
-        showToast('⚠️ Selecciona un archivo de video (.mp4, .webm) o ingresa una URL', '⚠️');
+        showToast('⚠️ Selecciona un archivo de video (.mp4, .webm) o pega una liga de YouTube / URL', '⚠️');
         return;
       }
       if (!title) {
@@ -16000,7 +16573,80 @@ Pues resucitaste, Rey`
       const currentOrgId = (typeof currentAccount !== 'undefined' && currentAccount && currentAccount.orgId) ? currentAccount.orgId : null;
       const currentChurchId = (typeof currentAccount !== 'undefined' && currentAccount && !currentAccount.isOrgAdmin && !currentAccount.isSuperAdmin) ? (currentAccount.churchId || currentAccount.id) : null;
 
-      // Case 1: Direct URL without local file upload
+      // Case 1: YouTube URL import (downloads MP4 if allowed by server, or registers YouTube embed player)
+      if (!selectedUploadVideoFile && directUrl && detectedYtId) {
+        const progBox = document.getElementById('videoUploadProgressBox');
+        const progBar = document.getElementById('videoUploadProgressBar');
+        const progPct = document.getElementById('videoUploadProgressPct');
+        const progStatus = document.getElementById('videoUploadProgressStatus');
+        const btnSave = document.getElementById('btnSubmitVideoSaveOnly');
+        const btnLive = document.getElementById('btnSubmitVideoGoLive');
+
+        if (progBox) progBox.classList.remove('hidden');
+        if (progBar) progBar.style.width = '65%';
+        if (progPct) progPct.textContent = 'YT';
+        if (progStatus) progStatus.textContent = 'Importando video desde YouTube al catálogo...';
+        if (btnSave) btnSave.disabled = true;
+        if (btnLive) btnLive.disabled = true;
+
+        try {
+          const res = await fetch('/api/youtube/import', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(currentOrgId ? { 'X-Org-Id': currentOrgId } : {}),
+              ...(currentChurchId ? { 'X-Church-Id': currentChurchId } : {})
+            },
+            body: JSON.stringify({
+              url: directUrl,
+              ytId: detectedYtId,
+              title,
+              scope,
+              targetOrgId: currentOrgId,
+              targetChurchId: (scope === '📍 SEDE LOCAL' ? currentChurchId : null)
+            })
+          });
+          const resp = await res.json();
+          if (res.ok && resp.success) {
+            if (Array.isArray(resp.libraryItems)) {
+              libraryItems.splice(0, libraryItems.length, ...resp.libraryItems);
+            } else if (resp.item) {
+              libraryItems.unshift(resp.item);
+            }
+            if (Array.isArray(resp.layer3Videos)) {
+              layer3Videos = resp.layer3Videos;
+            }
+            const createdId = resp.item ? resp.item.id : (libraryItems[0] ? libraryItems[0].id : null);
+            if (createdId && !serviceItemIds.includes(createdId)) {
+              serviceItemIds.unshift(createdId);
+              saveServiceItems();
+            }
+            renderSongsList();
+            renderSlidesGrid();
+            renderLayer3VideoShots();
+            renderMediaCatalogModal();
+            closeUploadVideoModal();
+            if (goToLive && createdId) {
+              switchAtemTab('letras');
+              selectItem(createdId);
+              showToast(`▶️ Video de YouTube "${title}" listo y proyectándose`, '🎬');
+            } else {
+              showToast(`✓ YouTube "${title}" agregado al Servicio y Catálogo`, '🎬');
+            }
+            return;
+          }
+          showToast(`⚠️ No se pudo importar enlace de YouTube: ${resp.error || 'Error'}`, '⚠️');
+        } catch (ytErr) {
+          showToast('⚠️ Error de red conectando con YouTube', '⚠️');
+        } finally {
+          if (btnSave) btnSave.disabled = false;
+          if (btnLive) btnLive.disabled = false;
+          if (progBox) progBox.classList.add('hidden');
+        }
+        return;
+      }
+
+      // Case 2: Direct URL (.mp4/.webm/Google Drive) without local file upload
       if (!selectedUploadVideoFile && directUrl) {
         const newVideoItem = {
           id: `media-${Date.now()}`,
@@ -16023,6 +16669,10 @@ Pues resucitaste, Rey`
           ]
         };
         libraryItems.unshift(newVideoItem);
+        if (!serviceItemIds.includes(newVideoItem.id)) {
+          serviceItemIds.unshift(newVideoItem.id);
+          saveServiceItems();
+        }
         layer3Videos.push({
           id: newVideoItem.id,
           title: title,
@@ -16037,10 +16687,11 @@ Pues resucitaste, Rey`
         renderSongsList();
         renderSlidesGrid();
         renderLayer3VideoShots();
+        renderMediaCatalogModal();
         closeUploadVideoModal();
         if (goToLive) {
-          filterLibrary('medios');
-          selectItem(0);
+          switchAtemTab('letras');
+          selectItem(newVideoItem.id);
           showToast(`🎬 Video "${title}" proyectado en vivo`, '🚀');
         } else {
           showToast(`✓ Video "${title}" guardado en Biblioteca y Capa 3`, '🎬');
@@ -16267,8 +16918,8 @@ Pues resucitaste, Rey`
     }
 
     function extractYouTubeId(url) {
-      if (!url) return null;
-      const m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/i);
+      if (!url || typeof url !== 'string') return null;
+      const m = url.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:embed\/|v\/|live\/|shorts\/|watch\?v=|watch\?.+&v=))([\w-]{11})/i);
       return m ? m[1] : null;
     }
 
@@ -16381,6 +17032,25 @@ Pues resucitaste, Rey`
       const item = libraryItems[currentItemIndex];
       const progVid = document.getElementById('programMediaVideo');
       if (!item || !item.videoUrl || !progVid) return;
+
+      if (extractYouTubeId(item.videoUrl)) {
+        const shouldPlayYt = forcePlay !== null ? forcePlay : !studioVideoIntendedPlay;
+        studioVideoIntendedPlay = shouldPlayYt;
+        if (shouldPlayYt) {
+          layerPower[2] = true;
+          wirecastState.program[2] = 1;
+          wirecastState.preview[2] = 1;
+          if (typeof updateLayerPowerUI === 'function') updateLayerPowerUI(2);
+          sendProjectorVideoCommand({ action: 'play', videoUrl: item.videoUrl, time: 0, loop: Boolean(activeVideoLoopEnabled) });
+          broadcastSlide(false, true, 'play');
+        } else {
+          sendProjectorVideoCommand({ action: 'pause', videoUrl: item.videoUrl, time: 0 });
+          broadcastSlide(false, true, 'pause');
+        }
+        renderSlidesGrid();
+        return;
+      }
+
       const playableItemUrl = normalizePlayableVideoUrl(item.videoUrl);
 
       if (progVid.getAttribute('data-src') !== playableItemUrl) {
@@ -18959,14 +19629,15 @@ Pues resucitaste, Rey`
         updateLayerPowerUI(3);
         videoPlayback.program.currentTime = 0;
         videoPlayback.program.isPlaying = true;
-        // Pausar video de Letras para que no cubra la Capa 3
+        // Pausar video/imagen de Letras para que no cubra la Capa 3
         studioVideoIntendedPlay = false;
+        studioImageIntendedProject = false;
         const letrasVid = document.getElementById('programMediaVideo');
         if (letrasVid && !letrasVid.paused) letrasVid.pause();
 
         const l3ProgVid = document.getElementById('layer3ProgramVideo');
         const customVid = getLayer3VideoForShot(shotId);
-        if (customVid && customVid.videoUrl) {
+        if (customVid && customVid.videoUrl && !extractYouTubeId(customVid.videoUrl)) {
           if (l3ProgVid) {
             playMediaVideoElement(l3ProgVid, customVid.videoUrl, {
               loop: true,
@@ -18980,8 +19651,9 @@ Pues resucitaste, Rey`
       } else if (layer === 4) {
         layerPower[4] = true;
         updateLayerPowerUI(4);
-        // Pausar video de pantalla completa de Letras para que no cubra la Capa 4 en Producción
+        // Pausar video/imagen de Letras para que no cubra la Capa 4 en Producción
         studioVideoIntendedPlay = false;
+        studioImageIntendedProject = false;
         const letrasVid = document.getElementById('programMediaVideo');
         if (letrasVid && !letrasVid.paused) letrasVid.pause();
 
@@ -19099,8 +19771,9 @@ Pues resucitaste, Rey`
         }
       }
 
-      // Al conmutar en el Switcher (CUT / AUTO), pausar cualquier video de pantalla completa de la pestaña Letras
+      // Al conmutar en el Switcher (CUT / AUTO), pausar cualquier video o imagen de la pestaña Letras
       // para que no cubra la señal de cámaras o videos del Switcher en Producción.
+      studioImageIntendedProject = false;
       if (studioVideoIntendedPlay) {
         studioVideoIntendedPlay = false;
         const letrasVid = document.getElementById('programMediaVideo');
@@ -19327,9 +20000,39 @@ Pues resucitaste, Rey`
     }
 
     function getLayer4EmbedUrl(rawUrl, isMuted = true) {
-      // Deshabilitado: los iframes cross-origin de YouTube no pueden ser capturados por <canvas> ni WebAudio hacia RTMP.
-      // Siempre retornar null para usar videos MP4 locales/proxied capturables al 100%.
+      if (!rawUrl || typeof rawUrl !== 'string') return null;
+      const ytId = extractYouTubeId(rawUrl);
+      if (ytId) {
+        return `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=1&loop=1&playlist=${ytId}&enablejsapi=1&rel=0`;
+      }
       return null;
+    }
+
+    function drawImageAspectContain(ctx, imgEl, canvasW, canvasH, bgColor = '#000000') {
+      const iw = imgEl && (imgEl.naturalWidth || imgEl.width) || 0;
+      const ih = imgEl && (imgEl.naturalHeight || imgEl.height) || 0;
+      if (iw <= 0 || ih <= 0) return false;
+      if (bgColor) {
+        ctx.fillStyle = bgColor;
+        ctx.fillRect(0, 0, canvasW, canvasH);
+      }
+      const imgAspect = iw / ih;
+      const canvasAspect = canvasW / canvasH;
+      let drawW = canvasW;
+      let drawH = canvasH;
+      let drawX = 0;
+      let drawY = 0;
+      if (Math.abs(imgAspect - canvasAspect) > 0.03) {
+        if (imgAspect > canvasAspect) {
+          drawH = Math.round(canvasW / imgAspect);
+          drawY = Math.round((canvasH - drawH) / 2);
+        } else {
+          drawW = Math.round(canvasH * imgAspect);
+          drawX = Math.round((canvasW - drawW) / 2);
+        }
+      }
+      ctx.drawImage(imgEl, drawX, drawY, drawW, drawH);
+      return true;
     }
 
     function drawVideoAspectContain(ctx, vidEl, canvasW, canvasH) {
@@ -19400,6 +20103,7 @@ Pues resucitaste, Rey`
       const isVideoShot = Boolean(currentShot && (currentShot.type === 'video' || (currentShot.videoUrl && currentShot.videoUrl.trim() !== '')));
       const effectiveL4VideoUrl = isVideoShot ? resolveEffectiveLayer4VideoUrl(currentShot) : '';
       const embedUrl = (isVideoShot && effectiveL4VideoUrl) ? getLayer4EmbedUrl(effectiveL4VideoUrl, isProgram ? Boolean(activeVideoMuted) : true) : null;
+      const embedYtId = (isVideoShot && effectiveL4VideoUrl) ? extractYouTubeId(effectiveL4VideoUrl) : null;
       const isEmbedActive = Boolean(layerPower[4] && isVideoShot && embedUrl);
 
       if (isProgram && !options.skipProjectorSync) {
@@ -19417,8 +20121,28 @@ Pues resucitaste, Rey`
           ninjaIframe.src = embedUrl;
           ninjaIframe.setAttribute('data-active-url', embedUrl);
         }
-        // Clear canvas so the iframe layer behind is 100% visible
-        ctx.clearRect(0, 0, w, h);
+        if (options.isMasterBroadcast) {
+          // Para RTMP/WebSocket dibujamos la miniatura proxied (CORS-safe) para no enviar cuadros en blanco
+          ctx.fillStyle = '#060a12';
+          ctx.fillRect(0, 0, w, h);
+          const ytThumb = embedYtId ? getCachedCompositorImage(`/api/proxy/yt-thumb?id=${embedYtId}`) : null;
+          if (ytThumb) {
+            drawImageAspectContain(ctx, ytThumb, w, h, '#060a12');
+          }
+          ctx.save();
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(60, 48, 520, 60, 12) : ctx.rect(60, 48, 520, 60);
+          ctx.fill();
+          ctx.fillStyle = '#ef4444';
+          ctx.font = 'bold 26px Inter, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText(`▶ YOUTUBE: ${(currentShot && currentShot.title) ? currentShot.title : embedYtId}`, 86, 87);
+          ctx.restore();
+        } else {
+          // Clear canvas monitor so the iframe layer behind is 100% visible
+          ctx.clearRect(0, 0, w, h);
+        }
       } else {
         if (ninjaLayer && !ninjaLayer.classList.contains('hidden')) {
           ninjaLayer.classList.add('hidden');
@@ -19855,321 +20579,317 @@ Pues resucitaste, Rey`
         const overlayShot = state[2];
 
         if (overlayShot === 1) {
-          // Shot 1: Live Lyrics or Full-Screen Video from Letras Section
+          // Shot 1: Live Lyrics, Images or Full-Screen Video from Letras Section
           const item = libraryItems[currentItemIndex];
-          const slide = item.slides[currentSlideIndex];
-          const isImage = Boolean(item.isImage || (item.imageUrl && !item.videoUrl));
-          const isVideo = !isImage && (Boolean(item.isVideo) || Boolean(item.videoUrl) || (item.category === 'medios' && !item.imageUrl));
-
-          // Si la Capa 4 (Cámaras/Video) está ENCENDIDA, la Capa 2 es un OVERLAY y NUNCA debe tapar la cámara
-          // con una imagen estática a pantalla completa. La cámara tiene prioridad absoluta.
-          const isCamerasActive = Boolean(layerPower[4]);
-
-          if (isImage && item.imageUrl) {
-            // Un elemento multimedia de tipo Imagen en Capa 2 solo se dibuja a pantalla completa si la Capa 4 está APAGADA.
-            if (!isCamerasActive && isProgram) {
-              ctx.save();
-              ctx.fillStyle = '#000000';
-              ctx.fillRect(0, 0, w, h);
-              if (!item._cachedImg || item._cachedImgUrl !== item.imageUrl) {
-                item._cachedImgUrl = item.imageUrl;
-                item._cachedImg = new Image();
-                item._cachedImg.crossOrigin = 'anonymous';
-                item._cachedImg.src = item.imageUrl;
-              }
-              if (item._cachedImg.complete && item._cachedImg.naturalWidth > 0) {
-                try {
-                  ctx.drawImage(item._cachedImg, 0, 0, w, h);
-                } catch (e) {}
-              }
-              // Enviar a monitores laterales si la pestaña de Letras está visible
-              const isLetrasTabVisible = document.getElementById('viewLetras') && !document.getElementById('viewLetras').classList.contains('hidden');
-              if (isLetrasTabVisible) {
-                const mpCanvas = document.getElementById('monProyectorVideoCanvas');
-                if (mpCanvas && !mpCanvas.classList.contains('hidden')) {
-                  const mpCtx = mpCanvas.getContext('2d');
-                  if (mpCtx && item._cachedImg.complete) mpCtx.drawImage(item._cachedImg, 0, 0, mpCanvas.width, mpCanvas.height);
-                }
-                const msCanvas = document.getElementById('monStreamVideoCanvas');
-                if (msCanvas && !msCanvas.classList.contains('hidden')) {
-                  const msCtx = msCanvas.getContext('2d');
-                  if (msCtx && item._cachedImg.complete) msCtx.drawImage(item._cachedImg, 0, 0, msCanvas.width, msCanvas.height);
-                }
-              }
-              ctx.restore();
+          if (item && !isLiveTextCleared) {
+            if (!item.slides || !item.slides.length) {
+              item.slides = [{ text: item.title || '', subText: item.author || '', badge: '' }];
             }
-          } else if (isVideo) {
-            // =================================================================
-            // REQUERIMIENTO DEL USUARIO: VIDEO EN PANTALLA COMPLETA DE TRANSMISIÓN
-            // =================================================================
-            // Solo cubrir las cámaras cuando el video de la sección Letras está activamente reproduciéndose en Program.
-            // Nunca cubrir Preview del Switcher ni cubrir Program cuando el video de Letras ya terminó o está pausado.
-            const progVid = document.getElementById('programMediaVideo');
-            const hasValidVideoUrl = Boolean(item.videoUrl && item.videoUrl.trim() !== '');
-            const isLetrasVideoActivelyPlaying = Boolean(
-              isProgram &&
-              (studioVideoIntendedPlay || (progVid && !progVid.paused && !progVid.ended)) &&
-              hasValidVideoUrl && (progVid && !progVid.ended)
-            );
+            const slide = item.slides[currentSlideIndex] || item.slides[0];
+            const isImage = Boolean(item.isImage || (item.imageUrl && !item.videoUrl));
+            const isVideo = !isImage && (Boolean(item.isVideo) || Boolean(item.videoUrl) || (item.category === 'medios' && !item.imageUrl));
+            const isCamerasActive = Boolean(layerPower[4]);
 
-            if (isLetrasVideoActivelyPlaying) {
-              ctx.save();
-
-              if (item.videoUrl && progVid) {
-                const playableItemUrl = normalizePlayableVideoUrl(item.videoUrl);
-                if (progVid.getAttribute('data-src') !== playableItemUrl) {
-                  playMediaVideoElement(progVid, playableItemUrl, {
-                    loop: Boolean(activeVideoLoopEnabled),
-                    muted: Boolean(activeVideoMuted)
-                  });
-                } else if (progVid.paused && !progVid.ended && progVid.readyState >= 2) {
-                  playMediaVideoElement(progVid, playableItemUrl, {
-                    loop: Boolean(activeVideoLoopEnabled),
-                    muted: Boolean(activeVideoMuted)
-                  });
-                }
+            if (isImage && item.imageUrl) {
+              const shouldShowImageFullScreen = Boolean(
+                isProgram &&
+                (!isCamerasActive || studioImageIntendedProject || (lyricsStyleConfig && lyricsStyleConfig.streamLayout === 'fullScreen'))
+              );
+              if (shouldShowImageFullScreen) {
+                ctx.save();
                 ctx.fillStyle = '#000000';
                 ctx.fillRect(0, 0, w, h);
-                if (progVid.readyState >= 2 || progVid.videoWidth > 0) {
+                if (!item._cachedImg || item._cachedImgUrl !== item.imageUrl) {
+                  item._cachedImgUrl = item.imageUrl;
+                  item._cachedImg = new Image();
+                  if ((item.imageUrl.startsWith('http://') || item.imageUrl.startsWith('https://')) && !item.imageUrl.includes(window.location.host)) {
+                    item._cachedImg.crossOrigin = 'anonymous';
+                  }
+                  item._cachedImg.src = item.imageUrl;
+                }
+                if (item._cachedImg.complete && item._cachedImg.naturalWidth > 0) {
                   try {
-                    ctx.drawImage(progVid, 0, 0, w, h);
-                    if (isProgram) {
-                      const isLetrasTabVisible = document.getElementById('viewLetras') && !document.getElementById('viewLetras').classList.contains('hidden');
-                      if (isLetrasTabVisible) {
-                        const mpCanvas = document.getElementById('monProyectorVideoCanvas');
-                        if (mpCanvas && !mpCanvas.classList.contains('hidden')) {
-                          const mpCtx = mpCanvas.getContext('2d');
-                          if (mpCtx) mpCtx.drawImage(progVid, 0, 0, mpCanvas.width, mpCanvas.height);
-                        }
-                        const msCanvas = document.getElementById('monStreamVideoCanvas');
-                        if (msCanvas && !msCanvas.classList.contains('hidden')) {
-                          const msCtx = msCanvas.getContext('2d');
-                          if (msCtx) msCtx.drawImage(progVid, 0, 0, msCanvas.width, msCanvas.height);
+                    drawImageAspectContain(ctx, item._cachedImg, w, h, '#000000');
+                  } catch (e) {}
+                }
+                const isLetrasTabVisible = document.getElementById('viewLetras') && !document.getElementById('viewLetras').classList.contains('hidden');
+                if (isLetrasTabVisible && item._cachedImg.complete && item._cachedImg.naturalWidth > 0) {
+                  const mpCanvas = document.getElementById('monProyectorVideoCanvas');
+                  if (mpCanvas && !mpCanvas.classList.contains('hidden')) {
+                    const mpCtx = mpCanvas.getContext('2d');
+                    if (mpCtx) drawImageAspectContain(mpCtx, item._cachedImg, mpCanvas.width, mpCanvas.height, '#000000');
+                  }
+                  const msCanvas = document.getElementById('monStreamVideoCanvas');
+                  if (msCanvas && !msCanvas.classList.contains('hidden')) {
+                    const msCtx = msCanvas.getContext('2d');
+                    if (msCtx) drawImageAspectContain(msCtx, item._cachedImg, msCanvas.width, msCanvas.height, '#000000');
+                  }
+                }
+                ctx.restore();
+              }
+            } else if (isVideo) {
+              const progVid = document.getElementById('programMediaVideo');
+              const letrasYtId = item.videoUrl ? extractYouTubeId(item.videoUrl) : null;
+              const hasValidVideoUrl = Boolean(item.videoUrl && item.videoUrl.trim() !== '');
+              const isLetrasVideoActivelyPlaying = Boolean(
+                isProgram &&
+                hasValidVideoUrl &&
+                (letrasYtId ? studioVideoIntendedPlay : ((studioVideoIntendedPlay || (progVid && !progVid.paused && !progVid.ended)) && (progVid && !progVid.ended)))
+              );
+
+              if (isLetrasVideoActivelyPlaying) {
+                ctx.save();
+                if (letrasYtId) {
+                  const ytThumb = getCachedCompositorImage(`/api/proxy/yt-thumb?id=${letrasYtId}`);
+                  ctx.fillStyle = '#060a12';
+                  ctx.fillRect(0, 0, w, h);
+                  if (ytThumb) {
+                    drawImageAspectContain(ctx, ytThumb, w, h, '#060a12');
+                  }
+                  ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+                  ctx.fillRect(0, h - 110, w, 110);
+                  ctx.fillStyle = '#ef4444';
+                  ctx.font = 'bold 30px Inter, sans-serif';
+                  ctx.textAlign = 'left';
+                  ctx.fillText(`▶ YOUTUBE: ${item.title}`, 60, h - 48);
+                } else if (item.videoUrl && progVid) {
+                  const playableItemUrl = normalizePlayableVideoUrl(item.videoUrl);
+                  if (progVid.getAttribute('data-src') !== playableItemUrl) {
+                    playMediaVideoElement(progVid, playableItemUrl, {
+                      loop: Boolean(activeVideoLoopEnabled),
+                      muted: Boolean(activeVideoMuted)
+                    });
+                  } else if (progVid.paused && !progVid.ended && progVid.readyState >= 2) {
+                    playMediaVideoElement(progVid, playableItemUrl, {
+                      loop: Boolean(activeVideoLoopEnabled),
+                      muted: Boolean(activeVideoMuted)
+                    });
+                  }
+                  ctx.fillStyle = '#000000';
+                  ctx.fillRect(0, 0, w, h);
+                  if (progVid.readyState >= 2 || progVid.videoWidth > 0) {
+                    try {
+                      ctx.drawImage(progVid, 0, 0, w, h);
+                      if (isProgram) {
+                        const isLetrasTabVisible = document.getElementById('viewLetras') && !document.getElementById('viewLetras').classList.contains('hidden');
+                        if (isLetrasTabVisible) {
+                          const mpCanvas = document.getElementById('monProyectorVideoCanvas');
+                          if (mpCanvas && !mpCanvas.classList.contains('hidden')) {
+                            const mpCtx = mpCanvas.getContext('2d');
+                            if (mpCtx) mpCtx.drawImage(progVid, 0, 0, mpCanvas.width, mpCanvas.height);
+                          }
+                          const msCanvas = document.getElementById('monStreamVideoCanvas');
+                          if (msCanvas && !msCanvas.classList.contains('hidden')) {
+                            const msCtx = msCanvas.getContext('2d');
+                            if (msCtx) msCtx.drawImage(progVid, 0, 0, msCanvas.width, msCanvas.height);
+                          }
                         }
                       }
-                    }
-                  } catch (e) {}
+                    } catch (e) {}
+                  } else {
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 54px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(`🎬 ${item.title}`, 960, 520);
+                  }
                 } else {
-                  ctx.fillStyle = '#ffffff';
-                  ctx.font = 'bold 54px Inter, sans-serif';
-                  ctx.textAlign = 'center';
-                  ctx.fillText(`🎬 ${item.title}`, 960, 520);
-                }
-              } else {
-                // 1. Full 1920x1080 Video Background Fill (Bleeds over cameras 100%)
-                const vGrad = ctx.createLinearGradient(0, 0, w, h);
-                if (item.id === 'media-1') {
-                  vGrad.addColorStop(0, '#060b19');
-                  vGrad.addColorStop(0.5, '#16203d');
-                  vGrad.addColorStop(1, '#22183b');
-                } else {
+                  const vGrad = ctx.createLinearGradient(0, 0, w, h);
                   vGrad.addColorStop(0, '#0f051d');
                   vGrad.addColorStop(0.5, '#1f0d36');
                   vGrad.addColorStop(1, '#091b29');
+                  ctx.fillStyle = vGrad;
+                  ctx.fillRect(0, 0, w, h);
+                  ctx.textAlign = 'center';
+                  ctx.fillStyle = '#ffffff';
+                  ctx.font = 'bold 64px Inter, sans-serif';
+                  ctx.fillText(slide.text || item.title.toUpperCase(), 960, 460);
                 }
-                ctx.fillStyle = vGrad;
-                ctx.fillRect(0, 0, w, h);
-
-                // 2. Animated cinematic light sweep & ambient beams
-                ctx.fillStyle = item.id === 'media-1' ? 'rgba(245, 158, 11, 0.14)' : 'rgba(168, 85, 247, 0.16)';
-                ctx.beginPath();
-                ctx.moveTo(960 + Math.sin(time * 0.9) * 350, 0);
-                ctx.lineTo(150, 1080);
-                ctx.lineTo(1770, 1080);
-                ctx.closePath();
-                ctx.fill();
-
-                // 3. Central Ambient Visual Pulse
-                ctx.fillStyle = 'rgba(56, 189, 248, 0.1)';
-                ctx.beginPath();
-                ctx.arc(960, 480, 260 + Math.sin(time * 1.3) * 20, 0, Math.PI * 2);
-                ctx.fill();
-
-                // 4. Large Cinematic Video Typography
-                ctx.textAlign = 'center';
-                ctx.fillStyle = item.id === 'media-1' ? '#f59e0b' : '#c084fc';
-                ctx.font = 'bold 32px Inter, sans-serif';
-                ctx.fillText(item.id === 'media-1' ? '👑 ALIANZA NACIONAL • IMPACTO GLOBAL' : '🏛️ COMUNICADO NACIONAL OFICIAL', 960, 360);
-
-                ctx.fillStyle = '#ffffff';
-                ctx.font = 'bold 64px Inter, sans-serif';
-                ctx.fillText(slide.text || item.title.toUpperCase(), 960, 460);
-
-                ctx.fillStyle = '#94a3b8';
-                ctx.font = '28px Inter, sans-serif';
-                ctx.fillText(slide.subText || 'Transmitiendo video en pantalla completa desde sección Letras', 960, 530);
+                ctx.restore();
               }
+            } else {
+              // Standard Song / Bible Text -> Configurable Broadcast Lower Third or Full Screen
+              const themeKeyActive = lyricsStyleConfig.motionLoop || currentTheme || 'purple';
+              const themeAccent = {
+                purple: '#a855f7',
+                gold: '#f59e0b',
+                blue: '#38bdf8',
+                custom: '#38bdf8',
+                emerald: '#38bdf8',
+                crimson: '#f43f5e',
+                bokeh: '#c084fc',
+                dark: '#64748b'
+              }[themeKeyActive] || '#38bdf8';
 
-              ctx.restore();
-            }
+              const fullBgStops = {
+                purple: ['#09081a', '#1e103a', '#070b14'],
+                gold: ['#140c03', '#381e05', '#0c0702'],
+                blue: ['#031124', '#082f49', '#020a16'],
+                crimson: ['#1a0408', '#4c0519', '#0f0205'],
+                bokeh: ['#090910', '#151525', '#07070c'],
+                dark: ['#000000', '#080a0f', '#000000'],
+                custom: ['#09081a', '#19102e', '#070b14'],
+                emerald: ['#09081a', '#19102e', '#070b14']
+              }[themeKeyActive] || ['#09081a', '#19102e', '#070b14'];
 
-          } else {
-            // Standard Song / Bible Text -> Configurable Broadcast Lower Third or Full Screen
-            const themeAccent = {
-              purple: '#a855f7',
-              gold: '#f59e0b',
-              blue: '#38bdf8',
-              custom: '#38bdf8',
-              emerald: '#38bdf8',
-              crimson: '#f43f5e',
-              bokeh: '#c084fc',
-              dark: '#64748b'
-            }[lyricsStyleConfig.motionLoop || currentTheme] || '#38bdf8';
+              const fontName = lyricsStyleConfig.fontFamily === 'Cinzel' ? 'Cinzel, serif'
+                : (lyricsStyleConfig.fontFamily === 'Montserrat' ? 'Montserrat, sans-serif'
+                : (lyricsStyleConfig.fontFamily === 'Caveat' ? 'Caveat, cursive' : 'Inter, sans-serif'));
 
-            const fontName = lyricsStyleConfig.fontFamily === 'Cinzel' ? 'Cinzel, serif'
-              : (lyricsStyleConfig.fontFamily === 'Montserrat' ? 'Montserrat, sans-serif'
-              : (lyricsStyleConfig.fontFamily === 'Caveat' ? 'Caveat, cursive' : 'Inter, sans-serif'));
+              const slideTxt = lyricsStyleConfig.isUppercase ? (slide.text || '').toUpperCase() : (slide.text || '');
+              const subTxt = slide.subText ? (lyricsStyleConfig.isUppercase ? slide.subText.toUpperCase() : slide.subText) : '';
+              const combinedTxt = subTxt ? (slideTxt + ' ' + subTxt) : slideTxt;
 
-            const slideTxt = lyricsStyleConfig.isUppercase ? (slide.text || '').toUpperCase() : (slide.text || '');
-            const subTxt = slide.subText ? (lyricsStyleConfig.isUppercase ? slide.subText.toUpperCase() : slide.subText) : '';
-            const combinedTxt = subTxt ? (slideTxt + ' ' + subTxt) : slideTxt;
+              // Si Capa 4 o Capa 3 está reproduciendo un Video Clip activo en Program, mantener Lower Third;
+              // sobre cámaras regulares permitir STREAM: FULL SCREEN cuando el operador lo activa.
+              const isProgramVideoClipActive = Boolean(
+                (layerPower[4] && isVideoShot && (effectiveL4VideoUrl || isEmbedActive)) ||
+                (hasLayer3Rack && layerPower[3] && videoPlayback.program.isPlaying)
+              );
+              const useFullScreenLyrics = (lyricsStyleConfig.streamLayout === 'fullScreen') && !isProgramVideoClipActive;
+              if (useFullScreenLyrics) {
+                // Mode A: Full Screen Broadcast Lyrics con ajuste dinámico multilínea
+                ctx.save();
+                const fGrad = ctx.createLinearGradient(0, 0, w, h);
+                fGrad.addColorStop(0, fullBgStops[0]);
+                fGrad.addColorStop(0.5, fullBgStops[1]);
+                fGrad.addColorStop(1, fullBgStops[2]);
 
-            // Mientras Capa 4 (Cámaras/Video) o Capa 3 estén encendidas, Capa 2 siempre dibuja como Lower Third transparente
-            const isBaseLayerActive = Boolean(layerPower[4] || (hasLayer3Rack && layerPower[3]));
-            const useFullScreenLyrics = (lyricsStyleConfig.streamLayout === 'fullScreen') && !isBaseLayerActive;
-            if (useFullScreenLyrics) {
-              // Mode A: Full Screen Broadcast Over Cameras con ajuste dinámico multilínea
-              ctx.save();
-              const fGrad = ctx.createLinearGradient(0, 0, w, h);
-              fGrad.addColorStop(0, '#09081a');
-              fGrad.addColorStop(0.5, '#19102e');
-              fGrad.addColorStop(1, '#070b14');
-
-              const isCustomImg = (currentTheme === 'custom' || lyricsStyleConfig.customMediaType === 'image') && lyricsStyleConfig.customMediaUrl && lyricsStyleConfig.customMediaType !== 'video';
-              if (isCustomImg) {
-                if (!cachedCustomStreamImage || cachedCustomStreamImageUrl !== lyricsStyleConfig.customMediaUrl) {
-                  updateCustomStreamImageCache();
-                }
-                if (cachedCustomStreamImage && cachedCustomStreamImage.complete && cachedCustomStreamImage.naturalWidth > 0) {
-                  try {
-                    ctx.drawImage(cachedCustomStreamImage, 0, 0, w, h);
-                    const dimmer = (lyricsStyleConfig.overlayDimmer || 40) / 100;
-                    ctx.fillStyle = `rgba(0, 0, 0, ${dimmer})`;
-                    ctx.fillRect(0, 0, w, h);
-                  } catch (e) {
+                const isCustomImg = (currentTheme === 'custom' || lyricsStyleConfig.customMediaType === 'image') && lyricsStyleConfig.customMediaUrl && lyricsStyleConfig.customMediaType !== 'video';
+                if (isCustomImg) {
+                  if (!cachedCustomStreamImage || cachedCustomStreamImageUrl !== lyricsStyleConfig.customMediaUrl) {
+                    updateCustomStreamImageCache();
+                  }
+                  if (cachedCustomStreamImage && cachedCustomStreamImage.complete && cachedCustomStreamImage.naturalWidth > 0) {
+                    try {
+                      ctx.drawImage(cachedCustomStreamImage, 0, 0, w, h);
+                      const dimmer = (lyricsStyleConfig.overlayDimmer || 40) / 100;
+                      ctx.fillStyle = `rgba(0, 0, 0, ${dimmer})`;
+                      ctx.fillRect(0, 0, w, h);
+                    } catch (e) {
+                      ctx.fillStyle = fGrad;
+                      ctx.fillRect(0, 0, w, h);
+                    }
+                  } else {
                     ctx.fillStyle = fGrad;
                     ctx.fillRect(0, 0, w, h);
                   }
                 } else {
                   ctx.fillStyle = fGrad;
                   ctx.fillRect(0, 0, w, h);
+
+                  // Soft ambient light
+                  ctx.fillStyle = themeAccent + '1a';
+                  ctx.beginPath();
+                  ctx.arc(960, 540, 360 + Math.sin(time * 1.5) * 40, 0, Math.PI * 2);
+                  ctx.fill();
                 }
-              } else {
-                ctx.fillStyle = fGrad;
-                ctx.fillRect(0, 0, w, h);
 
-                // Soft ambient light
-                ctx.fillStyle = themeAccent + '1a';
-                ctx.beginPath();
-                ctx.arc(960, 540, 360 + Math.sin(time * 1.5) * 40, 0, Math.PI * 2);
-                ctx.fill();
-              }
+                ctx.textAlign = 'center';
+                const maxFullWidth = 1600;
 
-              ctx.textAlign = 'center';
-              const maxFullWidth = 1600;
+                // Calcular tamaño de fuente según longitud combinada (ambas líneas con tipografía idéntica)
+                let fontSize = 56;
+                let lineHeight = 72;
+                if (combinedTxt.length > 150) {
+                  fontSize = 38;
+                  lineHeight = 52;
+                } else if (combinedTxt.length > 90) {
+                  fontSize = 44;
+                  lineHeight = 58;
+                } else if (combinedTxt.length > 50) {
+                  fontSize = 50;
+                  lineHeight = 64;
+                }
 
-              // Calcular tamaño de fuente según longitud combinada (ambas líneas con tipografía idéntica)
-              let fontSize = 56;
-              let lineHeight = 72;
-              if (combinedTxt.length > 150) {
-                fontSize = 38;
-                lineHeight = 52;
-              } else if (combinedTxt.length > 90) {
-                fontSize = 44;
-                lineHeight = 58;
-              } else if (combinedTxt.length > 50) {
-                fontSize = 50;
-                lineHeight = 64;
-              }
+                ctx.font = `bold ${fontSize}px ${fontName}`;
+                const lines1 = wrapTextLines(ctx, slideTxt, maxFullWidth);
+                const lines2 = subTxt ? wrapTextLines(ctx, subTxt, maxFullWidth) : [];
+                const allLines = [...lines1, ...lines2];
 
-              ctx.font = `bold ${fontSize}px ${fontName}`;
-              const lines1 = wrapTextLines(ctx, slideTxt, maxFullWidth);
-              const lines2 = subTxt ? wrapTextLines(ctx, subTxt, maxFullWidth) : [];
-              const allLines = [...lines1, ...lines2];
+                const totalTextHeight = allLines.length * lineHeight;
+                let startY = 540 - (totalTextHeight / 2) + (fontSize / 2);
 
-              const totalTextHeight = allLines.length * lineHeight;
-              let startY = 540 - (totalTextHeight / 2) + (fontSize / 2);
-
-              if (slide.badge) {
-                ctx.fillStyle = themeAccent;
-                ctx.font = `bold 28px ${fontName}`;
-                ctx.fillText(`${item.title.toUpperCase()} • ${slide.badge}`, 960, Math.max(160, startY - 70));
-              }
-
-              ctx.fillStyle = '#ffffff';
-              ctx.font = `bold ${fontSize}px ${fontName}`;
-              allLines.forEach((line, idx) => {
-                ctx.fillText(line, 960, startY + (idx * lineHeight));
-              });
-
-              ctx.restore();
-            } else {
-              // Mode B: Sleek Broadcast Lower Third Over Cameras (Alpha Friendly) con Auto-wrap
-              ctx.save();
-              const maxL3Width = 1580;
-
-              // Calcular tamaño dinámico y líneas para ambas líneas con igual tamaño
-              let l3FontSize = 38;
-              let l3LineHeight = 48;
-              if (combinedTxt.length > 140) {
-                l3FontSize = 26;
-                l3LineHeight = 34;
-              } else if (combinedTxt.length > 80) {
-                l3FontSize = 30;
-                l3LineHeight = 40;
-              }
-
-              ctx.font = `bold ${l3FontSize}px ${fontName}`;
-              let l3Lines1 = wrapTextLines(ctx, slideTxt, maxL3Width);
-              let l3Lines2 = subTxt ? wrapTextLines(ctx, subTxt, maxL3Width) : [];
-              let l3Lines = [...l3Lines1, ...l3Lines2];
-              if (l3Lines.length > 3) {
-                l3FontSize = 24;
-                l3LineHeight = 32;
-                ctx.font = `bold ${l3FontSize}px ${fontName}`;
-                l3Lines1 = wrapTextLines(ctx, slideTxt, maxL3Width);
-                l3Lines2 = subTxt ? wrapTextLines(ctx, subTxt, maxL3Width) : [];
-                l3Lines = [...l3Lines1, ...l3Lines2];
-              }
-
-              if (l3Lines.length > 0 && combinedTxt && combinedTxt.trim() !== '') {
-                const headerHeight = 35;
-                const contentHeight = l3Lines.length * l3LineHeight;
-                const boxHeight = Math.max(170, contentHeight + headerHeight + 50);
-                const boxTop = 1040 - boxHeight;
-
-                const boxGrad = ctx.createLinearGradient(120, boxTop, 1800, boxTop + boxHeight);
-                boxGrad.addColorStop(0, 'rgba(9, 13, 22, 0.94)');
-                boxGrad.addColorStop(1, 'rgba(15, 23, 42, 0.96)');
-                ctx.fillStyle = boxGrad;
-                ctx.strokeStyle = themeAccent;
-                ctx.lineWidth = 4;
-
-                ctx.beginPath();
-                ctx.roundRect(120, boxTop, 1680, boxHeight, 20);
-                ctx.fill();
-                ctx.stroke();
-
-                // Left Accent Color Pillar
-                ctx.fillStyle = themeAccent;
-                ctx.beginPath();
-                ctx.roundRect(120, boxTop, 14, boxHeight, [20, 0, 0, 20]);
-                ctx.fill();
-
-                ctx.textAlign = 'left';
-                ctx.fillStyle = themeAccent;
-                ctx.font = `bold 22px ${fontName}`;
-                ctx.fillText(`${item.title.toUpperCase()} • ${slide.badge || 'EN VIVO'}`, 170, boxTop + 38);
+                if (slide.badge) {
+                  ctx.fillStyle = themeAccent;
+                  ctx.font = `bold 28px ${fontName}`;
+                  ctx.fillText(`${item.title.toUpperCase()} • ${slide.badge}`, 960, Math.max(160, startY - 70));
+                }
 
                 ctx.fillStyle = '#ffffff';
-                ctx.font = `bold ${l3FontSize}px ${fontName}`;
-                const textStartY = boxTop + 80;
-                l3Lines.forEach((line, idx) => {
-                  ctx.fillText(line, 170, textStartY + (idx * l3LineHeight));
+                ctx.font = `bold ${fontSize}px ${fontName}`;
+                allLines.forEach((line, idx) => {
+                  ctx.fillText(line, 960, startY + (idx * lineHeight));
                 });
-              }
 
-              ctx.restore();
+                ctx.restore();
+              } else {
+                // Mode B: Sleek Broadcast Lower Third Over Cameras (Alpha Friendly) con Auto-wrap
+                ctx.save();
+                const maxL3Width = 1580;
+
+                // Calcular tamaño dinámico y líneas para ambas líneas con igual tamaño
+                let l3FontSize = 38;
+                let l3LineHeight = 48;
+                if (combinedTxt.length > 140) {
+                  l3FontSize = 26;
+                  l3LineHeight = 34;
+                } else if (combinedTxt.length > 80) {
+                  l3FontSize = 30;
+                  l3LineHeight = 40;
+                }
+
+                ctx.font = `bold ${l3FontSize}px ${fontName}`;
+                let l3Lines1 = wrapTextLines(ctx, slideTxt, maxL3Width);
+                let l3Lines2 = subTxt ? wrapTextLines(ctx, subTxt, maxL3Width) : [];
+                let l3Lines = [...l3Lines1, ...l3Lines2];
+                if (l3Lines.length > 3) {
+                  l3FontSize = 24;
+                  l3LineHeight = 32;
+                  ctx.font = `bold ${l3FontSize}px ${fontName}`;
+                  l3Lines1 = wrapTextLines(ctx, slideTxt, maxL3Width);
+                  l3Lines2 = subTxt ? wrapTextLines(ctx, subTxt, maxL3Width) : [];
+                  l3Lines = [...l3Lines1, ...l3Lines2];
+                }
+
+                if (l3Lines.length > 0 && combinedTxt && combinedTxt.trim() !== '') {
+                  const headerHeight = 35;
+                  const contentHeight = l3Lines.length * l3LineHeight;
+                  const boxHeight = Math.max(170, contentHeight + headerHeight + 50);
+                  const boxTop = 1040 - boxHeight;
+
+                  const boxGrad = ctx.createLinearGradient(120, boxTop, 1800, boxTop + boxHeight);
+                  boxGrad.addColorStop(0, 'rgba(9, 13, 22, 0.94)');
+                  boxGrad.addColorStop(1, 'rgba(15, 23, 42, 0.96)');
+                  ctx.fillStyle = boxGrad;
+                  ctx.strokeStyle = themeAccent;
+                  ctx.lineWidth = 4;
+
+                  ctx.beginPath();
+                  ctx.roundRect(120, boxTop, 1680, boxHeight, 20);
+                  ctx.fill();
+                  ctx.stroke();
+
+                  // Left Accent Color Pillar
+                  ctx.fillStyle = themeAccent;
+                  ctx.beginPath();
+                  ctx.roundRect(120, boxTop, 14, boxHeight, [20, 0, 0, 20]);
+                  ctx.fill();
+
+                  ctx.textAlign = 'left';
+                  ctx.fillStyle = themeAccent;
+                  ctx.font = `bold 22px ${fontName}`;
+                  ctx.fillText(`${item.title.toUpperCase()} • ${slide.badge || 'EN VIVO'}`, 170, boxTop + 38);
+
+                  ctx.fillStyle = '#ffffff';
+                  ctx.font = `bold ${l3FontSize}px ${fontName}`;
+                  const textStartY = boxTop + 80;
+                  l3Lines.forEach((line, idx) => {
+                    ctx.fillText(line, 170, textStartY + (idx * l3LineHeight));
+                  });
+                }
+
+                ctx.restore();
+              }
             }
           }
         } else if (overlayShot === 2 || (typeof shotConfig !== 'undefined' && shotConfig[2] && shotConfig[2].find(s => s.id === overlayShot && s.type === 'speaker'))) {
@@ -20726,14 +21446,19 @@ Pues resucitaste, Rey`
           }
         } else {
           // Render Master Program Canvas normally (ALWAYS active for live streaming!)
-          drawComposedFrame(masterProgCtx, wirecastState.program, true);
+          drawComposedFrame(masterProgCtx, wirecastState.program, true, { isMasterBroadcast: true });
         }
 
         // Mirror masterProgramCanvas to Wirecast Program Monitor if Switcher tab is visible
         if (isWirecastTabVisible && !document.hidden) {
-          progCtx.setTransform(1, 0, 0, 1, 0, 0);
-          progCtx.clearRect(0, 0, programCanvas.width, programCanvas.height);
-          progCtx.drawImage(masterProgramCanvas, 0, 0, programCanvas.width, programCanvas.height);
+          const ninjaProgLayer = document.getElementById('ninjaProgramLayer');
+          if (ninjaProgLayer && !ninjaProgLayer.classList.contains('hidden')) {
+            drawComposedFrame(progCtx, wirecastState.program, true, { isMasterBroadcast: false, skipProjectorSync: true });
+          } else {
+            progCtx.setTransform(1, 0, 0, 1, 0, 0);
+            progCtx.clearRect(0, 0, programCanvas.width, programCanvas.height);
+            progCtx.drawImage(masterProgramCanvas, 0, 0, programCanvas.width, programCanvas.height);
+          }
         }
 
         // Mirror masterProgramCanvas to Letras Stream Monitor if Letras tab is visible

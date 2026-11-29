@@ -133,8 +133,8 @@
     const ctx = motionCanvas.getContext('2d');
 
     function extractYouTubeId(url) {
-      if (!url) return null;
-      const m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/i);
+      if (!url || typeof url !== 'string') return null;
+      const m = url.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:embed\/|v\/|live\/|shorts\/|watch\?v=|watch\?.+&v=))([\w-]{11})/i);
       return m ? m[1] : null;
     }
 
@@ -551,6 +551,11 @@
       const activeImg = data.customBgUrl || data.imageUrl;
       if (activeImg) {
         if (customImgEl) {
+          if (data.isImageOnly) {
+            customImgEl.className = 'absolute inset-0 w-full h-full object-contain bg-black z-0';
+          } else {
+            customImgEl.className = 'absolute inset-0 w-full h-full object-cover z-0';
+          }
           if (customImgEl.getAttribute('data-src') !== activeImg) {
             customImgEl.src = activeImg;
             customImgEl.setAttribute('data-src', activeImg);
