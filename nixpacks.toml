@@ -1,5 +1,5 @@
 # Nixpacks configuration for OmniCast Studio on Railway
 [phases.setup]
-nixPkgs = ["ffmpeg"]
-pkgs = ["ffmpeg"]
-aptPkgs = ["ffmpeg"]
+nixPkgs = ["ffmpeg", "yt-dlp"]
+pkgs = ["ffmpeg", "yt-dlp"]
+aptPkgs = ["ffmpeg", "yt-dlp"]
