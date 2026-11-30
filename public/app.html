@@ -16116,6 +16116,31 @@ Pues resucitaste, Rey`
       showToast(`🗑️ "${item.title}" eliminado de la base de datos`, '✓');
     }
 
+    // Extractor universal de título y autor para ChordPro ({title}), OpenSong ([Title]) y Texto Plano
+    function extractSongMetadataFromText(rawText) {
+      let title = '';
+      let author = '';
+      if (!rawText || typeof rawText !== 'string') return { title, author };
+      const lines = rawText.split(/\r?\n/);
+      for (const rawL of lines) {
+        const l = rawL.trim();
+        if (!title) {
+          const tMatch = l.match(/^[\{\[]?\s*(?:t[ií]tulo|title|t)\s*:\s*(.+?)[\}\]]?$/i);
+          if (tMatch && tMatch[1].trim()) {
+            title = tMatch[1].replace(/^[\{\[]|[\}\]]$/g, '').trim();
+          }
+        }
+        if (!author) {
+          const aMatch = l.match(/^[\{\[]?\s*(?:autor|author|artista|artist|por|composer|a|st|subtitle)\s*:\s*(.+?)[\}\]]?$/i);
+          if (aMatch && aMatch[1].trim()) {
+            author = aMatch[1].replace(/^[\{\[]|[\}\]]$/g, '').trim();
+          }
+        }
+        if (title && author) break;
+      }
+      return { title, author };
+    }
+
     function handleSingleSongTxtUpload(evt) {
       const file = evt.target && evt.target.files ? evt.target.files[0] : null;
       if (!file) return;
@@ -16124,12 +16149,24 @@ Pues resucitaste, Rey`
         const content = e.target.result || '';
         const l = document.getElementById('newSongLyrics');
         const t = document.getElementById('newSongTitle');
-        if (l) l.value = content;
-        if (t && !t.value.trim()) {
-          t.value = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' ');
+        const a = document.getElementById('newSongAuthor');
+
+        // Extraer título y autor del contenido ChordPro / OpenSong
+        const meta = extractSongMetadataFromText(content);
+        if (t) {
+          if (meta.title) {
+            t.value = meta.title;
+          } else if (!t.value.trim() || /^\d+$/.test(t.value.trim())) {
+            t.value = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' ');
+          }
         }
+        if (a && meta.author) {
+          a.value = meta.author;
+        }
+
+        if (l) l.value = content;
         updateSongImportPreview();
-        showToast(`📄 Letra cargada desde "${file.name}"`, '✓');
+        showToast(`📄 Letra cargada: "${(t && t.value) ? t.value : file.name}"`, '✓');
       };
       reader.readAsText(file);
       evt.target.value = '';
@@ -16182,9 +16219,8 @@ Pues resucitaste, Rey`
       return trimmed;
     }
 
-    // Parser ProPresenter-Grade para TXT de canciones:
-    // Limpia acordes entre corchetes ([G], [Am7], [D/F#]), metadatos ([Título], [Tono]),
-    // y líneas exclusivas de acordes, organizando versos y coros limpiamente.
+    // Parser ProPresenter-Grade Universal para TXT, ChordPro ({...}), OpenSong ([...]) y Texto Plano:
+    // Limpia acordes ([Bb], [F/A]), directivas de metadatos ({title}, {key}, {time}), y comentarios ({comment: Coro}).
     function parseSongLyrics(rawText, groupingMode = null) {
       if (!rawText || !rawText.trim()) return [];
 
@@ -16196,22 +16232,39 @@ Pues resucitaste, Rey`
       // Regex para detectar acordes musicales en corchetes: [G], [Am], [C/E], [D/F#], [Bbmaj7], [Csus4], etc.
       const bracketChordRegex = /\[[A-Ga-g][#b]?(?:m|maj|min|dim|aug|sus|add|M)?\d*(?:\/[A-Ga-g][#b]?)?(?:\s*[\+\-]?\d*)?\]/g;
       
-      // Regex para detectar líneas que solo contienen acordes (con o sin corchetes)
-      const pureChordLineRegex = /^(\s*(\[?[A-Ga-g][#b]?(?:m|maj|min|dim|aug|sus|add|M)?\d*(?:\/[A-Ga-g][#b]?)?\]?|\|{1,2}|\/|\-|\s+)+\s*)+$/;
+      // Regex para líneas que son 100% acordes (OpenSong o cifrado sobre letra)
+      const pureChordLineRegex = /^(\s*(\.|\^|\~)?\s*(\[?[A-Ga-g][#b]?(?:m|maj|min|dim|aug|sus|add|M)?\d*(?:\/[A-Ga-g][#b]?)?\]?|\|{1,2}|\/|\-|\s+)+\s*)+$/;
 
-      // Regex para metadatos en corchetes o líneas: [Título: ...], [Tono: ...], [BPM: ...]
-      const metadataLineRegex = /^\[?(t[ií]tulo|title|autor|author|artista|artist|por|tono|key|bpm|tempo|comp[aá]s|ccli|capo|ritmo)\s*:\s*(.+?)\]?$/i;
+      // Regex para directivas de metadatos de ChordPro ({...}), OpenSong ([...]) o texto plano (Key: ...)
+      const metadataLineRegex = /^[\{\[]?\s*(t[ií]tulo|title|t|autor|author|artista|artist|por|composer|a|st|subtitle|tono|key|k|bpm|tempo|time|comp[aá]s|compas|ccli|capo|ritmo|album|year|copyright)\s*:\s*(.+?)[\}\]]?$/i;
 
-      // Regex de secciones: [Verso 1], [Coro], [Puente], [Pre-Coro], [Estrofa]
-      const tagRegex = /^\[?\s*(verso\s*\d*|estrofa\s*\d*|coro\s*\d*|puente\s*\d*|pre-?coro\s*\d*|intro|outro|final|estribillo\s*\d*|coda|v\d+|c\d?|p\d?)\s*\]?:?$/i;
+      // Regex para directivas vacías o técnicas de ChordPro/OpenSong: {soc}, {eoc}, {sov}, {eov}, {sob}, {eob}, etc.
+      const chordProEnvRegex = /^[\{\[]\s*(soc|eoc|sov|eov|sob|eob|start_of_chorus|end_of_chorus|start_of_verse|end_of_verse|start_of_bridge|end_of_bridge)\s*[\}\]]$/i;
+
+      // Regex para secciones en comentarios ({comment: Coro}, {c: Verse 1}, [Verso 1], [Coro], etc.)
+      const sectionCommentRegex = /^[\{\[]\s*(?:comment|c|ci|cb)\s*:\s*(.+?)[\}\]]$/i;
+      const standardSectionRegex = /^\[?\s*(verso\s*\d*|estrofa\s*\d*|coro\s*\d*|puente\s*\d*|pre-?coro\s*\d*|intro|outro|final|estribillo\s*\d*|coda|v\d+|c\d?|p\d?)\s*\]?:?$/i;
 
       const rawLines = rawText.split(/\r?\n/);
       const stanzas = [];
       let currentStanza = { tag: null, lines: [] };
 
-      // Extraer título/autor si están en los metadatos y los inputs del modal están vacíos
+      // Extraer título/autor si están en los metadatos y los inputs del modal están vacíos o genéricos
       const tInput = document.getElementById('newSongTitle');
       const aInput = document.getElementById('newSongAuthor');
+
+      function normalizeTag(raw) {
+        if (!raw) return 'VERSO';
+        const upper = raw.toUpperCase().replace(/[\{\}\[\]:]/g, '').trim();
+        if (upper.startsWith('CORO') || upper.startsWith('ESTRIBILLO') || upper === 'C' || upper.startsWith('CHORUS')) return 'CORO';
+        if (upper.startsWith('PUENTE') || upper === 'P' || upper.startsWith('BRIDGE') || upper === 'B') return 'PUENTE';
+        if (upper.startsWith('PRE-CORO') || upper.startsWith('PRECORO') || upper.startsWith('PRE-CHORUS')) return 'PRE-CORO';
+        if (upper.startsWith('VERSO') || upper.startsWith('ESTROFA') || upper.startsWith('V') || upper.startsWith('VERSE')) {
+          const numMatch = upper.match(/\d+/);
+          return numMatch ? `VERSO ${numMatch[0]}` : 'VERSO';
+        }
+        return upper;
+      }
 
       for (let i = 0; i < rawLines.length; i++) {
         let line = cleanWebJunk(rawLines[i]).trim();
@@ -16223,41 +16276,85 @@ Pues resucitaste, Rey`
           continue;
         }
 
-        // 1. Detectar metadatos
+        // A. Detectar metadatos ({title: ...}, {author: ...}, {key: ...}, {time: ...})
         const metaMatch = line.match(metadataLineRegex);
         if (metaMatch) {
           const key = metaMatch[1].toLowerCase();
-          const val = metaMatch[2].replace(/[\[\]]/g, '').trim();
-          if ((key.startsWith('t') || key === 'title') && tInput && (!tInput.value || tInput.value.startsWith('Archivo'))) {
-            tInput.value = val;
+          const val = metaMatch[2].replace(/[\{\}\[\]]/g, '').trim();
+          if ((key.startsWith('t') || key === 'title') && tInput) {
+            if (!tInput.value || tInput.value.startsWith('Archivo') || /^\d+$/.test(tInput.value.trim())) {
+              tInput.value = val;
+            }
           }
-          if ((key.startsWith('a') || key === 'author' || key === 'artista' || key === 'por') && aInput && !aInput.value) {
-            aInput.value = val;
+          if ((key.startsWith('a') || key === 'author' || key === 'artista' || key === 'por' || key === 'composer' || key === 'st' || key === 'subtitle') && aInput) {
+            if (!aInput.value || aInput.value === 'Autor Desconocido') {
+              aInput.value = val;
+            }
           }
-          continue; // No agregar metadato como texto de letra
+          continue; // No incluir metadato en las diapositivas
         }
 
-        // 2. Detectar marcador de sección
-        const tagMatch = line.match(tagRegex);
-        if (tagMatch) {
+        // B. Detectar directivas de entorno ChordPro ({soc}, {eoc}, {start_of_chorus}, etc.)
+        const envMatch = line.match(chordProEnvRegex);
+        if (envMatch) {
+          const tagStr = envMatch[1].toLowerCase();
+          if (currentStanza.lines.length > 0 || currentStanza.tag) {
+            stanzas.push(currentStanza);
+          }
+          if (tagStr.includes('chorus') || tagStr === 'soc') {
+            currentStanza = { tag: 'CORO', lines: [] };
+          } else if (tagStr.includes('bridge') || tagStr === 'sob') {
+            currentStanza = { tag: 'PUENTE', lines: [] };
+          } else if (tagStr.includes('verse') || tagStr === 'sov') {
+            currentStanza = { tag: 'VERSO', lines: [] };
+          } else {
+            currentStanza = { tag: null, lines: [] };
+          }
+          continue;
+        }
+
+        // C. Detectar comentarios de sección ({comment: Coro}, {c: Verso 1})
+        const commentMatch = line.match(sectionCommentRegex);
+        if (commentMatch) {
           if (currentStanza.lines.length > 0 || currentStanza.tag) {
             stanzas.push(currentStanza);
           }
           currentStanza = {
-            tag: normalizeTag(tagMatch[1]),
+            tag: normalizeTag(commentMatch[1]),
             lines: []
           };
           continue;
         }
 
-        // 3. Ignorar líneas que sean únicamente acordes para músicos
+        // D. Detectar secciones tradicionales ([Verso 1], [Coro], [Puente])
+        const sectionMatch = line.match(standardSectionRegex);
+        if (sectionMatch) {
+          if (currentStanza.lines.length > 0 || currentStanza.tag) {
+            stanzas.push(currentStanza);
+          }
+          currentStanza = {
+            tag: normalizeTag(sectionMatch[1]),
+            lines: []
+          };
+          continue;
+        }
+
+        // E. Descartar líneas de OpenSong (. acordes o ; comentarios)
+        if (line.startsWith('.') || line.startsWith(';')) {
+          continue;
+        }
+
+        // F. Descartar líneas puramente de acordes (ej: "Bb   F/A   Gm   Eb")
         if (pureChordLineRegex.test(line)) {
           continue;
         }
 
-        // 4. Limpiar acordes entre corchetes incrustados en la línea de letra
+        // G. Limpiar acordes entre corchetes incrustados en la letra (ej: "[Bb]¡Hosanna!")
         line = line.replace(bracketChordRegex, '');
-        // Limpiar corchetes residuales de acordes mal cerrados o espacios duplicados
+
+        // Limpiar llaves o corchetes residuales de directivas
+        line = line.replace(/\{[^\}]*\}/g, '');
+        line = line.replace(/\[[^\]]*\]/g, '');
         line = line.replace(/\s{2,}/g, ' ').trim();
 
         if (line.length > 0) {
@@ -16267,18 +16364,6 @@ Pues resucitaste, Rey`
 
       if (currentStanza.lines.length > 0 || currentStanza.tag) {
         stanzas.push(currentStanza);
-      }
-
-      function normalizeTag(raw) {
-        const upper = raw.toUpperCase().replace(/[\[\]:]/g, '').trim();
-        if (upper.startsWith('CORO') || upper.startsWith('ESTRIBILLO') || upper === 'C') return 'CORO';
-        if (upper.startsWith('PUENTE') || upper === 'P') return 'PUENTE';
-        if (upper.startsWith('PRE-CORO') || upper.startsWith('PRECORO')) return 'PRE-CORO';
-        if (upper.startsWith('VERSO') || upper.startsWith('ESTROFA') || upper.startsWith('V')) {
-          const numMatch = upper.match(/\d+/);
-          return numMatch ? `VERSO ${numMatch[0]}` : 'VERSO';
-        }
-        return upper;
       }
 
       const slides = [];
@@ -16334,7 +16419,7 @@ Pues resucitaste, Rey`
       });
 
       if (slides.length === 0 && rawText.trim()) {
-        const cleanRaw = rawText.replace(bracketChordRegex, '').trim();
+        const cleanRaw = rawText.replace(bracketChordRegex, '').replace(/\{[^\}]*\}/g, '').trim();
         slides.push({
           text: cleanRaw,
           subText: '',
@@ -24064,7 +24149,13 @@ Resucitaste en majestad`;
           }
         }
 
-        // Pattern 3: Explicit prefix "Canción: Título" or "Título: Nombre"
+        // Pattern 3: Explicit prefix "Canción: Título" or "Título: Nombre" or ChordPro "{title: Nombre}"
+        if (!detectedTitle) {
+          const chordProTitleMatch = trimmed.match(/^[\{\[]\s*(?:t[ií]tulo|title|t)\s*:\s*(.+?)[\}\]]$/i);
+          if (chordProTitleMatch && chordProTitleMatch[1].trim()) {
+            detectedTitle = chordProTitleMatch[1].trim();
+          }
+        }
         if (!detectedTitle) {
           const explicitMatch = trimmed.match(/^(?:canción|cancion|título|titulo|song)\s*:\s*(.+)$/i);
           if (explicitMatch && explicitMatch[1].trim()) {
