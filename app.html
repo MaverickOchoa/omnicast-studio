@@ -352,6 +352,13 @@
         <span>Retorno Escenario</span>
       </button>
 
+      <!-- Vista de Músico / Atril de Acordes Interactivo -->
+      <button onclick="openMusicoWindow()" title="Abrir atril digital interactivo con acordes en tiempo real y transporte de tonos para banda y músicos"
+              class="flex items-center gap-1.5 bg-gradient-to-r from-purple-950/80 to-indigo-950/80 hover:from-purple-900 hover:to-indigo-900 text-purple-300 hover:text-white text-xs font-bold px-3 py-1.5 rounded-lg border border-purple-500/40 transition active:scale-95 shadow">
+        <i data-lucide="music" class="w-3.5 h-3.5 text-purple-400"></i>
+        <span>🎸 Vista Músico</span>
+      </button>
+
       <!-- Remoto (QR) Exclusivo para Operador de Letras / Músicos -->
       <button onclick="openRemoteModal()" title="Abrir código QR para conectar Celular o iPad por WiFi"
               class="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-emerald-300 hover:text-white text-xs font-bold px-3 py-1.5 rounded-lg border border-emerald-500/30 transition active:scale-95 shadow">
@@ -2213,13 +2220,13 @@
                  ondrop="handleBulkDrop(event)"
                  onclick="document.getElementById('bulkFileInput').click()"
                  class="border-2 border-dashed border-slate-700 hover:border-amber-500/60 rounded-xl p-2.5 text-center cursor-pointer transition bg-slate-900/60 hover:bg-amber-500/5 group">
-              <input type="file" id="bulkFileInput" class="hidden" accept=".txt,.rtf,.md,.docx" onchange="handleBulkFileSelect(event)">
+              <input type="file" id="bulkFileInput" class="hidden" accept=".txt,.rtf,.md,.docx" multiple onchange="handleBulkFileSelect(event)">
               <div class="flex items-center justify-center gap-2 text-slate-400 group-hover:text-amber-300">
                 <i data-lucide="upload-cloud" class="w-4 h-4 text-amber-400"></i>
-                <span class="text-xs font-bold">Arrastra archivo .txt / documento o haz clic aquí</span>
+                <span class="text-xs font-bold">Arrastra tus archivos .txt (1 o hasta 100+ juntos) o haz clic aquí</span>
               </div>
               <p class="text-[10px] text-slate-500 mt-0.5">
-                O copia todo el texto de tu archivo Word y pégalo directamente en la caja de abajo
+                Soporta 1 archivo grande con 100 canciones, o seleccionar y arrastrar 100 archivos .txt individuales a la vez
               </p>
             </div>
 
@@ -4626,7 +4633,12 @@ Te adoraré, te adoraré..."
             <button onclick="testRemoteWindow()" 
                     class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-400 hover:text-sky-300 font-bold text-xs flex items-center justify-center gap-1.5 border border-slate-700 transition active:scale-95 shadow">
               <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
-              <span>Probar Remoto en esta Laptop</span>
+              <span>Probar Remoto en Laptop</span>
+            </button>
+            <button onclick="openMusicoWindow()" 
+                    class="py-2.5 px-3 rounded-xl bg-purple-950/80 hover:bg-purple-900 text-purple-300 hover:text-white font-bold text-xs flex items-center justify-center gap-1.5 border border-purple-700/50 transition active:scale-95 shadow">
+              <i data-lucide="music" class="w-3.5 h-3.5 text-purple-400"></i>
+              <span>🎸 Vista Músico</span>
             </button>
           </div>
         </div>
@@ -13850,6 +13862,12 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       }
     };
 
+    window.openMusicoWindow = function() {
+      const church = (typeof getActiveChurchId === 'function') ? getActiveChurchId() : '';
+      const churchParam = (church && church !== 'default') ? `?church=${encodeURIComponent(church)}` : '';
+      window.open(`musico.html${churchParam}`, 'OmniCastMusicoWindow', 'width=1120,height=850,menubar=no,toolbar=no,location=no');
+    };
+
     document.getElementById('openProjectorBtn').onclick = () => {
       const church = getActiveChurchId();
       const churchParam = (church && church !== 'default') ? `?church=${encodeURIComponent(church)}` : '';
@@ -16074,7 +16092,7 @@ Pues resucitaste, Rey`
         if (s.options[0]) s.options[0].textContent = `📍 Sede Local (${churchLabel})`;
         s.value = (item.scope && item.scope.includes('NACIONAL')) ? 'GLOBAL' : 'LOCAL';
       }
-      if (l) l.value = slidesToRawLyrics(item.slides || []);
+      if (l) l.value = item.rawLyrics || slidesToRawLyrics(item.slides || []);
 
       const modal = document.getElementById('newSongModal');
       if (modal) modal.classList.remove('hidden');
@@ -16533,6 +16551,7 @@ Pues resucitaste, Rey`
         libraryItems[editingSongIndex].category = category;
         libraryItems[editingSongIndex].scope = scopeBadge;
         libraryItems[editingSongIndex].slides = slides;
+        libraryItems[editingSongIndex].rawLyrics = lyrics;
         if (!libraryItems[editingSongIndex].targetOrgId && currentOrgId) {
           libraryItems[editingSongIndex].targetOrgId = currentOrgId;
         }
@@ -16549,7 +16568,8 @@ Pues resucitaste, Rey`
           scope: scopeBadge,
           targetOrgId: currentOrgId,
           targetChurchId: (scopeVal === 'LOCAL' ? currentChurchId : null),
-          slides: slides
+          slides: slides,
+          rawLyrics: lyrics
         };
         libraryItems.unshift(newSong);
         if (!goToLive) {
@@ -24097,28 +24117,59 @@ Resucitaste en majestad`;
       e.preventDefault();
       handleBulkDragLeave(e);
       if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-        readBulkFile(e.dataTransfer.files[0]);
+        readBulkFiles(e.dataTransfer.files);
       }
     }
 
     function handleBulkFileSelect(e) {
       if (e.target && e.target.files && e.target.files.length > 0) {
-        readBulkFile(e.target.files[0]);
+        readBulkFiles(e.target.files);
+      }
+    }
+
+    async function readBulkFiles(filesList) {
+      const files = Array.from(filesList);
+      if (!files.length) return;
+
+      const ta = document.getElementById('bulkSongsTextarea');
+      let combinedText = '';
+
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        try {
+          const content = await file.text();
+          if (content && content.trim()) {
+            const trimmed = content.trim();
+            const cleanFileName = file.name.replace(/\.[^/.]+$/, '').trim();
+            const hasHeader = /^[=\-#\s*]*[=\-]{3,}/m.test(trimmed) || 
+                              /^[\{\[]\s*(?:title|t[ií]tulo|t)\s*:/im.test(trimmed) ||
+                              /^(?:canción|cancion|título|titulo|song)\s*:/im.test(trimmed);
+            
+            if (files.length > 1 && !hasHeader) {
+              combinedText += `\n\n=== Canción: ${cleanFileName} ===\n${trimmed}\n`;
+            } else {
+              combinedText += `\n\n${trimmed}\n`;
+            }
+          }
+        } catch (err) {
+          console.warn('Error leyendo archivo en lote:', file.name, err);
+        }
+      }
+
+      combinedText = combinedText.trim();
+      if (ta) {
+        ta.value = combinedText;
+        processBulkSongInput(true);
+        if (files.length === 1) {
+          showToast(`📄 Archivo "${files[0].name}" procesado (${parsedBulkSongs.length} canciones)`, '✓');
+        } else {
+          showToast(`📚 ${files.length} archivos procesados (${parsedBulkSongs.length} canciones detectadas)`, '✓');
+        }
       }
     }
 
     function readBulkFile(file) {
-      const reader = new FileReader();
-      reader.onload = function(evt) {
-        const text = evt.target.result;
-        const ta = document.getElementById('bulkSongsTextarea');
-        if (ta) {
-          ta.value = text;
-          processBulkSongInput(true);
-          showToast(`📄 Archivo "${file.name}" cargado exitosamente`, '✓');
-        }
-      };
-      reader.readAsText(file);
+      readBulkFiles([file]);
     }
 
     function parseBulkSongCatalog(rawText) {
@@ -24224,6 +24275,7 @@ Resucitaste en majestad`;
             slides: slides,
             slideCount: slides.length,
             sections: sections,
+            rawLyrics: rawLyrics,
             selected: true,
             expanded: false
           });

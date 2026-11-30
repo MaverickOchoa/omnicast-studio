@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>OmniCast - Vista de Músico y Cifrados (Chord Chart)</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#090a0f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body {
+      background-color: #07090e;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overflow-x: hidden;
+      touch-action: manipulation;
+    }
+    /* Estilos de Acordes */
+    .chord-badge {
+      color: #fbbf24; /* Amber 400 */
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      user-select: none;
+    }
+    .chord-inline {
+      display: inline-block;
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      padding: 0.1rem 0.35rem;
+      border-radius: 0.375rem;
+      font-weight: 800;
+      font-size: 0.88em;
+      margin: 0 0.15rem;
+      vertical-align: baseline;
+    }
+    .chord-line-token {
+      color: #38bdf8; /* Sky 400 */
+      font-weight: 900;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+    }
+    .active-section-pulse {
+      border-color: #f59e0b !important;
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.08) 0%, rgba(15, 23, 42, 0.6) 100%) !important;
+      box-shadow: 0 0 25px rgba(245, 158, 11, 0.15);
+    }
+    /* Scrollbar minimalista */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0f19;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    /* Prevención de selección accidental en atril */
+    .no-select {
+      user-select: none;
+      -webkit-user-select: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-amber-500 selection:text-black">
+
+  <!-- TOP BAR FIJA DE CONTROL (TRANSPORTADOR, TONO, ZOOM, SYNC) -->
+  <header class="sticky top-0 z-50 bg-slate-950/95 backdrop-blur-md border-b border-slate-800 shadow-xl px-3 py-2">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
+      
+      <!-- Brand & Selector de Canción -->
+      <div class="flex items-center gap-2 min-w-0">
+        <a href="/app.html" class="p-1.5 rounded-lg bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 border border-amber-500/30 transition shrink-0" title="Volver a OmniCast Studio">
+          <i data-lucide="music-2" class="w-4 h-4"></i>
+        </a>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.2 rounded bg-amber-500 text-slate-950">
+              VISTA MÚSICO
+            </span>
+            <button id="btnToggleSync" onclick="toggleLiveSync()" class="text-[9px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 border transition bg-emerald-500/20 text-emerald-300 border-emerald-500/40">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span id="syncStatusLabel">EN VIVO</span>
+            </button>
+          </div>
+          <!-- Selector de Canción Dropdown -->
+          <select id="selectSong" onchange="handleSongSelect(this.value)" class="bg-transparent text-white font-black text-sm md:text-base border-none outline-none cursor-pointer max-w-[220px] sm:max-w-[340px] truncate hover:text-amber-300 transition">
+            <option value="" class="bg-slate-900 text-slate-300">Cargando canciones...</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- MOTOR DE TRANSPORTE DE TONOS (- / + / RESET / SELECTOR) -->
+      <div class="flex items-center gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800 shadow-inner no-select">
+        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider pl-1 hidden sm:inline">Tono:</span>
+        
+        <!-- Bajar Semitono (-1) -->
+        <button onclick="transposeByOffset(-1)" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-amber-300 font-black text-sm border border-slate-700 flex items-center justify-center transition" title="Bajar medio tono (-1 semitono)">
+          -1
+        </button>
+
+        <!-- Selector Directo de Tonalidad -->
+        <div class="relative">
+          <select id="selectTargetKey" onchange="handleDirectKeyChange(this.value)" class="bg-slate-950 text-amber-400 font-mono font-black text-xs md:text-sm px-2.5 py-1 rounded-lg border border-amber-500/40 outline-none cursor-pointer text-center">
+            <option value="C">C</option>
+            <option value="C#">C# / Db</option>
+            <option value="D">D</option>
+            <option value="D#">D# / Eb</option>
+            <option value="E">E</option>
+            <option value="F">F</option>
+            <option value="F#">F# / Gb</option>
+            <option value="G">G</option>
+            <option value="G#">G# / Ab</option>
+            <option value="A">A</option>
+            <option value="A#">A# / Bb</option>
+            <option value="B">B</option>
+          </select>
+        </div>
+
+        <!-- Subir Semitono (+1) -->
+        <button onclick="transposeByOffset(1)" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-amber-300 font-black text-sm border border-slate-700 flex items-center justify-center transition" title="Subir medio tono (+1 semitono)">
+          +1
+        </button>
+
+        <!-- Botón Reset Tono Original -->
+        <button onclick="resetToOriginalKey()" id="btnResetKey" class="px-2 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white font-bold text-[10px] border border-slate-700 flex items-center gap-1 transition" title="Volver al tono original">
+          <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+          <span class="hidden md:inline">Orig</span>
+        </button>
+      </div>
+
+      <!-- HERRAMIENTAS: FORMATO, CEJILLA/CAPO, ZOOM Y SCROLL -->
+      <div class="flex items-center gap-1.5 no-select">
+        
+        <!-- Modo de Visualización (Arriba vs Línea) -->
+        <button onclick="toggleDisplayMode()" id="btnDisplayMode" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-[11px] font-bold text-slate-300 hover:text-white transition flex items-center gap-1" title="Alternar entre acordes sobre la letra o acordes en línea">
+          <i data-lucide="layers" class="w-3.5 h-3.5 text-sky-400"></i>
+          <span id="displayModeLabel" class="hidden sm:inline">Acordes Arriba</span>
+        </button>
+
+        <!-- Selector de Capo / Cejilla -->
+        <select id="selectCapo" onchange="handleCapoChange(this.value)" class="bg-slate-900 border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] font-bold text-slate-300 outline-none" title="Calcular posición de Cejilla / Capo">
+          <option value="0">Sin Capo</option>
+          <option value="1">Capo 1</option>
+          <option value="2">Capo 2</option>
+          <option value="3">Capo 3</option>
+          <option value="4">Capo 4</option>
+          <option value="5">Capo 5</option>
+        </select>
+
+        <!-- Zoom de Texto A- / A+ -->
+        <div class="flex items-center bg-slate-900 rounded-lg border border-slate-800 p-0.5">
+          <button onclick="adjustFontSize(-2)" class="w-7 h-7 rounded hover:bg-slate-800 text-slate-300 font-bold text-xs flex items-center justify-center transition" title="Reducir tamaño de letra">A-</button>
+          <button onclick="adjustFontSize(2)" class="w-7 h-7 rounded hover:bg-slate-800 text-slate-300 font-bold text-xs flex items-center justify-center transition" title="Aumentar tamaño de letra">A+</button>
+        </div>
+
+        <!-- Auto-Scroll Play / Stop -->
+        <button onclick="toggleAutoScroll()" id="btnAutoScroll" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-emerald-400 text-[11px] font-bold flex items-center gap-1 transition" title="Auto-scroll manos libres">
+          <i data-lucide="play" id="iconAutoScroll" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">Scroll</span>
+        </button>
+
+        <!-- Pantalla Completa -->
+        <button onclick="toggleFullscreen()" class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-white transition" title="Pantalla Completa">
+          <i data-lucide="maximize" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+    </div>
+
+    <!-- SUB-BARRA DE ESTADO: TONO ACTUAL, METADATOS Y CEJILLA RECOMENDADA -->
+    <div class="max-w-6xl mx-auto mt-1.5 pt-1.5 border-t border-slate-800/60 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 font-mono">
+      <div class="flex items-center gap-3">
+        <span>Tono Original: <b id="lblOriginalKey" class="text-white">Bb</b></span>
+        <span>•</span>
+        <span>Transporte: <b id="lblTransposeShift" class="text-amber-400">0 semitonos</b></span>
+        <span id="boxCapoAdvice" class="hidden text-sky-400 font-bold">• Cejilla: <span id="lblCapoAdvice"></span></span>
+      </div>
+      <div class="flex items-center gap-3">
+        <span id="lblSongTime">Compás: <b>4/4</b></span>
+        <span id="lblSongBpm">BPM: <b>--</b></span>
+        <span id="lblSongAuthor" class="truncate max-w-[200px] text-slate-400">Autor</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENIDO PRINCIPAL: HOJA DE CIFRADO / LEAD SHEET DE MÚSICOS -->
+  <main class="flex-1 max-w-5xl w-full mx-auto p-4 md:p-8 space-y-6">
+    
+    <!-- Header del Cifrado en Hoja -->
+    <div class="border-b border-slate-800/80 pb-4 flex items-start justify-between gap-4">
+      <div>
+        <h1 id="leadSheetTitle" class="text-2xl md:text-3xl font-black text-white tracking-tight">
+          Cargando Cifrado...
+        </h1>
+        <p id="leadSheetAuthor" class="text-xs md:text-sm text-slate-400 mt-0.5">
+          Selecciona una canción o activa la sincronización en vivo
+        </p>
+      </div>
+      <div class="text-right shrink-0">
+        <div class="text-xl md:text-2xl font-black text-amber-400 font-mono" id="leadSheetKeyBadge">
+          Bb
+        </div>
+        <div class="text-[10px] text-slate-400 uppercase tracking-wider" id="leadSheetKeyStatus">
+          Tono Actual
+        </div>
+      </div>
+    </div>
+
+    <!-- Contenedor Dinámico de Secciones (Versos, Coros, Puentes) -->
+    <div id="chordSheetContainer" class="space-y-6 text-base md:text-lg">
+      <!-- Se puebla dinámicamente con las estrofas y acordes -->
+    </div>
+
+    <!-- Estado Vacío cuando no hay letra -->
+    <div id="emptyStateBox" class="hidden py-24 text-center space-y-3">
+      <i data-lucide="music" class="w-12 h-12 text-slate-600 mx-auto"></i>
+      <h3 class="text-base font-bold text-slate-300">No hay canciones cargadas en este momento</h3>
+      <p class="text-xs text-slate-500 max-w-md mx-auto">
+        Añade canciones con formato ChordPro o TXT en la pantalla de transmisión de OmniCast Studio para ver los acordes aquí en tiempo real.
+      </p>
+    </div>
+
+  </main>
+
+  <!-- FOOTER FLOTANTE PARA ATRIL: CONTROL DE VELOCIDAD DE SCROLL -->
+  <div id="scrollControlsBar" class="hidden fixed bottom-4 right-4 z-40 bg-slate-950/90 border border-slate-800 shadow-2xl rounded-2xl p-2.5 flex items-center gap-3 backdrop-blur-md">
+    <div class="flex items-center gap-1.5">
+      <button onclick="toggleAutoScroll()" class="w-8 h-8 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold flex items-center justify-center transition">
+        <i data-lucide="pause" id="floatingScrollIcon" class="w-4 h-4"></i>
+      </button>
+      <span class="text-xs font-bold text-slate-300">Auto-Scroll:</span>
+    </div>
+    <input type="range" id="scrollSpeedRange" min="1" max="10" value="3" oninput="setScrollSpeed(this.value)" class="w-24 accent-amber-500 cursor-pointer">
+    <button onclick="closeScrollFloat()" class="text-slate-500 hover:text-slate-300 text-xs px-1">✕</button>
+  </div>
+
+  <!-- MOTOR JAVASCRIPT: TRANSPORTE DE TONOS, PARSER CHORDPRO Y SINCRONIZACIÓN -->
+  <script>
+    // =========================================================================
+    // 1. DICCIONARIOS Y MATRICES DE TRANSPORTE MUSICAL DE 12 SEMITONOS
+    // =========================================================================
+    const SHARPS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const FLATS  = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+
+    const NOTE_TO_SEMI = {
+      'C': 0, 'B#': 0,
+      'C#': 1, 'DB': 1,
+      'D': 2,
+      'D#': 3, 'EB': 3,
+      'E': 4, 'FB': 4,
+      'F': 5, 'E#': 5,
+      'F#': 6, 'GB': 6,
+      'G': 7,
+      'G#': 8, 'AB': 8,
+      'A': 9,
+      'A#': 10, 'BB': 10,
+      'B': 11, 'CB': 11
+    };
+
+    // Tonalidades comunes y preferencia de bemoles vs sostenidos
+    const PREFER_FLATS_KEYS = ['F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Dm', 'Gm', 'Cm', 'Fm'];
+
+    function transposeNote(note, semitones, preferFlats = false) {
+      if (!note) return '';
+      const upper = note.toUpperCase().trim();
+      const semi = NOTE_TO_SEMI[upper];
+      if (semi === undefined) return note;
+      const newSemi = (semi + semitones + 1200) % 12;
+      const scale = preferFlats ? FLATS : SHARPS;
+      return scale[newSemi];
+    }
+
+    function transposeSingleChord(chord, semitones, preferFlats = false) {
+      if (!chord || semitones === 0) return chord;
+      // Separa raíz, extensión y bajo: ej. "Bbmaj7/D" => root: "Bb", quality: "maj7", bass: "D"
+      const m = chord.match(/^([A-Ga-g][#b]?)(.*?)(?:\/([A-Ga-g][#b]?))?$/);
+      if (!m) return chord;
+      const root = m[1];
+      const quality = m[2] || '';
+      const bass = m[3] || null;
+
+      const newRoot = transposeNote(root, semitones, preferFlats);
+      const newBass = bass ? ('/' + transposeNote(bass, semitones, preferFlats)) : '';
+      return newRoot + quality + newBass;
+    }
+
+    function transposeChordProString(text, semitones, preferFlats = false) {
+      if (!text) return '';
+      if (semitones === 0) return text;
+      // Reemplaza todos los acordes entre corchetes [Bb], [F/A], etc.
+      return text.replace(/\[([A-Ga-g][#b]?[^\]]*)\]/g, (match, chord) => {
+        return '[' + transposeSingleChord(chord.trim(), semitones, preferFlats) + ']';
+      });
+    }
+
+    // =========================================================================
+    // 2. ESTADO GLOBAL DE LA VISTA DE MÚSICO
+    // =========================================================================
+    let catalogSongs = [];
+    let currentSong = null;
+    let originalSongKey = 'C';
+    let currentSemitoneOffset = 0;
+    let isLiveSyncActive = true;
+    let displayMode = 'above'; // 'above' (acordes arriba) | 'inline' (acordes en línea)
+    let currentFontSizePx = 18;
+    let currentCapoFret = 0;
+
+    // Auto-Scroll
+    let isAutoScrolling = false;
+    let autoScrollSpeed = 3;
+    let autoScrollTimer = null;
+
+    // WakeLock para mantener pantalla encendida en atriles
+    let wakeLockSentinel = null;
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLockSentinel = await navigator.wakeLock.request('screen');
+        }
+      } catch (err) {}
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') requestWakeLock();
+    });
+    requestWakeLock();
+
+    // =========================================================================
+    // 3. CARGA DE BASE DE DATOS Y SINCRONIZACIÓN EN TIEMPO REAL
+    // =========================================================================
+    const liveChannel = new BroadcastChannel('omnicast_live');
+    liveChannel.onmessage = (event) => {
+      const data = event.data;
+      if (!data) return;
+
+      // Sincronización de cambio de canción o diapositiva activa
+      if (data.type === 'SLIDE_CHANGE' && isLiveSyncActive) {
+        handleLiveSlideChange(data.payload);
+      }
+    };
+
+    async function loadDatabaseSongs() {
+      try {
+        const res = await fetch('/api/db');
+        if (res.ok) {
+          const db = await res.json();
+          catalogSongs = (db.libraryItems || []).filter(item => item.category === 'alabanza' || item.category === 'cancion');
+          populateSongsDropdown();
+          
+          // Cargar canción inicial
+          if (catalogSongs.length > 0) {
+            // Revisar si hay una canción activa en el proyector
+            const activeId = localStorage.getItem('omnicast_active_song_id');
+            const found = catalogSongs.find(s => s.id === activeId) || catalogSongs[0];
+            loadSongIntoSheet(found);
+          } else {
+            showEmptyState(true);
+          }
+        }
+      } catch (err) {
+        console.warn('[MusicianView] Error loading songs database:', err);
+      }
+    }
+
+    function populateSongsDropdown() {
+      const sel = document.getElementById('selectSong');
+      if (!sel) return;
+      sel.innerHTML = '';
+      if (catalogSongs.length === 0) {
+        sel.innerHTML = '<option value="">Sin canciones disponibles</option>';
+        return;
+      }
+      catalogSongs.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.className = 'bg-slate-900 text-white font-bold';
+        opt.textContent = `${s.title} (${s.author || 'Oficial'})`;
+        sel.appendChild(opt);
+      });
+      if (currentSong) sel.value = currentSong.id;
+    }
+
+    function handleSongSelect(songId) {
+      const found = catalogSongs.find(s => s.id === songId);
+      if (found) {
+        isLiveSyncActive = false; // El músico seleccionó manualmente otra canción
+        updateSyncButtonUI();
+        loadSongIntoSheet(found);
+      }
+    }
+
+    function handleLiveSlideChange(payload) {
+      if (!payload || !isLiveSyncActive) return;
+      const songTitle = (payload.songTitle || '').toLowerCase().trim();
+      const matching = catalogSongs.find(s => s.title.toLowerCase().trim() === songTitle || s.id === payload.id);
+      if (matching && (!currentSong || currentSong.id !== matching.id)) {
+        loadSongIntoSheet(matching);
+      }
+      // Resaltar estrofa/diapositiva activa al aire
+      highlightActiveSlideText(payload.text);
+    }
+
+    function toggleLiveSync() {
+      isLiveSyncActive = !isLiveSyncActive;
+      updateSyncButtonUI();
+      if (isLiveSyncActive) {
+        // Forzar sincronización con el estado activo actual
+        try {
+          const stored = localStorage.getItem('omnicast_current_slide');
+          if (stored) handleLiveSlideChange(JSON.parse(stored));
+        } catch (e) {}
+      }
+    }
+
+    function updateSyncButtonUI() {
+      const btn = document.getElementById('btnToggleSync');
+      const lbl = document.getElementById('syncStatusLabel');
+      if (!btn || !lbl) return;
+      if (isLiveSyncActive) {
+        btn.className = 'text-[9px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 border transition bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+        btn.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span><span>EN VIVO</span>';
+      } else {
+        btn.className = 'text-[9px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 border transition bg-slate-800 text-slate-400 border-slate-700';
+        btn.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span><span>MODO LIBRE</span>';
+      }
+    }
+
+    // =========================================================================
+    // 4. CARGA Y RENDERIZADO DEL CIFRADO DE LA CANCIÓN
+    // =========================================================================
+    function loadSongIntoSheet(song) {
+      currentSong = song;
+      currentSemitoneOffset = 0; // Reiniciar transporte para la nueva canción
+      
+      const sel = document.getElementById('selectSong');
+      if (sel) sel.value = song.id;
+
+      // Detectar tono original desde rawLyrics ({key: Bb}) o desde los acordes de la canción
+      originalSongKey = detectSongKey(song);
+      
+      // Actualizar UI de cabecera
+      document.getElementById('leadSheetTitle').textContent = song.title;
+      document.getElementById('leadSheetAuthor').textContent = song.author || 'Autor Desconocido';
+      document.getElementById('lblSongAuthor').textContent = song.author || 'Autor Desconocido';
+      document.getElementById('lblOriginalKey').textContent = originalSongKey;
+
+      // Detectar tiempo/BPM
+      const timeMatch = (song.rawLyrics || '').match(/[\{\[]?\s*(?:time|comp[aá]s)\s*:\s*(.+?)[\}\]]?/i);
+      const bpmMatch = (song.rawLyrics || '').match(/[\{\[]?\s*(?:bpm|tempo)\s*:\s*(.+?)[\}\]]?/i);
+      document.getElementById('lblSongTime').innerHTML = `Compás: <b>${timeMatch ? timeMatch[1].trim() : '4/4'}</b>`;
+      document.getElementById('lblSongBpm').innerHTML = `BPM: <b>${bpmMatch ? bpmMatch[1].trim() : '--'}</b>`;
+
+      renderTransposedSong();
+    }
+
+    function detectSongKey(song) {
+      const raw = song.rawLyrics || '';
+      const keyMatch = raw.match(/[\{\[]?\s*(?:key|k|tono)\s*:\s*([A-Ga-g][#b]?m?)/i);
+      if (keyMatch && keyMatch[1]) {
+        return keyMatch[1].trim();
+      }
+      // Buscar primer acorde en corchetes: [Bb]
+      const firstChordMatch = raw.match(/\[([A-Ga-g][#b]?m?)/);
+      if (firstChordMatch && firstChordMatch[1]) {
+        return firstChordMatch[1].trim();
+      }
+      return 'C';
+    }
+
+    // =========================================================================
+    // 5. MOTOR DE RENDERIZADO Y TRANSPORTE DINÁMICO
+    // =========================================================================
+    function renderTransposedSong() {
+      if (!currentSong) return;
+      const container = document.getElementById('chordSheetContainer');
+      if (!container) return;
+      container.innerHTML = '';
+
+      const preferFlats = PREFER_FLATS_KEYS.includes(originalSongKey) || originalSongKey.includes('b');
+      const currentTargetKey = transposeNote(originalSongKey.replace(/m$/, ''), currentSemitoneOffset, preferFlats) + (originalSongKey.endsWith('m') ? 'm' : '');
+      
+      // Actualizar Badges de Tono Actual
+      document.getElementById('leadSheetKeyBadge').textContent = currentTargetKey;
+      document.getElementById('selectTargetKey').value = currentTargetKey.replace(/m$/, '');
+      
+      const shiftStr = currentSemitoneOffset > 0 ? `+${currentSemitoneOffset}` : `${currentSemitoneOffset}`;
+      document.getElementById('lblTransposeShift').textContent = `${shiftStr} semitonos`;
+      document.getElementById('leadSheetKeyStatus').textContent = currentSemitoneOffset === 0 ? 'Tono Original' : `Transportado (${shiftStr})`;
+
+      // Calcular Cejilla / Capo Advice
+      updateCapoAdvice(currentTargetKey);
+
+      // Obtener el texto con acordes (rawLyrics preferido, o reconstruido desde slides)
+      let textWithChords = currentSong.rawLyrics;
+      if (!textWithChords && currentSong.slides) {
+        textWithChords = currentSong.slides.map(s => `[${s.badge || 'PARTE'}]\n${s.text}\n${s.subText}`).join('\n\n');
+      }
+
+      // Transponer el texto completo por el offset de semitonos
+      const transposedContent = transposeChordProString(textWithChords, currentSemitoneOffset, preferFlats);
+
+      // Parsear en bloques/secciones para presentación en hoja
+      const sections = parseChordProForSheet(transposedContent);
+
+      sections.forEach(sec => {
+        const secCard = document.createElement('div');
+        secCard.className = 'p-4 md:p-6 rounded-2xl bg-slate-900/70 border border-slate-800 transition duration-300';
+        secCard.dataset.sectionTitle = sec.title;
+
+        // Header de Sección (VERSO, CORO, PUENTE)
+        let pillColor = 'bg-sky-500/20 text-sky-300 border-sky-500/40';
+        const tUpper = sec.title.toUpperCase();
+        if (tUpper.includes('CORO') || tUpper.includes('CHORUS') || tUpper.includes('ESTRIBILLO')) {
+          pillColor = 'bg-amber-500/25 text-amber-300 border-amber-500/50';
+        } else if (tUpper.includes('PUENTE') || tUpper.includes('BRIDGE')) {
+          pillColor = 'bg-purple-500/25 text-purple-300 border-purple-500/50';
+        } else if (tUpper.includes('PRE-CORO')) {
+          pillColor = 'bg-emerald-500/25 text-emerald-300 border-emerald-500/50';
+        }
+
+        let innerLinesHtml = '';
+        sec.lines.forEach(line => {
+          if (displayMode === 'above') {
+            innerLinesHtml += renderLineAboveFormat(line);
+          } else {
+            innerLinesHtml += renderLineInlineFormat(line);
+          }
+        });
+
+        secCard.innerHTML = `
+          <div class="flex items-center justify-between mb-3 border-b border-slate-800/60 pb-2">
+            <span class="text-xs font-black px-2.5 py-0.5 rounded-full border font-mono tracking-wider ${pillColor}">
+              ${sec.title}
+            </span>
+            <span class="live-indicator hidden text-[10px] font-mono font-bold text-amber-400 flex items-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+              AL AIRE EN SALA
+            </span>
+          </div>
+          <div class="space-y-3 font-mono leading-relaxed" style="font-size: ${currentFontSizePx}px;">
+            ${innerLinesHtml}
+          </div>
+        `;
+
+        container.appendChild(secCard);
+      });
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // Parser de líneas con acordes encima (Formato Lead Sheet / OnSong)
+    function renderLineAboveFormat(rawLine) {
+      if (!rawLine.trim()) return '<div class="h-2"></div>';
+
+      // Detectar acordes y posiciones
+      let chordLine = '';
+      let lyricLine = '';
+      let lastIndex = 0;
+      const regex = /\[([A-Ga-g][#b]?[^\]]*)\]/g;
+      let match;
+
+      // Si la línea no tiene corchetes de acordes
+      if (!rawLine.includes('[')) {
+        return `<div class="text-slate-100 font-sans">${escapeHtml(rawLine)}</div>`;
+      }
+
+      while ((match = regex.exec(rawLine)) !== null) {
+        const textBefore = rawLine.substring(lastIndex, match.index);
+        lyricLine += textBefore;
+
+        // Espaciar acordes en la línea superior para alinearse con el texto
+        const targetLen = lyricLine.length;
+        while (chordLine.length < targetLen) {
+          chordLine += ' ';
+        }
+        chordLine += match[1];
+
+        lastIndex = match.index + match[0].length;
+      }
+      lyricLine += rawLine.substring(lastIndex);
+
+      return `
+        <div class="space-y-0.5">
+          <div class="chord-badge whitespace-pre text-amber-400 font-extrabold">${escapeHtml(chordLine)}</div>
+          <div class="text-slate-100 font-sans font-medium">${escapeHtml(lyricLine)}</div>
+        </div>
+      `;
+    }
+
+    // Parser de acordes en línea (Formato Badges)
+    function renderLineInlineFormat(rawLine) {
+      if (!rawLine.trim()) return '<div class="h-2"></div>';
+      const formatted = rawLine.replace(/\[([A-Ga-g][#b]?[^\]]*)\]/g, '<span class="chord-inline">$1</span>');
+      return `<div class="text-slate-100 font-sans leading-loose">${formatted}</div>`;
+    }
+
+    function parseChordProForSheet(rawText) {
+      const lines = rawText.split(/\r?\n/);
+      const sections = [];
+      let currentSection = { title: 'VERSO 1', lines: [] };
+      let defaultVerseCount = 1;
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) {
+          if (currentSection.lines.length > 0) {
+            sections.push(currentSection);
+            defaultVerseCount++;
+            currentSection = { title: `VERSO ${defaultVerseCount}`, lines: [] };
+          }
+          continue;
+        }
+
+        // Ignorar metadatos de directivas ({title}, {key}, etc.)
+        if (/^[\{\[]?\s*(?:t[ií]tulo|title|t|autor|author|artista|artist|key|k|bpm|tempo|time|compas|compás|ccli|capo)\s*:/i.test(line)) {
+          continue;
+        }
+
+        // Detectar marcador de sección
+        const secCommentMatch = line.match(/^[\{\[]\s*(?:comment|c)\s*:\s*(.+?)[\}\]]$/i);
+        const bracketSecMatch = line.match(/^\[(verso\s*\d*|coro\s*\d*|puente\s*\d*|pre-?coro\s*\d*|intro|outro|final)\]$/i);
+        
+        if (secCommentMatch || bracketSecMatch) {
+          if (currentSection.lines.length > 0) {
+            sections.push(currentSection);
+          }
+          const rawTag = secCommentMatch ? secCommentMatch[1] : bracketSecMatch[1];
+          currentSection = { title: rawTag.toUpperCase().trim(), lines: [] };
+          continue;
+        }
+
+        currentSection.lines.push(line);
+      }
+
+      if (currentSection.lines.length > 0) {
+        sections.push(currentSection);
+      }
+
+      return sections;
+    }
+
+    // =========================================================================
+    // 6. ACCIONES DE CONTROL: TRANSPORTE, ZOOM, CAPO, DISPLAY MODE, SCROLL
+    // =========================================================================
+    function transposeByOffset(delta) {
+      currentSemitoneOffset += delta;
+      renderTransposedSong();
+    }
+
+    function handleDirectKeyChange(targetRoot) {
+      if (!originalSongKey) return;
+      const origRoot = originalSongKey.replace(/m$/, '').toUpperCase();
+      const origSemi = NOTE_TO_SEMI[origRoot] || 0;
+      const targetSemi = NOTE_TO_SEMI[targetRoot.toUpperCase()] || 0;
+      currentSemitoneOffset = (targetSemi - origSemi + 12) % 12;
+      renderTransposedSong();
+    }
+
+    function resetToOriginalKey() {
+      currentSemitoneOffset = 0;
+      renderTransposedSong();
+    }
+
+    function handleCapoChange(val) {
+      currentCapoFret = parseInt(val, 10) || 0;
+      renderTransposedSong();
+    }
+
+    function updateCapoAdvice(targetKey) {
+      const adviceBox = document.getElementById('boxCapoAdvice');
+      const adviceLabel = document.getElementById('lblCapoAdvice');
+      if (!adviceBox || !adviceLabel) return;
+      if (currentCapoFret > 0) {
+        // Calcula qué acordes de dedos tocar con el capo seleccionado
+        const fingerKey = transposeNote(targetKey.replace(/m$/, ''), -currentCapoFret, false) + (targetKey.endsWith('m') ? 'm' : '');
+        adviceLabel.textContent = `Tocar con acordes de ${fingerKey} (Traste ${currentCapoFret})`;
+        adviceBox.classList.remove('hidden');
+      } else {
+        adviceBox.classList.add('hidden');
+      }
+    }
+
+    function toggleDisplayMode() {
+      displayMode = displayMode === 'above' ? 'inline' : 'above';
+      document.getElementById('displayModeLabel').textContent = displayMode === 'above' ? 'Acordes Arriba' : 'Acordes en Línea';
+      renderTransposedSong();
+    }
+
+    function adjustFontSize(delta) {
+      currentFontSizePx = Math.max(12, Math.min(36, currentFontSizePx + delta));
+      renderTransposedSong();
+    }
+
+    // Auto-Scroll con velocidad regulable
+    function toggleAutoScroll() {
+      isAutoScrolling = !isAutoScrolling;
+      const btn = document.getElementById('btnAutoScroll');
+      const icon = document.getElementById('iconAutoScroll');
+      const floatBar = document.getElementById('scrollControlsBar');
+      const floatIcon = document.getElementById('floatingScrollIcon');
+
+      if (isAutoScrolling) {
+        if (btn) btn.className = 'px-2.5 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[11px] font-bold flex items-center gap-1 transition';
+        if (icon) icon.setAttribute('data-lucide', 'pause');
+        if (floatIcon) floatIcon.setAttribute('data-lucide', 'pause');
+        if (floatBar) floatBar.classList.remove('hidden');
+        startAutoScrollLoop();
+      } else {
+        if (btn) btn.className = 'px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-[11px] font-bold flex items-center gap-1 transition';
+        if (icon) icon.setAttribute('data-lucide', 'play');
+        if (floatIcon) floatIcon.setAttribute('data-lucide', 'play');
+        stopAutoScrollLoop();
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function startAutoScrollLoop() {
+      stopAutoScrollLoop();
+      const intervalMs = Math.max(15, 60 - (autoScrollSpeed * 5));
+      autoScrollTimer = setInterval(() => {
+        window.scrollBy({ top: 1, behavior: 'smooth' });
+        // Si llega al final de la página
+        if ((window.innerHeight + window.scrollY) >= document.body.offsetHeight - 5) {
+          toggleAutoScroll();
+        }
+      }, intervalMs);
+    }
+
+    function stopAutoScrollLoop() {
+      if (autoScrollTimer) {
+        clearInterval(autoScrollTimer);
+        autoScrollTimer = null;
+      }
+    }
+
+    function setScrollSpeed(val) {
+      autoScrollSpeed = parseInt(val, 10) || 3;
+      if (isAutoScrolling) startAutoScrollLoop();
+    }
+
+    function closeScrollFloat() {
+      const floatBar = document.getElementById('scrollControlsBar');
+      if (floatBar) floatBar.classList.add('hidden');
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    function highlightActiveSlideText(activeText) {
+      if (!activeText) return;
+      const cleanTarget = activeText.toLowerCase().replace(/[^a-záéíóúñ0-9]/g, '');
+      const cards = document.querySelectorAll('#chordSheetContainer > div');
+      cards.forEach(card => {
+        const cardText = card.textContent.toLowerCase().replace(/[^a-záéíóúñ0-9]/g, '');
+        const indicator = card.querySelector('.live-indicator');
+        if (cleanTarget.length > 10 && cardText.includes(cleanTarget.slice(0, 25))) {
+          card.classList.add('active-section-pulse');
+          if (indicator) indicator.classList.remove('hidden');
+        } else {
+          card.classList.remove('active-section-pulse');
+          if (indicator) indicator.classList.add('hidden');
+        }
+      });
+    }
+
+    function showEmptyState(show) {
+      const emptyBox = document.getElementById('emptyStateBox');
+      const container = document.getElementById('chordSheetContainer');
+      if (emptyBox) emptyBox.classList.toggle('hidden', !show);
+      if (container) container.classList.toggle('hidden', show);
+    }
+
+    function escapeHtml(text) {
+      return (text || '')
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    // Inicialización al cargar la página
+    window.addEventListener('DOMContentLoaded', () => {
+      loadDatabaseSongs();
+      if (window.lucide) lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
