@@ -649,8 +649,16 @@
               </button>
             </div>
 
-            <!-- Layout Quick Toggles -->
+            <!-- Controles Rápidos de Tamaño de Letra (A- / A+) y Disposición -->
             <div class="flex items-center gap-1.5 shrink-0">
+              <div class="flex items-center gap-1 bg-slate-950/90 px-2 py-1 rounded-md border border-slate-700/80 shadow-sm">
+                <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider flex items-center gap-0.5">
+                  <i data-lucide="type" class="w-3 h-3 text-amber-400"></i> Texto:
+                </span>
+                <button type="button" onclick="adjustLyricsFontScale(-0.1)" class="w-6 h-5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[11px] font-black transition active:scale-95 flex items-center justify-center" title="Disminuir tamaño de letra (A-)">A-</button>
+                <span id="quickFontScaleLabel" class="text-[10px] font-mono font-bold text-amber-300 min-w-[36px] text-center">125%</span>
+                <button type="button" onclick="adjustLyricsFontScale(0.1)" class="w-6 h-5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[11px] font-black transition active:scale-95 flex items-center justify-center" title="Aumentar tamaño de letra (A+)">A+</button>
+              </div>
               <button onclick="toggleProjectorLayoutQuick()" id="quickProjectorLayoutBtn" title="Alternar disposición Proyector HDMI" class="flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition">
                 <span class="text-slate-500">SALA:</span>
                 <span id="quickProjectorLayoutLabel" class="text-sky-400">🎯 CENTRADO</span>
@@ -6820,6 +6828,7 @@ Te adoraré, te adoraré..."
       streamLayout: 'lowerThird',     // 'lowerThird' | 'fullScreen'
       fontFamily: 'Inter',            // 'Inter' | 'Cinzel' | 'Montserrat' | 'Caveat'
       fontSize: 'lg',                 // 'sm' | 'md' | 'lg' | 'xl'
+      fontScale: 1.25,                // Escala de tamaño de texto (0.8x a 2.5x)
       isUppercase: true,
       textShadow: 'broadcast',        // 'broadcast' | 'glow' | 'none'
       motionLoop: 'purple',           // matches currentTheme
@@ -6883,11 +6892,7 @@ Te adoraré, te adoraré..."
           }
         }
       } catch (e) {}
-      // Si la Capa 4 (Cámaras/Video) está encendida al iniciar, forzar Lower Third para nunca tapar cámaras
-      if (typeof layerPower !== 'undefined' && layerPower && layerPower[4] && lyricsStyleConfig.streamLayout !== 'lowerThird') {
-        lyricsStyleConfig.streamLayout = 'lowerThird';
-        saveLyricsStyleConfig();
-      }
+      // Conservar la preferencia del usuario en streamLayout (Lower Third o Full Screen)
       updateQuickLayoutBadges();
       updateCustomLoopUI();
       updateCustomStreamImageCache();
@@ -7206,7 +7211,33 @@ Te adoraré, te adoraré..."
 
     function handleFontSizeChange(val) {
       lyricsStyleConfig.fontSize = val;
+      const scaleMap = { sm: 1.0, md: 1.15, lg: 1.35, xl: 1.6 };
+      if (scaleMap[val]) lyricsStyleConfig.fontScale = scaleMap[val];
+      updateFontScaleUI();
+      saveLyricsStyleConfig();
       updateLyricsPreviewBox();
+      renderSlideToProjector();
+    }
+
+    function adjustLyricsFontScale(delta) {
+      let cur = lyricsStyleConfig.fontScale || 1.25;
+      cur = Math.round((cur + delta) * 10) / 10;
+      if (cur < 0.7) cur = 0.7;
+      if (cur > 2.5) cur = 2.5;
+      lyricsStyleConfig.fontScale = cur;
+      updateFontScaleUI();
+      saveLyricsStyleConfig();
+      updateLyricsPreviewBox();
+      renderSlideToProjector();
+      showToast(`🔤 Tamaño de texto: ${Math.round(cur * 100)}%`, '✓');
+    }
+
+    function updateFontScaleUI() {
+      const lbl = document.getElementById('quickFontScaleLabel');
+      if (lbl) {
+        const pct = Math.round((lyricsStyleConfig.fontScale || 1.25) * 100);
+        lbl.textContent = `${pct}%`;
+      }
     }
 
     function toggleUppercaseSetting() {
@@ -12075,16 +12106,27 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
 
       const allVerses = getBibleChapterVerses(book.id, selectedBibleChapterNum, activeBibleVersion);
 
-      const slides = allVerses.map(v => ({
-        text: `"${v.text}"`,
-        subText: `${chapterTitle}:${v.num} (${meta.name})`,
-        badge: `${chapterTitle.toUpperCase()}:${v.num}`
-      }));
+      // Slide 0 en blanco para que al seleccionar el pasaje NO se proyecte nada en pantalla
+      // hasta que el operador haga clic explícitamente en el versículo deseado.
+      const slides = [
+        {
+          text: '',
+          subText: '',
+          badge: '',
+          isClean: true,
+          label: '⬛ Pantalla Limpia'
+        },
+        ...allVerses.map(v => ({
+          text: `"${v.text}"`,
+          subText: `${chapterTitle}:${v.num}`, // Cita limpia al pie, sin versión
+          badge: '' // Sin cita arriba
+        }))
+      ];
 
       const newItem = {
         id: 'bible-chapter-' + Date.now(),
         category: 'biblia',
-        title: `${chapterTitle} Completo (${meta.shortName})`,
+        title: `${chapterTitle} Completo`,
         author: meta.name,
         scope: 'SAGRADAS ESCRITURAS',
         slides: slides
@@ -12652,6 +12694,23 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
 
     var activeVideoMuted = false;
     var activeVideoLoopEnabled = false;
+
+    // Sincronizar Auto-Mute de Micrófono cada vez que cualquier reproductor de video inicia o se detiene
+    function notifyVideoPlaybackStateChanged() {
+      if (typeof omniAudio !== 'undefined' && omniAudio && typeof omniAudio.syncDspParameters === 'function') {
+        omniAudio.syncDspParameters();
+      }
+    }
+    window.addEventListener('DOMContentLoaded', () => {
+      ['wirecastProgramVideo', 'programMediaVideo', 'layer3ProgramVideo'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          ['play', 'pause', 'ended', 'timeupdate'].forEach(evtName => {
+            el.addEventListener(evtName, notifyVideoPlaybackStateChanged, { passive: true });
+          });
+        }
+      });
+    });
 
     function renderSlidesGrid() {
       let item = libraryItems[currentItemIndex];
@@ -13227,7 +13286,8 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         isClear: isClear,
         text: (isClear || isImageOnly) ? '' : slide.text,
         subText: (isClear || isImageOnly) ? '' : slide.subText,
-        badge: (isClear || isImageOnly) ? '' : slide.badge,
+        // En proyector de sala NO mostrar 'VERSO 1' o 'CORO' ni citas superiores de biblia
+        badge: (isClear || isImageOnly || (item && (item.category === 'cancion' || item.category === 'biblia'))) ? '' : (slide.badge || ''),
         nextText: nextSlide ? nextSlide.text : '--- Fin de la sección ---',
         songTitle: item.title,
         isVideo: isVideo,
@@ -13252,6 +13312,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         layoutMode: lyricsStyleConfig.projectorLayout,
         fontFamily: lyricsStyleConfig.fontFamily,
         fontSize: lyricsStyleConfig.fontSize,
+        fontSizeMultiplier: lyricsStyleConfig.fontScale || 1.25,
         isUppercase: lyricsStyleConfig.isUppercase,
         textShadow: lyricsStyleConfig.textShadow,
         overlayDarkness: isImageOnly ? 0 : ((lyricsStyleConfig.overlayDimmer || 40) / 100),
@@ -14775,8 +14836,28 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
             </div>
           </div>
           <div id="tickerFieldsBox" class="${curL2Type === 'ticker' ? '' : 'hidden'} mt-2 p-3 rounded-xl bg-slate-900/90 border border-slate-800">
-            <label class="block text-[10px] font-bold text-emerald-400 mb-0.5">Texto del Cintillo Corredizo</label>
-            <input type="text" id="shotInputTickerText" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs font-mono" value="${shot.tickerText || '💰 DIEZMOS Y OFRENDAS...'}" oninput="updateShotModalPreview()">
+            <label class="block text-[10px] font-bold text-emerald-400 mb-0.5">Texto del Cintillo Corredizo (Ticker)</label>
+            <textarea id="shotInputTickerText" rows="2" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs font-mono" oninput="updateShotModalPreview()">${shot.tickerText || '💰 DIEZMOS Y OFRENDAS • BANCO NACIONAL • CUENTA CLABE: 0123 4567 8901 2345 • DIOS BENDICE AL DADOR ALEGRE'}</textarea>
+          </div>
+          <div id="socialFieldsBox" class="${curL2Type === 'social' ? '' : 'hidden'} space-y-2 mt-2 p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+            <div>
+              <label class="block text-[10px] font-bold text-sky-400 mb-0.5">Título / Llamado de Redes Sociales</label>
+              <input type="text" id="shotInputSocialTitle" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs font-semibold" value="${shot.socialTitle || 'Síguenos en Redes Sociales'}" oninput="updateShotModalPreview()">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-400 mb-0.5">Cuentas / Canales (YouTube, Facebook, Instagram)</label>
+              <input type="text" id="shotInputSocialHandle" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs font-mono" value="${shot.socialHandle || shot.subtitle || '@iglesianacional • En Vivo'}" oninput="updateShotModalPreview()">
+            </div>
+          </div>
+          <div id="bannerFieldsBox" class="${curL2Type === 'banner' ? '' : 'hidden'} space-y-2 mt-2 p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+            <div>
+              <label class="block text-[10px] font-bold text-purple-400 mb-0.5">Título de Bienvenida</label>
+              <input type="text" id="shotInputBannerTitle" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs font-semibold" value="${shot.bannerTitle || '¡Bienvenidos a Casa!'}" oninput="updateShotModalPreview()">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-400 mb-0.5">Subtítulo / Mensaje de Celebración</label>
+              <input type="text" id="shotInputBannerSubtitle" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs" value="${shot.bannerSubtitle || 'Reunión Dominical de Celebración'}" oninput="updateShotModalPreview()">
+            </div>
           </div>
         `;
       } else if (layerId === 4) {
@@ -15237,8 +15318,12 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
 
       const spBox = document.getElementById('speakerFieldsBox');
       const tkBox = document.getElementById('tickerFieldsBox');
+      const socBox = document.getElementById('socialFieldsBox');
+      const banBox = document.getElementById('bannerFieldsBox');
       if (spBox) spBox.className = type === 'speaker' ? 'space-y-2 mt-2 p-3 rounded-xl bg-slate-900/90 border border-slate-800' : 'hidden';
       if (tkBox) tkBox.className = type === 'ticker' ? 'mt-2 p-3 rounded-xl bg-slate-900/90 border border-slate-800' : 'hidden';
+      if (socBox) socBox.className = type === 'social' ? 'space-y-2 mt-2 p-3 rounded-xl bg-slate-900/90 border border-slate-800' : 'hidden';
+      if (banBox) banBox.className = type === 'banner' ? 'space-y-2 mt-2 p-3 rounded-xl bg-slate-900/90 border border-slate-800' : 'hidden';
 
       const titleGroup = document.getElementById('shotGroupTitle');
       const subGroup = document.getElementById('shotGroupSubtitle');
@@ -15606,7 +15691,25 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         } else if (shot.type === 'ticker') {
           const tkText = document.getElementById('shotInputTickerText');
           shot.tickerText = tkText ? tkText.value.trim() : '';
+          shot.title = 'CINTILLO';
+          shot.subtitle = shot.tickerText.length > 25 ? (shot.tickerText.slice(0, 24) + '...') : shot.tickerText;
           shot.badge = 'TICKER';
+        } else if (shot.type === 'social') {
+          const sTitle = document.getElementById('shotInputSocialTitle');
+          const sHandle = document.getElementById('shotInputSocialHandle');
+          shot.socialTitle = sTitle ? sTitle.value.trim() : 'Síguenos en Redes Sociales';
+          shot.socialHandle = sHandle ? sHandle.value.trim() : '@iglesianacional';
+          shot.title = 'REDES SOCIALES';
+          shot.subtitle = shot.socialHandle;
+          shot.badge = 'REDES';
+        } else if (shot.type === 'banner') {
+          const bTitle = document.getElementById('shotInputBannerTitle');
+          const bSub = document.getElementById('shotInputBannerSubtitle');
+          shot.bannerTitle = bTitle ? bTitle.value.trim() : '¡Bienvenidos a Casa!';
+          shot.bannerSubtitle = bSub ? bSub.value.trim() : 'Reunión Dominical';
+          shot.title = 'BIENVENIDA';
+          shot.subtitle = shot.bannerTitle;
+          shot.badge = 'BANNER';
         } else {
           shot.badge = shot.type.toUpperCase();
         }
@@ -16079,6 +16182,9 @@ Pues resucitaste, Rey`
       return trimmed;
     }
 
+    // Parser ProPresenter-Grade para TXT de canciones:
+    // Limpia acordes entre corchetes ([G], [Am7], [D/F#]), metadatos ([Título], [Tono]),
+    // y líneas exclusivas de acordes, organizando versos y coros limpiamente.
     function parseSongLyrics(rawText, groupingMode = null) {
       if (!rawText || !rawText.trim()) return [];
 
@@ -16087,14 +16193,28 @@ Pues resucitaste, Rey`
         groupingMode = sel ? sel.value : '2';
       }
 
-      const rawLines = rawText.split(/\r?\n/).map(l => cleanWebJunk(l));
+      // Regex para detectar acordes musicales en corchetes: [G], [Am], [C/E], [D/F#], [Bbmaj7], [Csus4], etc.
+      const bracketChordRegex = /\[[A-Ga-g][#b]?(?:m|maj|min|dim|aug|sus|add|M)?\d*(?:\/[A-Ga-g][#b]?)?(?:\s*[\+\-]?\d*)?\]/g;
+      
+      // Regex para detectar líneas que solo contienen acordes (con o sin corchetes)
+      const pureChordLineRegex = /^(\s*(\[?[A-Ga-g][#b]?(?:m|maj|min|dim|aug|sus|add|M)?\d*(?:\/[A-Ga-g][#b]?)?\]?|\|{1,2}|\/|\-|\s+)+\s*)+$/;
+
+      // Regex para metadatos en corchetes o líneas: [Título: ...], [Tono: ...], [BPM: ...]
+      const metadataLineRegex = /^\[?(t[ií]tulo|title|autor|author|artista|artist|por|tono|key|bpm|tempo|comp[aá]s|ccli|capo|ritmo)\s*:\s*(.+?)\]?$/i;
+
+      // Regex de secciones: [Verso 1], [Coro], [Puente], [Pre-Coro], [Estrofa]
+      const tagRegex = /^\[?\s*(verso\s*\d*|estrofa\s*\d*|coro\s*\d*|puente\s*\d*|pre-?coro\s*\d*|intro|outro|final|estribillo\s*\d*|coda|v\d+|c\d?|p\d?)\s*\]?:?$/i;
+
+      const rawLines = rawText.split(/\r?\n/);
       const stanzas = [];
       let currentStanza = { tag: null, lines: [] };
 
-      const tagRegex = /^\[?(verso\s*\d*|estrofa\s*\d*|coro\s*\d*|puente\s*\d*|pre-?coro\s*\d*|intro|outro|final|estribillo\s*\d*|coda|v\d+|c\d?|p\d?)\]?:?$/i;
+      // Extraer título/autor si están en los metadatos y los inputs del modal están vacíos
+      const tInput = document.getElementById('newSongTitle');
+      const aInput = document.getElementById('newSongAuthor');
 
       for (let i = 0; i < rawLines.length; i++) {
-        const line = rawLines[i];
+        let line = cleanWebJunk(rawLines[i]).trim();
         if (!line) {
           if (currentStanza.lines.length > 0 || currentStanza.tag) {
             stanzas.push(currentStanza);
@@ -16103,6 +16223,21 @@ Pues resucitaste, Rey`
           continue;
         }
 
+        // 1. Detectar metadatos
+        const metaMatch = line.match(metadataLineRegex);
+        if (metaMatch) {
+          const key = metaMatch[1].toLowerCase();
+          const val = metaMatch[2].replace(/[\[\]]/g, '').trim();
+          if ((key.startsWith('t') || key === 'title') && tInput && (!tInput.value || tInput.value.startsWith('Archivo'))) {
+            tInput.value = val;
+          }
+          if ((key.startsWith('a') || key === 'author' || key === 'artista' || key === 'por') && aInput && !aInput.value) {
+            aInput.value = val;
+          }
+          continue; // No agregar metadato como texto de letra
+        }
+
+        // 2. Detectar marcador de sección
         const tagMatch = line.match(tagRegex);
         if (tagMatch) {
           if (currentStanza.lines.length > 0 || currentStanza.tag) {
@@ -16115,7 +16250,19 @@ Pues resucitaste, Rey`
           continue;
         }
 
-        currentStanza.lines.push(line);
+        // 3. Ignorar líneas que sean únicamente acordes para músicos
+        if (pureChordLineRegex.test(line)) {
+          continue;
+        }
+
+        // 4. Limpiar acordes entre corchetes incrustados en la línea de letra
+        line = line.replace(bracketChordRegex, '');
+        // Limpiar corchetes residuales de acordes mal cerrados o espacios duplicados
+        line = line.replace(/\s{2,}/g, ' ').trim();
+
+        if (line.length > 0) {
+          currentStanza.lines.push(line);
+        }
       }
 
       if (currentStanza.lines.length > 0 || currentStanza.tag) {
@@ -16138,33 +16285,14 @@ Pues resucitaste, Rey`
       let verseCount = 1;
       let coroCount = 1;
       let puenteCount = 1;
-      let primaryVerseOpening = null;
-
-      for (const st of stanzas) {
-        if (st.lines.length >= 2 && !primaryVerseOpening) {
-          primaryVerseOpening = st.lines[0].toLowerCase();
-          break;
-        }
-      }
 
       stanzas.forEach((stanza) => {
         if (stanza.lines.length === 0) return;
 
         let badge = stanza.tag;
         if (!badge) {
-          const firstLine = stanza.lines[0] ? stanza.lines[0].toLowerCase() : '';
-          const isSameOpening = primaryVerseOpening && firstLine.length > 8 && firstLine === primaryVerseOpening;
-
-          if (isSameOpening) {
-            badge = `VERSO ${verseCount}`;
-            verseCount++;
-          } else if (stanza.lines.length <= 2 && /cantar|saltar|correr|gritar|aleluya|gloria|hosanna|santo|digno/i.test(stanza.lines.join(' '))) {
-            badge = coroCount === 1 ? 'CORO' : `CORO ${coroCount}`;
-            coroCount++;
-          } else {
-            badge = `VERSO ${verseCount}`;
-            verseCount++;
-          }
+          badge = `VERSO ${verseCount}`;
+          verseCount++;
         } else {
           if (badge === 'VERSO') {
             badge = `VERSO ${verseCount}`;
@@ -16206,8 +16334,9 @@ Pues resucitaste, Rey`
       });
 
       if (slides.length === 0 && rawText.trim()) {
+        const cleanRaw = rawText.replace(bracketChordRegex, '').trim();
         slides.push({
-          text: rawText.trim(),
+          text: cleanRaw,
           subText: '',
           badge: 'VERSO 1'
         });
@@ -17816,10 +17945,18 @@ Pues resucitaste, Rey`
         this._setParam(n.ch1CompDryGain.gain, chs[1].comp ? 0 : 1);
 
         // Canal 1..4 fader/mute/solo
+        const isVideoPlayingOnAir = this.hasActiveProgramVideo() && !activeVideoMuted;
+        const autoMuteMicEnabled = (fairlightState.autoMuteMicOnVideo !== false);
         const calcChGain = (chId) => {
           const ch = chs[chId];
           if (!ch || ch.mute || (hasSolo && !ch.solo)) return 0;
           if (chId === 3 && !isLayer5On) return 0; // Capa 5 en Wirecast solo apaga o enciende Pads/Ambiente (CH 3)
+          
+          // AUTO-MUTE: Cuando un video de Capa 4 o Program se reproduce al aire,
+          // se silencia automáticamente la mixer / micrófono (CH 1 y CH 2) para evitar doble audio.
+          if ((chId === 1 || chId === 2) && isVideoPlayingOnAir && autoMuteMicEnabled) {
+            return 0;
+          }
           return this.faderToGain(ch.fader, 82);
         };
         this._setParam(n.ch1PostGain.gain, calcChGain(1));
@@ -20144,21 +20281,11 @@ Pues resucitaste, Rey`
     let lastActiveProgramVideoUrl = null;
 
     function syncProgramVideoToProjector(currentShot, isLayer4On) {
-      const isVideo = isLayer4On && currentShot && (currentShot.type === 'video' || (currentShot.videoUrl && currentShot.videoUrl.trim() !== ''));
-      const vUrl = isVideo ? (currentShot.videoUrl || null) : null;
-      if (vUrl !== lastActiveProgramVideoUrl) {
-        lastActiveProgramVideoUrl = vUrl;
-        try {
-          const payload = vUrl ? { action: 'play', videoUrl: vUrl, churchId: getActiveChurchId(), ts: Date.now() } : { action: 'stop', churchId: getActiveChurchId(), ts: Date.now() };
-          liveChannel.postMessage({ type: 'VIDEO_CONTROL', payload });
-          localStorage.setItem('omnicast_video_control', JSON.stringify(payload));
-          fetch('/api/video-control', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          }).catch(() => {});
-        } catch (e) {}
-      }
+      // REGLA FUNDAMENTAL DE AISLAMIENTO:
+      // Capa 4 (Switcher/Streaming) NUNCA debe enviar videos ni comandos de reproducción al proyector ni a las pantallas de sala.
+      // El control de pantallas y proyector HDMI es potestad exclusiva de la pestaña 1. LETRAS.
+      // Los videos lanzados en Switcher solo se reproducen en el Programa de transmisión.
+      return;
     }
 
     function getLayer4EmbedUrl(rawUrl, isMuted = true) {
@@ -20893,51 +21020,68 @@ Pues resucitaste, Rey`
                 fGrad.addColorStop(0.5, fullBgStops[1]);
                 fGrad.addColorStop(1, fullBgStops[2]);
 
-                const isCustomImg = (currentTheme === 'custom' || lyricsStyleConfig.customMediaType === 'image') && lyricsStyleConfig.customMediaUrl && lyricsStyleConfig.customMediaType !== 'video';
-                if (isCustomImg) {
-                  if (!cachedCustomStreamImage || cachedCustomStreamImageUrl !== lyricsStyleConfig.customMediaUrl) {
-                    updateCustomStreamImageCache();
-                  }
-                  if (cachedCustomStreamImage && cachedCustomStreamImage.complete && cachedCustomStreamImage.naturalWidth > 0) {
+                // Dibujar fondo de Letras en Streaming (Imagen personalizada o gradiente activo de tema)
+                let drawnCustomBg = false;
+                const activeMediaUrl = (lyricsStyleConfig.customMediaUrl || '').trim();
+                const isCustomImageActive = (currentTheme === 'custom' || lyricsStyleConfig.customMediaType === 'image') && activeMediaUrl && lyricsStyleConfig.customMediaType !== 'video';
+                
+                if (isCustomImageActive) {
+                  const imgObj = (typeof getCachedCompositorImage === 'function') ? getCachedCompositorImage(activeMediaUrl) : null;
+                  if (imgObj) {
                     try {
-                      ctx.drawImage(cachedCustomStreamImage, 0, 0, w, h);
-                      const dimmer = (lyricsStyleConfig.overlayDimmer || 40) / 100;
+                      ctx.drawImage(imgObj, 0, 0, w, h);
+                      const dimmer = (lyricsStyleConfig.overlayDimmer !== undefined ? lyricsStyleConfig.overlayDimmer : 40) / 100;
                       ctx.fillStyle = `rgba(0, 0, 0, ${dimmer})`;
                       ctx.fillRect(0, 0, w, h);
-                    } catch (e) {
-                      ctx.fillStyle = fGrad;
-                      ctx.fillRect(0, 0, w, h);
-                    }
-                  } else {
-                    ctx.fillStyle = fGrad;
-                    ctx.fillRect(0, 0, w, h);
+                      drawnCustomBg = true;
+                    } catch (e) {}
                   }
-                } else {
-                  ctx.fillStyle = fGrad;
+                }
+
+                if (!drawnCustomBg) {
+                  // Gradiente rico y dinámico correspondiente al tema seleccionado en 1. LETRAS
+                  const themeGradients = {
+                    purple: ['#09081a', '#1e103a', '#7c3aed'],
+                    gold:   ['#140c03', '#381e05', '#d97706'],
+                    blue:   ['#031124', '#082f49', '#0284c7'],
+                    crimson:['#1a0408', '#4c0519', '#be123c'],
+                    bokeh:  ['#090910', '#151525', '#8b5cf6'],
+                    dark:   ['#000000', '#090d16', '#020617'],
+                    custom: ['#0f172a', '#1e1b4b', '#0284c7'],
+                    emerald:['#0f172a', '#1e1b4b', '#0284c7']
+                  };
+                  const activeStops = themeGradients[themeKeyActive] || themeGradients.purple;
+                  const bgGrad = ctx.createLinearGradient(0, 0, w, h);
+                  bgGrad.addColorStop(0, activeStops[0]);
+                  bgGrad.addColorStop(0.55, activeStops[1]);
+                  bgGrad.addColorStop(1, activeStops[2]);
+                  ctx.fillStyle = bgGrad;
                   ctx.fillRect(0, 0, w, h);
 
-                  // Soft ambient light
-                  ctx.fillStyle = themeAccent + '1a';
-                  ctx.beginPath();
-                  ctx.arc(960, 540, 360 + Math.sin(time * 1.5) * 40, 0, Math.PI * 2);
-                  ctx.fill();
+                  // Resplandor celestial ambiental
+                  const radialLight = ctx.createRadialGradient(960, 540, 60, 960, 540, 720);
+                  radialLight.addColorStop(0, themeAccent + '33');
+                  radialLight.addColorStop(1, 'transparent');
+                  ctx.fillStyle = radialLight;
+                  ctx.fillRect(0, 0, w, h);
                 }
 
                 ctx.textAlign = 'center';
                 const maxFullWidth = 1600;
 
                 // Calcular tamaño de fuente según longitud combinada (ambas líneas con tipografía idéntica)
-                let fontSize = 56;
-                let lineHeight = 72;
+                const userScale = lyricsStyleConfig.fontScale || 1.25;
+                let fontSize = Math.round(56 * userScale);
+                let lineHeight = Math.round(72 * userScale);
                 if (combinedTxt.length > 150) {
-                  fontSize = 38;
-                  lineHeight = 52;
+                  fontSize = Math.round(38 * userScale);
+                  lineHeight = Math.round(52 * userScale);
                 } else if (combinedTxt.length > 90) {
-                  fontSize = 44;
-                  lineHeight = 58;
+                  fontSize = Math.round(44 * userScale);
+                  lineHeight = Math.round(58 * userScale);
                 } else if (combinedTxt.length > 50) {
-                  fontSize = 50;
-                  lineHeight = 64;
+                  fontSize = Math.round(50 * userScale);
+                  lineHeight = Math.round(64 * userScale);
                 }
 
                 ctx.font = `bold ${fontSize}px ${fontName}`;
@@ -21092,16 +21236,24 @@ Pues resucitaste, Rey`
           ctx.fillText(speakerTitle, 155, 964);
 
         } else if (overlayShot === 3) {
-          // Shot 3: Offering ticker
+          // Shot 3: Offering ticker (Dinámico con texto personalizado del usuario)
+          const activeTickerShot = (shotConfig && shotConfig[2] && shotConfig[2].find(s => s.id === overlayShot)) || {};
+          const tText = (activeTickerShot.tickerText || '💰 DIEZMOS Y OFRENDAS • BANCO NACIONAL • DIOS BENDICE AL DADOR ALEGRE').trim();
           ctx.fillStyle = 'rgba(5, 46, 22, 0.96)';
           ctx.fillRect(0, 1000, w, 80);
           ctx.fillStyle = '#34d399';
           ctx.font = 'bold 30px Inter, sans-serif';
-          const tickerX = ((time * 140) % (w + 800)) - 800;
-          ctx.fillText('💰 DIEZMOS Y OFRENDAS • BANCO NACIONAL • CUENTA CLABE: 0123 4567 8901 2345 • DIOS BENDICE AL DADOR ALEGRE', -tickerX, 1050);
+          const textMetrics = ctx.measureText(tText);
+          const scrollWidth = Math.max(w + 600, textMetrics.width + 300);
+          const tickerX = ((time * 140) % scrollWidth) - scrollWidth;
+          ctx.fillText(tText, -tickerX, 1050);
 
         } else if (overlayShot === 4) {
-          // Shot 4: Welcome Banner
+          // Shot 4: Welcome Banner (Dinámico con texto del usuario)
+          const activeBannerShot = (shotConfig && shotConfig[2] && shotConfig[2].find(s => s.id === overlayShot)) || {};
+          const bTitle = (activeBannerShot.bannerTitle || activeBannerShot.title || '¡Bienvenidos a Casa!').trim();
+          const bSub = (activeBannerShot.bannerSubtitle || activeBannerShot.subtitle || 'Reunión Dominical de Celebración').trim();
+
           ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
           ctx.strokeStyle = '#a855f7';
           ctx.lineWidth = 5;
@@ -21112,29 +21264,33 @@ Pues resucitaste, Rey`
 
           ctx.fillStyle = '#ffffff';
           ctx.font = 'bold 42px Inter, sans-serif';
-          ctx.fillText('¡Bienvenidos a Casa!', 160, 915);
+          ctx.fillText(bTitle, 160, 915);
 
           ctx.fillStyle = '#c084fc';
           ctx.font = '26px Inter, sans-serif';
-          ctx.fillText('Reunión Dominical de Celebración', 160, 965);
+          ctx.fillText(bSub, 160, 965);
 
         } else if (overlayShot === 5) {
-          // Shot 5: Redes Sociales
+          // Shot 5: Redes Sociales (Dinámico con texto del usuario)
+          const activeSocialShot = (shotConfig && shotConfig[2] && shotConfig[2].find(s => s.id === overlayShot)) || {};
+          const sTitle = (activeSocialShot.socialTitle || 'Síguenos en Redes Sociales').trim();
+          const sHandle = (activeSocialShot.socialHandle || activeSocialShot.subtitle || '@iglesianacional • En Vivo').trim();
+
           ctx.save();
           ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
           ctx.strokeStyle = '#38bdf8';
           ctx.lineWidth = 5;
           ctx.beginPath();
-          ctx.rect(120, 850, 780, 150);
+          ctx.rect(120, 850, 800, 150);
           ctx.fill();
           ctx.stroke();
 
           ctx.fillStyle = '#ffffff';
           ctx.font = 'bold 36px Inter, sans-serif';
-          ctx.fillText('Síguenos en Redes Sociales', 160, 915);
+          ctx.fillText(sTitle, 160, 915);
           ctx.fillStyle = '#38bdf8';
           ctx.font = '26px Inter, sans-serif';
-          ctx.fillText('@comunidadcristiananacional • En Vivo', 160, 965);
+          ctx.fillText(sHandle, 160, 965);
           ctx.restore();
 
         } else if (overlayShot === 6) {
@@ -22714,15 +22870,21 @@ Pues resucitaste, Rey`
       }
 
       let existingIndex = libraryItems.findIndex(it => it.title.toLowerCase() === passage.title.toLowerCase());
-      const slides = (passage.verses && passage.verses.length > 1)
+      const baseVerses = (passage.verses && passage.verses.length > 1)
         ? passage.verses.map(v => ({
             text: `"${v.text}"`,
-            subText: `${passage.title} • Versículo ${v.num}`,
-            badge: `${passage.badge}:${v.num}`
+            subText: `${passage.title}:${v.num}`,
+            badge: ''
           }))
         : [
-            { text: `"${passage.text}"`, subText: passage.subText, badge: passage.badge }
+            { text: `"${passage.text}"`, subText: (passage.title || passage.subText || '').replace(/\s*\([A-Za-z0-9\s\-\.]+\)\s*$/, ''), badge: '' }
           ];
+
+      // Insertar slide inicial en blanco para que no proyecte de inmediato hasta seleccionar versículo
+      const slides = [
+        { text: '', subText: '', badge: '', isClean: true, label: '⬛ Pantalla Limpia' },
+        ...baseVerses
+      ];
 
       if (existingIndex === -1) {
         const newItem = {
