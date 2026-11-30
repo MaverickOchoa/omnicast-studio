@@ -2164,6 +2164,8 @@ const requestHandler = (req, res) => {
     reqPath = '/app.html';
   } else if (reqPath === '/pad' || reqPath === '/pizarra' || reqPath === '/tablet') {
     reqPath = '/pad.html';
+  } else if (reqPath === '/musico' || reqPath === '/musicos' || reqPath === '/chords' || reqPath === '/acordes') {
+    reqPath = '/musico.html';
   }
 
   const filePath = path.join(PUBLIC_DIR, reqPath);
