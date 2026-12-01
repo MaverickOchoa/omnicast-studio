@@ -2213,20 +2213,34 @@
               </button>
             </div>
 
+            <!-- Hidden File Inputs (OUTSIDE dropzone to prevent click bubbling recursion!) -->
+            <input type="file" id="bulkFileInput" class="hidden" accept=".txt,.rtf,.md,.docx,.zip,.pro,.cho,.chordpro,.crd,.onsong" multiple onclick="event.stopPropagation()" onchange="handleBulkFileSelect(event)">
+            <input type="file" id="bulkFolderInput" class="hidden" webkitdirectory directory multiple onclick="event.stopPropagation()" onchange="handleBulkFileSelect(event)">
+
             <!-- Drag & Drop Zone -->
             <div id="bulkDropZone" 
                  ondragover="handleBulkDragOver(event)" 
                  ondragleave="handleBulkDragLeave(event)" 
                  ondrop="handleBulkDrop(event)"
-                 onclick="document.getElementById('bulkFileInput').click()"
-                 class="border-2 border-dashed border-slate-700 hover:border-amber-500/60 rounded-xl p-2.5 text-center cursor-pointer transition bg-slate-900/60 hover:bg-amber-500/5 group">
-              <input type="file" id="bulkFileInput" class="hidden" accept=".txt,.rtf,.md,.docx,.zip,.pro,.cho,.chordpro,.crd,.onsong" multiple onchange="handleBulkFileSelect(event)">
-              <div class="flex items-center justify-center gap-2 text-slate-400 group-hover:text-amber-300">
+                 class="border-2 border-dashed border-amber-500/40 hover:border-amber-400 rounded-xl p-3 text-center transition bg-slate-900/70 hover:bg-amber-500/5 flex flex-col items-center gap-2">
+              <div class="flex items-center justify-center gap-2 text-amber-300">
                 <i data-lucide="upload-cloud" class="w-4 h-4 text-amber-400"></i>
-                <span class="text-xs font-bold">Arrastra tus archivos .txt (1 o hasta 100+ juntos) o haz clic aquí</span>
+                <span class="text-xs font-bold">Arrastra aquí tus archivos (.TXT, .DOCX, .RTF, .ZIP) o usa los botones:</span>
               </div>
-              <p class="text-[10px] text-slate-500 mt-0.5">
-                Soporta 1 archivo grande con 100 canciones, o seleccionar y arrastrar 100 archivos .txt individuales a la vez
+              <div class="flex items-center justify-center gap-2 flex-wrap">
+                <button type="button" onclick="event.stopPropagation(); document.getElementById('bulkFileInput').click()"
+                        class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold flex items-center gap-1.5 shadow transition active:scale-95">
+                  <i data-lucide="file-plus" class="w-3.5 h-3.5"></i>
+                  <span>Seleccionar Archivos (1 o 100+)</span>
+                </button>
+                <button type="button" onclick="event.stopPropagation(); document.getElementById('bulkFolderInput').click()"
+                        class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-bold border border-slate-700 flex items-center gap-1.5 transition active:scale-95">
+                  <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
+                  <span>Seleccionar Carpeta</span>
+                </button>
+              </div>
+              <p id="hqBulkUploadStatus" class="text-[10px] text-slate-400">
+                Soporta 1 archivo grande con 100 canciones (.txt / .docx / .rtf / .zip) o 100 archivos .txt a la vez
               </p>
             </div>
 
@@ -2263,10 +2277,15 @@ Te adoraré, te adoraré..."
               <div class="text-[10px] text-slate-400 leading-tight">
                 💡 <strong class="text-amber-400">Separadores:</strong> <code class="text-slate-300">=== Canción: Título ===</code>, <code class="text-slate-300"># Título</code> o <code class="text-slate-300">1. Título</code>
               </div>
-              <button onclick="processBulkSongInput(true)" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-bold border border-amber-500/40 transition flex items-center gap-1.5 shrink-0">
-                <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
-                <span>Re-analizar</span>
-              </button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="splitHqBulkByTripleBlank()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-[11px] font-bold border border-slate-700 transition" title="Si tu archivo separa canciones solo con renglones vacíos">
+                  ✂️ Dividir por vacíos
+                </button>
+                <button type="button" onclick="processBulkSongInput(true)" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-bold border border-amber-500/40 transition flex items-center gap-1.5">
+                  <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
+                  <span>Re-analizar</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -3723,7 +3742,7 @@ Te adoraré, te adoraré..."
            ondrop="handleVideoFileDrop(event)"
            onclick="document.getElementById('videoFileInput').click()"
            class="border-2 border-dashed border-slate-700 hover:border-rose-500/60 rounded-xl p-4 text-center cursor-pointer transition bg-slate-900/60 hover:bg-rose-500/5 flex flex-col items-center gap-2">
-        <input type="file" id="videoFileInput" class="hidden" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.mkv" onchange="handleVideoFileSelect(event)">
+        <input type="file" id="videoFileInput" class="hidden" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.mkv" onclick="event.stopPropagation()" onchange="handleVideoFileSelect(event)">
         <div class="w-10 h-10 rounded-full bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
           <i data-lucide="upload-cloud" class="w-5 h-5"></i>
         </div>
@@ -24884,15 +24903,21 @@ Resucitaste en majestad`;
       }
     }
 
-    function handleBulkFileSelect(e) {
-      if (e.target && e.target.files && e.target.files.length > 0) {
-        readBulkFiles(e.target.files);
+    async function handleBulkFileSelect(e) {
+      const files = (e.target && e.target.files) ? Array.from(e.target.files) : [];
+      if (e.target) e.target.value = '';
+      if (files.length > 0) {
+        await readBulkFiles(files);
       }
     }
 
     async function readBulkFiles(filesList) {
+      const statusEl = document.getElementById('hqBulkUploadStatus');
+      if (statusEl) statusEl.textContent = '⏳ Leyendo y procesando archivos...';
+
       const docs = await extractSongFilesPayload(filesList);
       if (!docs.length) {
+        if (statusEl) statusEl.textContent = '⚠️ No se encontró texto legible en los archivos seleccionados.';
         showToast('⚠️ No se encontró texto legible en los archivos seleccionados', '⚠️');
         return;
       }
@@ -24918,13 +24943,59 @@ Resucitaste en majestad`;
       if (charsCountEl) charsCountEl.textContent = `${totalChars.toLocaleString()} caracteres (${docs.length} archivo${docs.length === 1 ? '' : 's'})`;
 
       parsedBulkSongs = allSongs;
+
+      // Asegurar que la columna derecha muestre la pestaña "Subir / Parsear" y el botón Publicar
+      if (typeof switchHqSongView === 'function') {
+        switchHqSongView('ingest');
+      }
       renderBulkSongsList();
+
+      if (statusEl) {
+        statusEl.textContent = `✅ ${docs.length} archivo${docs.length === 1 ? '' : 's'} leídos → ${parsedBulkSongs.length} canción${parsedBulkSongs.length === 1 ? '' : 'es'} listas para publicar`;
+      }
 
       if (docs.length === 1) {
         showToast(`📄 Archivo "${docs[0].fileName}" procesado (${parsedBulkSongs.length} canciones)`, '✓');
       } else {
         showToast(`📚 ${docs.length} archivos procesados (${parsedBulkSongs.length} canciones detectadas)`, '✓');
       }
+    }
+
+    function splitHqBulkByTripleBlank() {
+      const ta = document.getElementById('bulkSongsTextarea');
+      const text = ta ? ta.value : '';
+      if (!text.trim()) {
+        showToast('⚠️ Primero sube un archivo o pega tu texto', '⚠️');
+        return;
+      }
+      const chunks = text.replace(/\r\n/g, '\n').split(/\n\s*\n\s*\n+/).map(c => c.trim()).filter(Boolean);
+      const parsed = [];
+      chunks.forEach((chunk, idx) => {
+        const lines = chunk.split('\n').map(l => l.trim()).filter(Boolean);
+        if (!lines.length) return;
+        const meta = extractSongMetadataFromText(chunk);
+        const title = meta.title || lines[0].replace(/^[=\-#*\d\.\)\s]+/, '').trim() || `Canción ${idx + 1}`;
+        const slides = parseSongLyrics(chunk, '2');
+        if (slides.length > 0) {
+          parsed.push({
+            id: `hq-bulk-${Date.now()}-${idx}`,
+            category: 'alabanza',
+            title: title,
+            author: meta.author || 'Oficial Nacional',
+            scope: '👑 OFICIAL NACIONAL',
+            slides: slides,
+            slideCount: slides.length,
+            sections: [...new Set(slides.map(s => s.badge))],
+            rawLyrics: chunk,
+            selected: true,
+            expanded: false
+          });
+        }
+      });
+      parsedBulkSongs = parsed;
+      if (typeof switchHqSongView === 'function') switchHqSongView('ingest');
+      renderBulkSongsList();
+      showToast(`✂️ Texto dividido en ${parsed.length} canciones por saltos vacíos`, '✓');
     }
 
     function readBulkFile(file) {
@@ -25117,6 +25188,9 @@ Resucitaste en majestad`;
       }
 
       parsedBulkSongs = parseBulkSongCatalog(text);
+      if (force && typeof switchHqSongView === 'function') {
+        switchHqSongView('ingest');
+      }
       renderBulkSongsList();
     }
 
@@ -25929,12 +26003,21 @@ Resucitaste en majestad`;
       showToast(`🗑️ "${song.title}" eliminada de la red`, '✓');
     }
 
-    function publishBulkSongsToNetwork() {
+    async function publishBulkSongsToNetwork() {
       const selected = parsedBulkSongs.filter(s => s.selected);
       if (selected.length === 0) {
         showToast('⚠️ Selecciona al menos una canción para publicar', '⚠️');
         return;
       }
+
+      const btnSuper = document.getElementById('btnPublishBulk');
+      const txtSuper = document.getElementById('btnPublishBulkText');
+      const btnOrg = document.getElementById('btnPublishBulkOrg');
+      const txtOrg = document.getElementById('btnPublishBulkOrgText');
+      if (btnSuper) btnSuper.disabled = true;
+      if (btnOrg) btnOrg.disabled = true;
+      if (txtSuper) txtSuper.textContent = `⏳ Guardando ${selected.length} canciones...`;
+      if (txtOrg) txtOrg.textContent = `⏳ Guardando ${selected.length} canciones...`;
 
       const isOrg = currentAccount && currentAccount.isOrgAdmin;
       let targetOrgId = null;
@@ -25958,6 +26041,7 @@ Resucitaste en majestad`;
         } else if (targetType === 'CHURCH') {
           targetChurchId = entitySelect ? entitySelect.value : null;
           const ch = (churches || []).find(c => c.id === targetChurchId);
+          targetOrgId = ch ? (ch.orgId || null) : null;
           scopeLabel = ch ? `⛪ ${ch.name}` : '⛪ IGLESIA';
         } else {
           isSystemGlobal = true;
@@ -25967,13 +26051,15 @@ Resucitaste en majestad`;
 
       let addedCount = 0;
       let updatedCount = 0;
+      const nowBase = Date.now();
 
-      selected.forEach(song => {
+      selected.forEach((song, idx) => {
+        const songTitle = (song.title || `Canción ${idx + 1}`).trim();
         const cleanSong = {
-          id: `song-hq-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          id: `song-hq-${nowBase}-${idx}`,
           category: 'alabanza',
-          title: song.title,
-          author: song.author,
+          title: songTitle,
+          author: song.author || 'Oficial Nacional',
           scope: scopeLabel,
           targetOrgId: targetOrgId,
           targetChurchId: targetChurchId,
@@ -25983,7 +26069,7 @@ Resucitaste en majestad`;
         };
 
         const existingIdx = libraryItems.findIndex(i => 
-          i.title.toLowerCase() === song.title.toLowerCase() &&
+          i && (i.title || '').toLowerCase() === songTitle.toLowerCase() &&
           ((!targetOrgId && !i.targetOrgId) || (targetOrgId && i.targetOrgId === targetOrgId)) &&
           ((!targetChurchId && !i.targetChurchId) || (targetChurchId && i.targetChurchId === targetChurchId))
         );
@@ -25997,11 +26083,16 @@ Resucitaste en majestad`;
         }
       });
 
+      const saveRes = await saveDatabaseToServer();
+
       renderSongsList();
       renderCatalogSongs();
       renderHqPublishedSongsList();
-      saveDatabaseToServer();
       updateHqKpis();
+
+      if (btnSuper) btnSuper.disabled = false;
+      if (btnOrg) btnOrg.disabled = false;
+      renderBulkSongsList();
 
       fetch('/api/sync', {
         method: 'POST',
@@ -26017,10 +26108,12 @@ Resucitaste en majestad`;
       }).catch(() => {});
 
       const destText = isOrg ? `la red de ${currentAccount.orgName}` : scopeLabel;
-      showToast(`✅ ${selected.length} canciones publicadas en ${destText}`, '🚀');
-
-      // Cambiar automáticamente a la vista de canciones publicadas para confirmación visual instantánea
-      switchHqSongView('published');
+      if (saveRes && saveRes.success) {
+        showToast(`✅ ${selected.length} canciones guardadas en el servidor para ${destText} (${addedCount} nuevas, ${updatedCount} actualizadas)`, '🚀');
+        switchHqSongView('published');
+      } else {
+        showToast(`⚠️ Error al guardar en servidor: ${(saveRes && saveRes.error) ? saveRes.error : 'verifica tu conexión'}`, '⚠️');
+      }
     }
 
     const publishBulkSongsToNationalNetwork = publishBulkSongsToNetwork;
