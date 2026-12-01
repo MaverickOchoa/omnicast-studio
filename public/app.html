@@ -338,35 +338,33 @@
     <!-- CONTEXTUAL TOP BAR TOOLBARS (ONLY WHAT EACH SECTION USES)               -->
     <!-- ===================================================================== -->
     
-    <!-- 1. CONTEXT: LETRAS & BIBLIA (Presentation Mode - Only Projector & Stage) -->
-    <div id="topContextLetras" class="flex items-center gap-2">
+    <!-- 1. CONTEXT: LETRAS & BIBLIA (Presentation Mode - Only Projector, Stage & Musician) -->
+    <div id="topContextLetras" class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none shrink-0">
       <button id="openProjectorBtn" title="Abrir ventana limpia 1080p para proyector o pantalla principal HDMI"
-              class="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-sky-300 hover:text-white text-xs font-bold px-3 py-1.5 rounded-lg border border-sky-500/30 transition active:scale-95 shadow">
-        <i data-lucide="monitor" class="w-3.5 h-3.5 text-sky-400"></i>
+              class="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-sky-300 hover:text-white text-xs font-bold px-2.5 sm:px-3 py-1.5 rounded-lg border border-sky-500/30 transition active:scale-95 shadow whitespace-nowrap shrink-0">
+        <i data-lucide="monitor" class="w-3.5 h-3.5 text-sky-400 shrink-0"></i>
         <span>Proyector (HDMI)</span>
       </button>
 
       <button id="openStageBtn" title="Abrir monitor de retorno para predicador y músicos"
-              class="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 hover:text-white text-xs font-bold px-3 py-1.5 rounded-lg border border-amber-500/30 transition active:scale-95 shadow">
-        <i data-lucide="tv" class="w-3.5 h-3.5 text-amber-400"></i>
+              class="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 hover:text-white text-xs font-bold px-2.5 sm:px-3 py-1.5 rounded-lg border border-amber-500/30 transition active:scale-95 shadow whitespace-nowrap shrink-0">
+        <i data-lucide="tv" class="w-3.5 h-3.5 text-amber-400 shrink-0"></i>
         <span>Retorno Escenario</span>
       </button>
 
       <!-- Vista de Músico / Atril de Acordes Interactivo -->
       <button onclick="openMusicoWindow()" title="Abrir atril digital interactivo con acordes en tiempo real y transporte de tonos para banda y músicos"
-              class="flex items-center gap-1.5 bg-gradient-to-r from-purple-950/80 to-indigo-950/80 hover:from-purple-900 hover:to-indigo-900 text-purple-300 hover:text-white text-xs font-bold px-3 py-1.5 rounded-lg border border-purple-500/40 transition active:scale-95 shadow">
-        <i data-lucide="music" class="w-3.5 h-3.5 text-purple-400"></i>
+              class="flex items-center gap-1.5 bg-gradient-to-r from-purple-950/90 to-indigo-950/90 hover:from-purple-900 hover:to-indigo-900 text-purple-300 hover:text-white text-xs font-bold px-2.5 sm:px-3 py-1.5 rounded-lg border border-purple-500/50 transition active:scale-95 shadow whitespace-nowrap shrink-0">
+        <i data-lucide="music" class="w-3.5 h-3.5 text-purple-400 shrink-0"></i>
         <span>🎸 Vista Músico</span>
       </button>
 
       <!-- Remoto (QR) Exclusivo para Operador de Letras / Músicos -->
       <button onclick="openRemoteModal()" title="Abrir código QR para conectar Celular o iPad por WiFi"
-              class="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-emerald-300 hover:text-white text-xs font-bold px-3 py-1.5 rounded-lg border border-emerald-500/30 transition active:scale-95 shadow">
-        <i data-lucide="smartphone" class="w-3.5 h-3.5 text-emerald-400"></i>
+              class="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-emerald-300 hover:text-white text-xs font-bold px-2.5 sm:px-3 py-1.5 rounded-lg border border-emerald-500/30 transition active:scale-95 shadow whitespace-nowrap shrink-0">
+        <i data-lucide="smartphone" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></i>
         <span>Remoto (QR)</span>
       </button>
-
-      
     </div>
 
     <!-- 2. CONTEXT: SWITCHER WIRECAST (Streaming Mode - Minimalist Broadcast Bar) -->
@@ -16685,14 +16683,19 @@ Pues resucitaste, Rey`
       const allParsed = [];
       let previewCombinedText = '';
 
-      docs.forEach((doc, idx) => {
+      for (let idx = 0; idx < docs.length; idx++) {
+        const doc = docs[idx];
         const cleanFileName = doc.fileName.replace(/\.[^/.]+$/, '').replace(/[_]+/g, ' ').trim();
         const songsFromDoc = parseBulkSongCatalog(doc.text, cleanFileName, groupingMode);
-        songsFromDoc.forEach(s => allParsed.push(s));
+        for (let p = 0; p < songsFromDoc.length; p++) allParsed.push(songsFromDoc[p]);
         if (idx < 15) {
           previewCombinedText += `\n\n=== ${cleanFileName} ===\n${doc.text.trim()}`;
         }
-      });
+        if (idx % 12 === 11) {
+          if (statusEl) statusEl.textContent = `⏳ Procesando ${idx + 1} / ${docs.length} archivos (${allParsed.length} canciones)...`;
+          await new Promise(r => setTimeout(r, 0));
+        }
+      }
 
       if (docs.length > 15) {
         previewCombinedText += `\n\n... (+ ${docs.length - 15} archivos adicionales cargados en memoria)`;
@@ -17025,8 +17028,21 @@ Pues resucitaste, Rey`
       // Regex para detectar acordes musicales en corchetes: [G], [Am], [C/E], [D/F#], [Bbmaj7], [Csus4], etc.
       const bracketChordRegex = /\[[A-Ga-g][#b]?(?:m|maj|min|dim|aug|sus|add|M)?\d*(?:\/[A-Ga-g][#b]?)?(?:\s*[\+\-]?\d*)?\]/g;
       
-      // Regex para líneas que son 100% acordes (OpenSong o cifrado sobre letra)
-      const pureChordLineRegex = /^(\s*(\.|\^|\~)?\s*(\[?[A-Ga-g][#b]?(?:m|maj|min|dim|aug|sus|add|M)?\d*(?:\/[A-Ga-g][#b]?)?\]?|\|{1,2}|\/|\-|\s+)+\s*)+$/;
+      // Verificador lineal O(n) (sin backtracking) para líneas que son 100% acordes (OpenSong o cifrado sobre letra)
+      const singleChordTokenRegex = /^\[?[A-Ga-g][#b]?(?:m|maj|min|dim|aug|sus|add|M)?\d*(?:\/[A-Ga-g][#b]?)?\]?$/;
+      function isPureChordLine(str) {
+        const cleaned = str.replace(/^[\.\^\~]+/, '').trim();
+        if (!cleaned) return false;
+        const tokens = cleaned.split(/\s+/);
+        let chordCount = 0;
+        for (let k = 0; k < tokens.length; k++) {
+          const tok = tokens[k];
+          if (tok === '|' || tok === '||' || tok === '/' || tok === '-') continue;
+          if (!singleChordTokenRegex.test(tok)) return false;
+          chordCount++;
+        }
+        return chordCount > 0;
+      }
 
       // Regex para directivas de metadatos de ChordPro ({...}), OpenSong ([...]) o texto plano (Key: ...)
       const metadataLineRegex = /^[\{\[]?\s*(t[ií]tulo|title|t|autor|author|artista|artist|por|composer|a|st|subtitle|tono|key|k|bpm|tempo|time|comp[aá]s|compas|ccli|capo|ritmo|album|year|copyright)\s*:\s*(.+?)[\}\]]?$/i;
@@ -17139,7 +17155,7 @@ Pues resucitaste, Rey`
         }
 
         // F. Descartar líneas puramente de acordes (ej: "Bb   F/A   Gm   Eb")
-        if (pureChordLineRegex.test(line)) {
+        if (isPureChordLine(line)) {
           continue;
         }
 
@@ -24620,10 +24636,12 @@ Pues resucitaste, Rey`
         tableta: 'topContextTableta',
         pantallas: 'topContextPantallas'
       };
-      Object.keys(contexts).forEach(key => {
-        const el = document.getElementById(contexts[key]);
+      const activeContextId = contexts[tabName] || null;
+      const uniqueContextIds = [...new Set(Object.values(contexts))];
+      uniqueContextIds.forEach(ctxId => {
+        const el = document.getElementById(ctxId);
         if (el) {
-          if (key === tabName) {
+          if (ctxId === activeContextId) {
             el.classList.remove('hidden');
           } else {
             el.classList.add('hidden');
@@ -24926,14 +24944,19 @@ Resucitaste en majestad`;
       const allSongs = [];
       let combinedPreview = '';
 
-      docs.forEach((doc, idx) => {
+      for (let idx = 0; idx < docs.length; idx++) {
+        const doc = docs[idx];
         const cleanFileName = doc.fileName.replace(/\.[^/.]+$/, '').replace(/[_]+/g, ' ').trim();
         const parsed = parseBulkSongCatalog(doc.text, cleanFileName);
-        parsed.forEach(s => allSongs.push(s));
+        for (let p = 0; p < parsed.length; p++) allSongs.push(parsed[p]);
         if (idx < 25) {
           combinedPreview += `\n\n=== Canción: ${cleanFileName} ===\n${doc.text.trim()}`;
         }
-      });
+        if (idx % 12 === 11) {
+          if (statusEl) statusEl.textContent = `⏳ Procesando ${idx + 1} / ${docs.length} archivos (${allSongs.length} canciones)...`;
+          await new Promise(r => setTimeout(r, 0));
+        }
+      }
 
       if (ta) {
         ta.value = docs.length === 1 ? docs[0].text : combinedPreview.trim();
@@ -25250,6 +25273,7 @@ Resucitaste en majestad`;
       }
 
       container.innerHTML = '';
+      const frag = document.createDocumentFragment();
       parsedBulkSongs.forEach((song, idx) => {
         const card = document.createElement('div');
         card.className = `p-3 rounded-xl border transition flex flex-col gap-2.5 ${song.selected ? 'bg-slate-900/90 border-amber-500/40 shadow-sm' : 'bg-slate-950/60 border-slate-800 opacity-60'}`;
@@ -25322,10 +25346,13 @@ Resucitaste en majestad`;
           `}
         `;
 
-        container.appendChild(card);
+        frag.appendChild(card);
       });
 
-      lucide.createIcons();
+      container.appendChild(frag);
+      if (parsedBulkSongs.length <= 40 && window.lucide) {
+        lucide.createIcons();
+      }
     }
 
     function toggleBulkSelectAll(val) {
