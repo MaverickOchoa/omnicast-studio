@@ -2220,7 +2220,7 @@
                  ondrop="handleBulkDrop(event)"
                  onclick="document.getElementById('bulkFileInput').click()"
                  class="border-2 border-dashed border-slate-700 hover:border-amber-500/60 rounded-xl p-2.5 text-center cursor-pointer transition bg-slate-900/60 hover:bg-amber-500/5 group">
-              <input type="file" id="bulkFileInput" class="hidden" accept=".txt,.rtf,.md,.docx" multiple onchange="handleBulkFileSelect(event)">
+              <input type="file" id="bulkFileInput" class="hidden" accept=".txt,.rtf,.md,.docx,.zip,.pro,.cho,.chordpro,.crd,.onsong" multiple onchange="handleBulkFileSelect(event)">
               <div class="flex items-center justify-center gap-2 text-slate-400 group-hover:text-amber-300">
                 <i data-lucide="upload-cloud" class="w-4 h-4 text-amber-400"></i>
                 <span class="text-xs font-bold">Arrastra tus archivos .txt (1 o hasta 100+ juntos) o haz clic aquí</span>
@@ -3040,8 +3040,12 @@ Te adoraré, te adoraré..."
             <input type="text" id="catalogSongsSearchInput" placeholder="Buscar canción por título, coro o letra..." oninput="renderCatalogSongs()"
                    class="w-full bg-slate-950 border border-slate-700 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-sky-500 transition">
           </div>
-          <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+          <div class="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
             <span id="catalogSongsCountBadge" class="text-[11px] font-mono text-slate-400">0 canciones</span>
+            <button onclick="openChurchBulkSongsModal()" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white text-xs font-bold flex items-center gap-1.5 shadow transition active:scale-95" title="Sube 1 archivo con 100+ canciones, una carpeta o varios archivos .TXT / .DOCX / .ZIP a la vez">
+              <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+              <span>📚 Importar Masivo (100+)</span>
+            </button>
             <button onclick="openNewSongModal()" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center gap-1.5 shadow transition active:scale-95">
               <i data-lucide="plus" class="w-3.5 h-3.5"></i>
               <span>+ Nueva Canción</span>
@@ -3369,11 +3373,15 @@ Te adoraré, te adoraré..."
 
       <!-- Quick Template / File Import Bar -->
       <div class="flex items-center justify-between flex-wrap gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 shrink-0">
-        <div class="flex items-center gap-2">
-          <input type="file" id="singleSongTxtFileInput" class="hidden" accept=".txt,.md" onchange="handleSingleSongTxtUpload(event)">
+        <div class="flex items-center gap-2 flex-wrap">
+          <input type="file" id="singleSongTxtFileInput" class="hidden" accept=".txt,.md,.pro,.cho,.chordpro,.crd,.onsong,.rtf,.docx,.zip" multiple onchange="handleSingleSongTxtUpload(event)">
           <button type="button" onclick="document.getElementById('singleSongTxtFileInput').click()" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-[11px] font-bold border border-emerald-500/40 transition flex items-center gap-1.5 active:scale-95">
             <i data-lucide="upload" class="w-3.5 h-3.5"></i>
             <span>📂 Subir archivo .TXT desde PC</span>
+          </button>
+          <button type="button" onclick="closeNewSongModal(); openChurchBulkSongsModal();" class="px-2.5 py-1 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 text-[11px] font-bold border border-amber-500/40 transition flex items-center gap-1.5 active:scale-95" title="Subir 100+ canciones juntas desde archivos .TXT, .DOCX, .ZIP o carpeta">
+            <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+            <span>📚 Subir Varias (Masivo)</span>
           </button>
           <span class="text-slate-700">|</span>
           <span class="text-[11px] font-semibold text-slate-400 flex items-center gap-1">
@@ -3490,6 +3498,166 @@ Te adoraré, te adoraré..."
           <button type="button" onclick="saveNewSong(true)" class="px-4 py-1.5 rounded-lg bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 active:scale-95 text-white font-bold text-xs flex items-center gap-1.5 shadow-lg shadow-sky-600/25 transition">
             <i data-lucide="play" class="w-3.5 h-3.5"></i>
             <span>¡Guardar y Proyectar Ahora!</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL UNIVERSAL: IMPORTACIÓN MASIVA DE CANCIONES (100+ ARCHIVOS / LOTE)   -->
+  <!-- ========================================================================= -->
+  <div id="churchBulkSongsModal" class="hidden fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm flex items-center justify-center p-2.5 md:p-4">
+    <div class="bg-[#0d131f] border border-amber-500/40 rounded-2xl max-w-6xl w-full p-4 md:p-5 shadow-2xl flex flex-col gap-3.5 h-[92vh] overflow-hidden">
+      <!-- Header -->
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3 shrink-0">
+        <div class="flex items-center gap-3">
+          <div class="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-400">
+            <i data-lucide="layers" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="text-sm md:text-base font-bold text-white tracking-wide">Importador Masivo de Canciones</h3>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold">
+                100+ Canciones a la vez · Con Acordes para Vista Músico
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-400">
+              Sube 1 archivo grande (.TXT, .DOCX, .RTF, .ZIP), selecciona 100 archivos .TXT juntos, elige una carpeta completa o pega tu cancionero.
+            </p>
+          </div>
+        </div>
+        <button type="button" onclick="closeChurchBulkSongsModal()" class="text-slate-400 hover:text-white transition p-1.5 rounded-lg hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Main Split Workspace -->
+      <div class="flex-1 flex flex-col lg:flex-row gap-3.5 min-h-0 overflow-hidden">
+        <!-- Left Panel: Upload & Text Input -->
+        <div class="w-full lg:w-5/12 flex flex-col gap-2.5 min-h-0 overflow-hidden">
+          <!-- Drag & Drop Area -->
+          <div id="churchBulkDropZone"
+               ondragover="handleChurchBulkDragOver(event)"
+               ondragleave="handleChurchBulkDragLeave(event)"
+               ondrop="handleChurchBulkDrop(event)"
+               class="border-2 border-dashed border-amber-500/40 hover:border-amber-400 rounded-xl p-3.5 text-center transition bg-slate-900/70 hover:bg-amber-500/5 shrink-0 flex flex-col items-center gap-2">
+            <input type="file" id="churchBulkFilesInput" class="hidden" accept=".txt,.md,.pro,.cho,.chordpro,.crd,.onsong,.rtf,.docx,.zip" multiple onchange="handleChurchBulkFilesSelect(event)">
+            <input type="file" id="churchBulkFolderInput" class="hidden" webkitdirectory directory multiple onchange="handleChurchBulkFilesSelect(event)">
+
+            <div class="flex items-center justify-center gap-2 text-amber-300">
+              <i data-lucide="upload-cloud" class="w-5 h-5 text-amber-400"></i>
+              <span class="text-xs font-bold">Arrastra aquí tus archivos (.TXT, .DOCX, .RTF, .ZIP)</span>
+            </div>
+
+            <div class="flex items-center justify-center gap-2 flex-wrap w-full">
+              <button type="button" onclick="document.getElementById('churchBulkFilesInput').click()"
+                      class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold flex items-center gap-1.5 shadow transition active:scale-95">
+                <i data-lucide="file-plus" class="w-3.5 h-3.5"></i>
+                <span>Seleccionar Archivos (1 o 100+)</span>
+              </button>
+              <button type="button" onclick="document.getElementById('churchBulkFolderInput').click()"
+                      class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-bold border border-slate-700 flex items-center gap-1.5 transition active:scale-95">
+                <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
+                <span>Seleccionar Carpeta</span>
+              </button>
+            </div>
+
+            <p id="churchBulkUploadStatus" class="text-[10px] text-slate-400">
+              Soporta ChordPro ({title: ...}), OpenSong, Word (.docx), ZIP de canciones, o texto plano.
+            </p>
+          </div>
+
+          <!-- Optional Paste Textarea -->
+          <div class="flex-1 flex flex-col min-h-0">
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-[11px] font-semibold text-slate-300">O pega aquí el texto completo (Ctrl + V):</label>
+              <div class="flex items-center gap-2">
+                <span id="churchBulkCharsCount" class="text-[10px] font-mono text-slate-500">0 caracteres</span>
+                <button type="button" onclick="clearChurchBulkImporter()" class="text-[10px] text-rose-400 hover:underline font-semibold">Limpiar</button>
+              </div>
+            </div>
+            <textarea id="churchBulkTextarea"
+                      oninput="processChurchBulkTextarea()"
+                      placeholder="Puedes arrastrar tus archivos arriba o pegar aquí todas tus canciones juntas. Ejemplo:
+
+=== Canción: Cuán Grande Es Dios ===
+[G]El esplendor de un Rey [Em]vestido en majestad...
+
+=== Canción: Gracia Sublime Es ===
+{title: Gracia Sublime Es}
+[B]Quién rompe el poder del pecado..."
+                      class="flex-1 w-full bg-slate-950 border border-slate-700/80 rounded-xl p-2.5 text-xs font-mono text-slate-200 placeholder-slate-600 focus:outline-none focus:border-amber-500 resize-none custom-scrollbar"></textarea>
+          </div>
+
+          <!-- Split Helper Bar -->
+          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 shrink-0 flex-wrap">
+            <div class="flex items-center gap-2">
+              <label class="text-[10px] font-bold text-slate-400">Líneas/Slide:</label>
+              <select id="churchBulkGroupingMode" onchange="reparseChurchBulkSongs()" class="bg-slate-950 border border-slate-700 text-slate-200 text-[10px] rounded px-1.5 py-0.5 focus:outline-none">
+                <option value="2">2 líneas / Slide</option>
+                <option value="stanza">1 Slide por Estrofa</option>
+                <option value="1">1 línea / Slide</option>
+              </select>
+            </div>
+            <button type="button" onclick="splitChurchBulkByTripleBlank()" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-amber-300 font-semibold border border-slate-700 transition" title="Si tu archivo grande solo separa canciones con varios renglones vacíos, haz clic aquí">
+              ✂️ Dividir por saltos vacíos
+            </button>
+          </div>
+        </div>
+
+        <!-- Right Panel: Live Detected Songs Preview -->
+        <div class="w-full lg:w-7/12 flex flex-col bg-slate-950/60 border border-slate-800 rounded-xl p-3 min-h-0 overflow-hidden">
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-800 shrink-0 flex-wrap">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-white uppercase tracking-wider">Canciones Detectadas</span>
+              <span id="churchBulkDetectedBadge" class="text-xs font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-black">0</span>
+              <span id="churchBulkChordsBadge" class="hidden text-[10px] font-mono px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 font-bold">🎸 0 con acordes</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <input type="text" id="churchBulkSearchInput" oninput="renderChurchBulkPreview()" placeholder="Filtrar lista..."
+                     class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-[11px] text-slate-200 placeholder-slate-500 w-32 sm:w-44 focus:outline-none focus:border-amber-500">
+              <button type="button" onclick="toggleAllChurchBulkSongs(true)" class="text-[10px] text-sky-400 hover:underline font-bold">Todas</button>
+              <button type="button" onclick="toggleAllChurchBulkSongs(false)" class="text-[10px] text-slate-400 hover:underline">Ninguna</button>
+            </div>
+          </div>
+
+          <div id="churchBulkPreviewList" class="flex-1 overflow-y-auto py-2 space-y-1.5 pr-1 custom-scrollbar">
+            <div class="h-full flex flex-col items-center justify-center text-center text-slate-500 p-6 gap-2">
+              <i data-lucide="music" class="w-9 h-9 opacity-30"></i>
+              <p class="text-xs font-semibold text-slate-400">Aún no has cargado archivos ni texto</p>
+              <p class="text-[11px] text-slate-500 max-w-sm">
+                Haz clic en <strong class="text-amber-300">Seleccionar Archivos</strong> o <strong class="text-sky-300">Seleccionar Carpeta</strong> para subir tus ~100 canciones de golpe.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer: Destination Scope & Save Button -->
+      <div class="border-t border-slate-800 pt-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0">
+        <div class="flex items-center gap-3 flex-wrap">
+          <div class="flex items-center gap-1.5">
+            <label class="text-[11px] font-bold text-slate-400">Guardar en:</label>
+            <select id="churchBulkScopeSelect" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500">
+              <option value="LOCAL">📍 Mi Sede Local</option>
+              <option value="GLOBAL">🏢 Red / Oficial Nacional</option>
+            </select>
+          </div>
+          <label class="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer select-none">
+            <input type="checkbox" id="churchBulkAddToTodayCheck" class="rounded bg-slate-900 border-slate-700 text-amber-500 focus:ring-0">
+            <span>Agregar al "Servicio de Hoy"</span>
+          </label>
+        </div>
+
+        <div class="flex items-center gap-2 justify-end">
+          <button type="button" onclick="closeChurchBulkSongsModal()" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">
+            Cancelar
+          </button>
+          <button type="button" id="btnSaveChurchBulkSongs" onclick="saveChurchBulkSongsToDb()" disabled
+                  class="px-5 py-2 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-black text-xs flex items-center gap-1.5 shadow-lg shadow-emerald-600/25 transition active:scale-95">
+            <i data-lucide="save" class="w-4 h-4"></i>
+            <span id="btnSaveChurchBulkSongsText">🚀 Guardar 0 Canciones en Base de Datos</span>
           </button>
         </div>
       </div>
@@ -11492,9 +11660,14 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
           <div class="col-span-full py-12 text-center text-slate-500 flex flex-col items-center gap-2">
             <i data-lucide="music" class="w-8 h-8 opacity-40"></i>
             <span class="text-xs">No se encontraron canciones en el catálogo</span>
-            <button onclick="openNewSongModal()" class="mt-2 px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 text-xs font-bold border border-sky-500/30 transition">
-              + Agregar Nueva Letra
-            </button>
+            <div class="flex items-center gap-2 mt-2">
+              <button onclick="openNewSongModal()" class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 text-xs font-bold border border-sky-500/30 transition">
+                + Agregar Nueva Letra
+              </button>
+              <button onclick="openChurchBulkSongsModal()" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-bold border border-amber-500/30 transition">
+                📚 Importar Masivo (100+)
+              </button>
+            </div>
           </div>`;
         if (window.lucide) lucide.createIcons();
         return;
@@ -16159,35 +16332,618 @@ Pues resucitaste, Rey`
       return { title, author };
     }
 
-    function handleSingleSongTxtUpload(evt) {
-      const file = evt.target && evt.target.files ? evt.target.files[0] : null;
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        const content = e.target.result || '';
-        const l = document.getElementById('newSongLyrics');
-        const t = document.getElementById('newSongTitle');
-        const a = document.getElementById('newSongAuthor');
+    // =========================================================================
+    // UNIVERSAL TEXT / RTF / DOCX / ZIP DECODER FOR BULK & SINGLE SONG UPLOAD
+    // =========================================================================
+    function decodeBytesSmartText(uint8) {
+      if (!uint8 || !uint8.length) return '';
+      let bytes = uint8;
+      // Strip UTF-8 BOM
+      if (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) {
+        bytes = bytes.subarray(3);
+      }
+      // Detect UTF-16 LE / BE BOM
+      if (bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE) {
+        try { return new TextDecoder('utf-16le').decode(bytes.subarray(2)); } catch (e) {}
+      }
+      if (bytes.length >= 2 && bytes[0] === 0xFE && bytes[1] === 0xFF) {
+        try { return new TextDecoder('utf-16be').decode(bytes.subarray(2)); } catch (e) {}
+      }
+      try {
+        return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      } catch (e) {
+        try {
+          return new TextDecoder('windows-1252').decode(bytes);
+        } catch (e2) {
+          return new TextDecoder('utf-8').decode(bytes);
+        }
+      }
+    }
 
-        // Extraer título y autor del contenido ChordPro / OpenSong
-        const meta = extractSongMetadataFromText(content);
-        if (t) {
-          if (meta.title) {
-            t.value = meta.title;
-          } else if (!t.value.trim() || /^\d+$/.test(t.value.trim())) {
-            t.value = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' ');
+    function stripRtfToPlainText(rtf) {
+      if (!rtf || !rtf.trim().startsWith('{\\rtf')) return rtf;
+      let s = rtf.replace(/\r\n/g, '\n');
+      // Remove non-text metadata groups
+      s = s.replace(/\{\\\*\\[^{}]*\}/g, '');
+      s = s.replace(/\{\\(?:fonttbl|colortbl|stylesheet|info|pict|header|footer|object)[\s\S]*?\}/gi, '');
+      // Convert hex escapes 'xx using windows-1252
+      s = s.replace(/\\'([0-9a-fA-F]{2})/g, (_, hex) => {
+        try {
+          return new TextDecoder('windows-1252').decode(new Uint8Array([parseInt(hex, 16)]));
+        } catch (e) {
+          return String.fromCharCode(parseInt(hex, 16));
+        }
+      });
+      // Convert unicode escapes (RTF uN)
+      s = s.replace(/\\u(-?\d+)\??/g, (_, num) => {
+        let code = parseInt(num, 10);
+        if (code < 0) code += 65536;
+        return String.fromCharCode(code);
+      });
+      s = s.replace(/\\(?:par|line)\b\s?/g, '\n');
+      s = s.replace(/\\tab\b\s?/g, '  ');
+      s = s.replace(/\\[a-zA-Z]+-?\d*\s?/g, '');
+      s = s.replace(/[{}]/g, '');
+      return s.replace(/\n{4,}/g, '\n\n\n').trim();
+    }
+
+    async function extractZipEntriesFromBuffer(arrayBuffer) {
+      const bytes = new Uint8Array(arrayBuffer);
+      const view = new DataView(arrayBuffer);
+      const entries = [];
+      // Locate End of Central Directory (0x06054b50)
+      let eocdOffset = -1;
+      const minOffset = Math.max(0, bytes.length - 65557);
+      for (let i = bytes.length - 22; i >= minOffset; i--) {
+        if (view.getUint32(i, true) === 0x06054b50) {
+          eocdOffset = i;
+          break;
+        }
+      }
+      if (eocdOffset === -1) return entries;
+
+      const cdCount = view.getUint16(eocdOffset + 10, true);
+      let pos = view.getUint32(eocdOffset + 16, true);
+
+      for (let i = 0; i < cdCount && pos + 46 <= bytes.length; i++) {
+        if (view.getUint32(pos, true) !== 0x02014b50) break;
+        const method = view.getUint16(pos + 10, true);
+        const compSize = view.getUint32(pos + 20, true);
+        const nameLen = view.getUint16(pos + 28, true);
+        const extraLen = view.getUint16(pos + 30, true);
+        const commentLen = view.getUint16(pos + 32, true);
+        const localHeaderOffset = view.getUint32(pos + 42, true);
+        const name = new TextDecoder('utf-8').decode(bytes.subarray(pos + 46, pos + 46 + nameLen));
+        pos += 46 + nameLen + extraLen + commentLen;
+
+        if (name.endsWith('/') || name.includes('__MACOSX/') || name.split('/').pop().startsWith('._')) continue;
+        if (localHeaderOffset + 30 > bytes.length) continue;
+
+        const lNameLen = view.getUint16(localHeaderOffset + 26, true);
+        const lExtraLen = view.getUint16(localHeaderOffset + 28, true);
+        const dataStart = localHeaderOffset + 30 + lNameLen + lExtraLen;
+        if (dataStart + compSize > bytes.length) continue;
+
+        const compData = bytes.subarray(dataStart, dataStart + compSize);
+        let rawBytes = null;
+        if (method === 0) {
+          rawBytes = compData;
+        } else if (method === 8 && typeof DecompressionStream !== 'undefined') {
+          try {
+            const ds = new DecompressionStream('deflate-raw');
+            const outBuf = await new Response(new Blob([compData]).stream().pipeThrough(ds)).arrayBuffer();
+            rawBytes = new Uint8Array(outBuf);
+          } catch (err) {
+            console.warn('[ZIP] Error descomprimiendo entrada:', name, err);
           }
         }
-        if (a && meta.author) {
-          a.value = meta.author;
+        if (rawBytes) {
+          entries.push({ name, bytes: rawBytes });
+        }
+      }
+      return entries;
+    }
+
+    async function extractDocxTextFromBuffer(arrayBuffer) {
+      const entries = await extractZipEntriesFromBuffer(arrayBuffer);
+      const docEntry = entries.find(e => e.name.toLowerCase() === 'word/document.xml');
+      if (!docEntry) return '';
+      const xml = decodeBytesSmartText(docEntry.bytes);
+      const withNewlines = xml
+        .replace(/<w:br[^>]*\/>/gi, '\n')
+        .replace(/<w:cr[^>]*\/>/gi, '\n')
+        .replace(/<w:tab[^>]*\/>/gi, '  ')
+        .replace(/<\/w:p>/gi, '\n')
+        .replace(/<w:p[^>]*\/>/gi, '\n');
+      const stripped = withNewlines.replace(/<[^>]+>/g, '');
+      return stripped
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&apos;/g, "'")
+        .replace(/&#(\d+);/g, (_, d) => String.fromCharCode(parseInt(d, 10)))
+        .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+        .trim();
+    }
+
+    async function extractSongFilesPayload(filesList) {
+      const files = Array.from(filesList || []);
+      const extractedDocs = []; // { fileName, text }
+      const allowedTextExts = /\.(txt|md|pro|cho|chordpro|crd|onsong|opensong|rtf|sng|lyr|song)$/i;
+
+      for (const file of files) {
+        const lower = (file.name || '').toLowerCase();
+        if (lower.startsWith('.') || lower.endsWith('.ds_store')) continue;
+        try {
+          const buf = await file.arrayBuffer();
+          if (lower.endsWith('.docx')) {
+            const text = await extractDocxTextFromBuffer(buf);
+            if (text && text.trim()) {
+              extractedDocs.push({ fileName: file.name, text });
+            }
+          } else if (lower.endsWith('.zip')) {
+            const zipEntries = await extractZipEntriesFromBuffer(buf);
+            for (const ze of zipEntries) {
+              const baseName = ze.name.split('/').pop();
+              const zLower = baseName.toLowerCase();
+              if (zLower.endsWith('.docx')) {
+                const subText = await extractDocxTextFromBuffer(ze.bytes.buffer.slice(ze.bytes.byteOffset, ze.bytes.byteOffset + ze.bytes.byteLength));
+                if (subText && subText.trim()) extractedDocs.push({ fileName: baseName, text: subText });
+              } else if (allowedTextExts.test(zLower) || !zLower.includes('.')) {
+                let txt = decodeBytesSmartText(ze.bytes);
+                if (zLower.endsWith('.rtf') || txt.trim().startsWith('{\\rtf')) txt = stripRtfToPlainText(txt);
+                if (txt && txt.trim()) extractedDocs.push({ fileName: baseName, text: txt });
+              }
+            }
+          } else {
+            let txt = decodeBytesSmartText(new Uint8Array(buf));
+            if (lower.endsWith('.rtf') || txt.trim().startsWith('{\\rtf')) {
+              txt = stripRtfToPlainText(txt);
+            }
+            if (txt && txt.trim()) {
+              extractedDocs.push({ fileName: file.name, text: txt });
+            }
+          }
+        } catch (err) {
+          console.warn('[BulkImport] Error leyendo archivo:', file.name, err);
+        }
+      }
+      return extractedDocs;
+    }
+
+    async function handleSingleSongTxtUpload(evt) {
+      const files = evt.target && evt.target.files ? Array.from(evt.target.files) : [];
+      if (!files.length) return;
+      evt.target.value = '';
+
+      // Si seleccionó múltiples archivos o un .ZIP, enviarlo automáticamente al Importador Masivo
+      if (files.length > 1 || files[0].name.toLowerCase().endsWith('.zip')) {
+        closeNewSongModal();
+        openChurchBulkSongsModal();
+        await loadFilesIntoChurchBulkImporter(files);
+        return;
+      }
+
+      const docs = await extractSongFilesPayload(files);
+      if (!docs.length) {
+        showToast('⚠️ No se pudo leer texto del archivo seleccionado', '⚠️');
+        return;
+      }
+
+      const content = docs[0].text || '';
+      const fileName = docs[0].fileName || files[0].name;
+
+      // Si el único archivo contiene 2 o más canciones dentro, abrir el Importador Masivo automáticamente
+      const detectedMulti = parseBulkSongCatalog(content, fileName.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim());
+      if (detectedMulti.length >= 2) {
+        closeNewSongModal();
+        openChurchBulkSongsModal();
+        const ta = document.getElementById('churchBulkTextarea');
+        if (ta) ta.value = content;
+        churchBulkSongs = detectedMulti;
+        renderChurchBulkPreview();
+        const statusEl = document.getElementById('churchBulkUploadStatus');
+        if (statusEl) statusEl.textContent = `✅ Detectadas ${detectedMulti.length} canciones dentro de "${fileName}"`;
+        showToast(`📚 Se detectaron ${detectedMulti.length} canciones en "${fileName}" — abierto Importador Masivo`, '✨');
+        return;
+      }
+
+      const l = document.getElementById('newSongLyrics');
+      const t = document.getElementById('newSongTitle');
+      const a = document.getElementById('newSongAuthor');
+
+      const meta = extractSongMetadataFromText(content);
+      if (t) {
+        if (meta.title) {
+          t.value = meta.title;
+        } else if (!t.value.trim() || /^\d+$/.test(t.value.trim())) {
+          t.value = fileName.replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' ');
+        }
+      }
+      if (a && meta.author) {
+        a.value = meta.author;
+      }
+
+      if (l) l.value = content;
+      updateSongImportPreview();
+      showToast(`📄 Letra cargada: "${(t && t.value) ? t.value : fileName}"`, '✓');
+    }
+
+    // =========================================================================
+    // CHURCH / UNIVERSAL BULK SONG IMPORTER CONTROLLER
+    // =========================================================================
+    let churchBulkSongs = [];
+    let churchBulkLoadedDocs = [];
+
+    function openChurchBulkSongsModal() {
+      const modal = document.getElementById('churchBulkSongsModal');
+      if (!modal) return;
+
+      // Configurar selector de alcance según la cuenta activa
+      const scopeSel = document.getElementById('churchBulkScopeSelect');
+      if (scopeSel) {
+        let churchLabel = 'Mi Sede Local';
+        if (typeof activeImpersonatedChurch !== 'undefined' && activeImpersonatedChurch) {
+          churchLabel = activeImpersonatedChurch.name || 'Sede Local';
+        } else if (typeof currentAccount !== 'undefined' && currentAccount && (currentAccount.isChurch || currentAccount.churchId)) {
+          churchLabel = currentAccount.name || 'Sede Local';
+        }
+        if (scopeSel.options[0]) scopeSel.options[0].textContent = `📍 Sede Local (${churchLabel})`;
+
+        const isAdmin = typeof currentAccount !== 'undefined' && currentAccount && (currentAccount.isSuperAdmin || currentAccount.isOrgAdmin);
+        if (scopeSel.options[1]) {
+          scopeSel.options[1].hidden = !isAdmin;
+          scopeSel.options[1].disabled = !isAdmin;
+        }
+        scopeSel.value = isAdmin && !(typeof activeImpersonatedChurch !== 'undefined' && activeImpersonatedChurch) ? 'GLOBAL' : 'LOCAL';
+      }
+
+      modal.classList.remove('hidden');
+      renderChurchBulkPreview();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeChurchBulkSongsModal() {
+      const modal = document.getElementById('churchBulkSongsModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function clearChurchBulkImporter() {
+      churchBulkSongs = [];
+      churchBulkLoadedDocs = [];
+      const ta = document.getElementById('churchBulkTextarea');
+      if (ta) ta.value = '';
+      const chars = document.getElementById('churchBulkCharsCount');
+      if (chars) chars.textContent = '0 caracteres';
+      const statusEl = document.getElementById('churchBulkUploadStatus');
+      if (statusEl) statusEl.textContent = 'Soporta ChordPro ({title: ...}), OpenSong, Word (.docx), ZIP de canciones, o texto plano.';
+      renderChurchBulkPreview();
+    }
+
+    function handleChurchBulkDragOver(e) {
+      e.preventDefault();
+      const dz = document.getElementById('churchBulkDropZone');
+      if (dz) dz.classList.add('border-amber-400', 'bg-amber-500/10');
+    }
+
+    function handleChurchBulkDragLeave(e) {
+      e.preventDefault();
+      const dz = document.getElementById('churchBulkDropZone');
+      if (dz) dz.classList.remove('border-amber-400', 'bg-amber-500/10');
+    }
+
+    async function handleChurchBulkDrop(e) {
+      e.preventDefault();
+      handleChurchBulkDragLeave(e);
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        await loadFilesIntoChurchBulkImporter(e.dataTransfer.files);
+      }
+    }
+
+    async function handleChurchBulkFilesSelect(e) {
+      if (e.target && e.target.files && e.target.files.length > 0) {
+        await loadFilesIntoChurchBulkImporter(e.target.files);
+      }
+      if (e.target) e.target.value = '';
+    }
+
+    async function loadFilesIntoChurchBulkImporter(filesList) {
+      const statusEl = document.getElementById('churchBulkUploadStatus');
+      if (statusEl) statusEl.textContent = '⏳ Leyendo y analizando archivos...';
+
+      const docs = await extractSongFilesPayload(filesList);
+      if (!docs.length) {
+        if (statusEl) statusEl.textContent = '⚠️ No se encontró texto legible en los archivos seleccionados.';
+        showToast('⚠️ No se pudo leer texto de los archivos seleccionados', '⚠️');
+        return;
+      }
+
+      churchBulkLoadedDocs = docs;
+      const groupingSel = document.getElementById('churchBulkGroupingMode');
+      const groupingMode = groupingSel ? groupingSel.value : '2';
+
+      const allParsed = [];
+      let previewCombinedText = '';
+
+      docs.forEach((doc, idx) => {
+        const cleanFileName = doc.fileName.replace(/\.[^/.]+$/, '').replace(/[_]+/g, ' ').trim();
+        const songsFromDoc = parseBulkSongCatalog(doc.text, cleanFileName, groupingMode);
+        songsFromDoc.forEach(s => allParsed.push(s));
+        if (idx < 15) {
+          previewCombinedText += `\n\n=== ${cleanFileName} ===\n${doc.text.trim()}`;
+        }
+      });
+
+      if (docs.length > 15) {
+        previewCombinedText += `\n\n... (+ ${docs.length - 15} archivos adicionales cargados en memoria)`;
+      }
+
+      const ta = document.getElementById('churchBulkTextarea');
+      if (ta) {
+        // Si es 1 solo archivo, poner el texto real para permitir edición/división manual
+        ta.value = docs.length === 1 ? docs[0].text : previewCombinedText.trim();
+      }
+      const charsEl = document.getElementById('churchBulkCharsCount');
+      const totalChars = docs.reduce((acc, d) => acc + d.text.length, 0);
+      if (charsEl) charsEl.textContent = `${totalChars.toLocaleString()} caracteres (${docs.length} archivo${docs.length === 1 ? '' : 's'})`;
+
+      churchBulkSongs = allParsed;
+
+      const addTodayCheck = document.getElementById('churchBulkAddToTodayCheck');
+      if (addTodayCheck) addTodayCheck.checked = (churchBulkSongs.length <= 8);
+
+      if (statusEl) {
+        statusEl.textContent = `✅ ${docs.length} archivo${docs.length === 1 ? '' : 's'} leídos → ${churchBulkSongs.length} canción${churchBulkSongs.length === 1 ? '' : 'es'} listas para guardar`;
+      }
+
+      renderChurchBulkPreview();
+      showToast(`📚 ${churchBulkSongs.length} canciones detectadas y listas para guardar`, '✓');
+    }
+
+    function processChurchBulkTextarea() {
+      const ta = document.getElementById('churchBulkTextarea');
+      const text = ta ? ta.value : '';
+      churchBulkLoadedDocs = []; // El usuario editó/pegó manualmente
+      const charsEl = document.getElementById('churchBulkCharsCount');
+      if (charsEl) charsEl.textContent = `${text.length.toLocaleString()} caracteres`;
+
+      const groupingSel = document.getElementById('churchBulkGroupingMode');
+      const groupingMode = groupingSel ? groupingSel.value : '2';
+
+      if (!text.trim()) {
+        churchBulkSongs = [];
+        renderChurchBulkPreview();
+        return;
+      }
+
+      churchBulkSongs = parseBulkSongCatalog(text, '', groupingMode);
+      const addTodayCheck = document.getElementById('churchBulkAddToTodayCheck');
+      if (addTodayCheck && churchBulkSongs.length > 8) addTodayCheck.checked = false;
+      renderChurchBulkPreview();
+    }
+
+    function reparseChurchBulkSongs() {
+      const groupingSel = document.getElementById('churchBulkGroupingMode');
+      const groupingMode = groupingSel ? groupingSel.value : '2';
+      if (churchBulkLoadedDocs.length > 1) {
+        const allParsed = [];
+        churchBulkLoadedDocs.forEach(doc => {
+          const cleanFileName = doc.fileName.replace(/\.[^/.]+$/, '').replace(/[_]+/g, ' ').trim();
+          parseBulkSongCatalog(doc.text, cleanFileName, groupingMode).forEach(s => allParsed.push(s));
+        });
+        churchBulkSongs = allParsed;
+        renderChurchBulkPreview();
+      } else {
+        processChurchBulkTextarea();
+      }
+    }
+
+    function splitChurchBulkByTripleBlank() {
+      const ta = document.getElementById('churchBulkTextarea');
+      const text = ta ? ta.value : '';
+      if (!text.trim()) {
+        showToast('⚠️ Primero sube un archivo o pega texto', '⚠️');
+        return;
+      }
+      const groupingSel = document.getElementById('churchBulkGroupingMode');
+      const groupingMode = groupingSel ? groupingSel.value : '2';
+      const chunks = text.replace(/\r\n/g, '\n').split(/\n\s*\n\s*\n+/).map(c => c.trim()).filter(Boolean);
+      const parsed = [];
+      chunks.forEach((chunk, idx) => {
+        const lines = chunk.split('\n').map(l => l.trim()).filter(Boolean);
+        if (!lines.length) return;
+        const meta = extractSongMetadataFromText(chunk);
+        const title = meta.title || lines[0].replace(/^[=\-#*\d\.\)\s]+/, '').trim() || `Canción ${idx + 1}`;
+        const slides = parseSongLyrics(chunk, groupingMode);
+        if (slides.length > 0) {
+          parsed.push({
+            id: `bulk-${Date.now()}-${idx}`,
+            category: 'alabanza',
+            title: title,
+            author: meta.author || 'Autor Desconocido',
+            slides: slides,
+            slideCount: slides.length,
+            sections: [...new Set(slides.map(s => s.badge))],
+            rawLyrics: chunk,
+            selected: true
+          });
+        }
+      });
+      churchBulkSongs = parsed;
+      renderChurchBulkPreview();
+      showToast(`✂️ Texto dividido en ${parsed.length} canciones por saltos vacíos`, '✓');
+    }
+
+    function toggleAllChurchBulkSongs(val) {
+      churchBulkSongs.forEach(s => s.selected = val);
+      renderChurchBulkPreview();
+    }
+
+    function toggleSingleChurchBulkSong(idx) {
+      if (churchBulkSongs[idx]) {
+        churchBulkSongs[idx].selected = !churchBulkSongs[idx].selected;
+        renderChurchBulkPreview();
+      }
+    }
+
+    function updateChurchBulkSongTitle(idx, val) {
+      if (churchBulkSongs[idx] && val.trim()) {
+        churchBulkSongs[idx].title = val.trim();
+      }
+    }
+
+    function renderChurchBulkPreview() {
+      const list = document.getElementById('churchBulkPreviewList');
+      const badge = document.getElementById('churchBulkDetectedBadge');
+      const chordsBadge = document.getElementById('churchBulkChordsBadge');
+      const saveBtn = document.getElementById('btnSaveChurchBulkSongs');
+      const saveText = document.getElementById('btnSaveChurchBulkSongsText');
+      const searchIn = document.getElementById('churchBulkSearchInput');
+      if (!list) return;
+
+      const total = churchBulkSongs.length;
+      const selectedCount = churchBulkSongs.filter(s => s.selected).length;
+      const chordsCount = churchBulkSongs.filter(s => /\[[A-Ga-g][#b]?(?:m|maj|min|dim|aug|sus|add|M)?\d*(?:\/[A-Ga-g][#b]?)?\]/.test(s.rawLyrics || '')).length;
+
+      if (badge) badge.textContent = `${total}`;
+      if (chordsBadge) {
+        if (chordsCount > 0) {
+          chordsBadge.classList.remove('hidden');
+          chordsBadge.textContent = `🎸 ${chordsCount} con acordes`;
+        } else {
+          chordsBadge.classList.add('hidden');
+        }
+      }
+      if (saveBtn) saveBtn.disabled = (selectedCount === 0);
+      if (saveText) saveText.textContent = `🚀 Guardar ${selectedCount} Canción${selectedCount === 1 ? '' : 'es'} en Base de Datos`;
+
+      if (total === 0) {
+        list.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center text-center text-slate-500 p-6 gap-2">
+            <i data-lucide="music" class="w-9 h-9 opacity-30"></i>
+            <p class="text-xs font-semibold text-slate-400">Aún no se detectan canciones</p>
+            <p class="text-[11px] text-slate-500 max-w-sm">
+              Arrastra tus archivos arriba, usa <strong class="text-amber-300">Seleccionar Archivos</strong> o pega tu texto en el panel izquierdo.
+            </p>
+          </div>`;
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      const q = (searchIn ? searchIn.value : '').toLowerCase().trim();
+      const htmlParts = [];
+      churchBulkSongs.forEach((song, idx) => {
+        if (q && !(song.title || '').toLowerCase().includes(q) && !(song.author || '').toLowerCase().includes(q)) return;
+        const hasChords = /\[[A-Ga-g][#b]?(?:m|maj|min|dim|aug|sus|add|M)?\d*(?:\/[A-Ga-g][#b]?)?\]/.test(song.rawLyrics || '');
+        const safeTitle = (song.title || '').replace(/"/g, '&quot;');
+        htmlParts.push(`
+          <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border ${song.selected ? 'bg-slate-900/90 border-slate-700/80' : 'bg-slate-950/40 border-slate-800/40 opacity-50'}">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              <input type="checkbox" ${song.selected ? 'checked' : ''} onchange="toggleSingleChurchBulkSong(${idx})" class="rounded bg-slate-950 border-slate-600 text-emerald-500 focus:ring-0 shrink-0">
+              <span class="text-[10px] font-mono text-slate-500 w-6 shrink-0">#${idx + 1}</span>
+              <input type="text" value="${safeTitle}" onchange="updateChurchBulkSongTitle(${idx}, this.value)"
+                     class="bg-transparent text-xs font-bold text-white focus:bg-slate-950 focus:px-1.5 rounded border border-transparent focus:border-amber-500/60 focus:outline-none truncate flex-1 min-w-0">
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${hasChords ? '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">🎸 Acordes</span>' : ''}
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700">${song.slideCount} slides</span>
+            </div>
+          </div>`);
+      });
+
+      list.innerHTML = htmlParts.join('');
+    }
+
+    async function saveChurchBulkSongsToDb() {
+      const selected = churchBulkSongs.filter(s => s.selected);
+      if (selected.length === 0) {
+        showToast('⚠️ Selecciona al menos una canción', '⚠️');
+        return;
+      }
+
+      const saveBtn = document.getElementById('btnSaveChurchBulkSongs');
+      const saveText = document.getElementById('btnSaveChurchBulkSongsText');
+      if (saveBtn) saveBtn.disabled = true;
+      if (saveText) saveText.textContent = `⏳ Guardando ${selected.length} canciones en el servidor...`;
+
+      const scopeSel = document.getElementById('churchBulkScopeSelect');
+      const scopeVal = scopeSel ? scopeSel.value : 'LOCAL';
+      const addToTodayCheck = document.getElementById('churchBulkAddToTodayCheck');
+      const addToToday = addToTodayCheck ? addToTodayCheck.checked : false;
+
+      const currentOrgId = (typeof currentAccount !== 'undefined' && currentAccount && currentAccount.orgId) ? currentAccount.orgId : null;
+      let currentChurchId = null;
+      if (typeof activeImpersonatedChurch !== 'undefined' && activeImpersonatedChurch) {
+        currentChurchId = activeImpersonatedChurch.id || activeImpersonatedChurch.username;
+      } else if (typeof currentAccount !== 'undefined' && currentAccount) {
+        if (currentAccount.churchId) currentChurchId = currentAccount.churchId;
+        else if (currentAccount.isChurch) currentChurchId = currentAccount.id || currentAccount.username;
+        else if (!currentAccount.isOrgAdmin && !currentAccount.isSuperAdmin) currentChurchId = currentAccount.id;
+      }
+
+      const scopeBadge = (scopeVal === 'GLOBAL') ? '👑 OFICIAL NACIONAL' : '📍 SEDE LOCAL';
+      const targetChurchId = (scopeVal === 'LOCAL') ? currentChurchId : null;
+
+      let addedCount = 0;
+      let updatedCount = 0;
+      const nowBase = Date.now();
+
+      selected.forEach((song, idx) => {
+        const cleanSong = {
+          id: `song-bulk-${nowBase}-${idx}`,
+          category: 'alabanza',
+          title: song.title || `Canción ${idx + 1}`,
+          author: song.author || 'Autor Desconocido',
+          scope: scopeBadge,
+          targetOrgId: currentOrgId,
+          targetChurchId: targetChurchId,
+          isSystemGlobal: (scopeVal === 'GLOBAL' && !currentOrgId),
+          slides: song.slides,
+          rawLyrics: song.rawLyrics || ''
+        };
+
+        const existingIdx = libraryItems.findIndex(i =>
+          i.category !== 'medios' && i.category !== 'biblia' &&
+          (i.title || '').toLowerCase() === cleanSong.title.toLowerCase() &&
+          ((!currentOrgId && !i.targetOrgId) || (currentOrgId && i.targetOrgId === currentOrgId)) &&
+          ((!targetChurchId && !i.targetChurchId) || (targetChurchId && i.targetChurchId === targetChurchId))
+        );
+
+        if (existingIdx !== -1) {
+          cleanSong.id = libraryItems[existingIdx].id;
+          libraryItems[existingIdx] = cleanSong;
+          updatedCount++;
+        } else {
+          libraryItems.unshift(cleanSong);
+          addedCount++;
         }
 
-        if (l) l.value = content;
-        updateSongImportPreview();
-        showToast(`📄 Letra cargada: "${(t && t.value) ? t.value : file.name}"`, '✓');
-      };
-      reader.readAsText(file);
-      evt.target.value = '';
+        if (addToToday && !serviceItemIds.includes(cleanSong.id)) {
+          serviceItemIds.push(cleanSong.id);
+        }
+      });
+
+      if (addToToday) saveServiceItems();
+
+      const res = await saveDatabaseToServer();
+
+      renderSongsList();
+      renderCatalogSongs();
+      renderSlidesGrid();
+
+      if (saveBtn) saveBtn.disabled = false;
+      if (res && res.success) {
+        showToast(`✅ ¡${selected.length} canciones guardadas en la Base de Datos! (${addedCount} nuevas, ${updatedCount} actualizadas)`, '🚀');
+        clearChurchBulkImporter();
+        closeChurchBulkSongsModal();
+        // Abrir Catálogo en la pestaña de Canciones para que el usuario las vea al instante
+        openMediaCatalogModal();
+        setCatalogActiveSection('songs');
+      } else {
+        if (saveText) saveText.textContent = `🚀 Guardar ${selected.length} Canciones en Base de Datos`;
+        showToast(`⚠️ Guardadas localmente, pero hubo un aviso al sincronizar con el servidor: ${(res && res.error) ? res.error : 'reintenta'}`, '⚠️');
+      }
     }
 
     function closeNewSongModal() {
@@ -16299,12 +17055,13 @@ Pues resucitaste, Rey`
         if (metaMatch) {
           const key = metaMatch[1].toLowerCase();
           const val = metaMatch[2].replace(/[\{\}\[\]]/g, '').trim();
-          if ((key.startsWith('t') || key === 'title') && tInput) {
+          const songModalOpen = document.getElementById('newSongModal') && !document.getElementById('newSongModal').classList.contains('hidden');
+          if (songModalOpen && (key === 't' || key === 'title' || key === 'titulo' || key === 'título') && tInput) {
             if (!tInput.value || tInput.value.startsWith('Archivo') || /^\d+$/.test(tInput.value.trim())) {
               tInput.value = val;
             }
           }
-          if ((key.startsWith('a') || key === 'author' || key === 'artista' || key === 'por' || key === 'composer' || key === 'st' || key === 'subtitle') && aInput) {
+          if (songModalOpen && (key === 'a' || key === 'autor' || key === 'author' || key === 'artista' || key === 'artist' || key === 'por' || key === 'composer' || key === 'st' || key === 'subtitle') && aInput) {
             if (!aInput.value || aInput.value === 'Autor Desconocido') {
               aInput.value = val;
             }
@@ -16615,7 +17372,7 @@ Pues resucitaste, Rey`
         }));
       } catch (e) {}
 
-      fetch('/api/db/save', {
+      return fetch('/api/db/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -16624,7 +17381,13 @@ Pues resucitaste, Rey`
           organizations: organizations,
           churches: churches
         })
-      }).catch(err => console.warn('[OmniCast DB] Save warning:', err));
+      }).then(res => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      }).catch(err => {
+        console.warn('[OmniCast DB] Save warning:', err);
+        return { success: false, error: err.message };
+      });
     }
 
     async function loadDatabaseFromServer() {
@@ -24128,43 +24891,39 @@ Resucitaste en majestad`;
     }
 
     async function readBulkFiles(filesList) {
-      const files = Array.from(filesList);
-      if (!files.length) return;
-
-      const ta = document.getElementById('bulkSongsTextarea');
-      let combinedText = '';
-
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        try {
-          const content = await file.text();
-          if (content && content.trim()) {
-            const trimmed = content.trim();
-            const cleanFileName = file.name.replace(/\.[^/.]+$/, '').trim();
-            const hasHeader = /^[=\-#\s*]*[=\-]{3,}/m.test(trimmed) || 
-                              /^[\{\[]\s*(?:title|t[ií]tulo|t)\s*:/im.test(trimmed) ||
-                              /^(?:canción|cancion|título|titulo|song)\s*:/im.test(trimmed);
-            
-            if (files.length > 1 && !hasHeader) {
-              combinedText += `\n\n=== Canción: ${cleanFileName} ===\n${trimmed}\n`;
-            } else {
-              combinedText += `\n\n${trimmed}\n`;
-            }
-          }
-        } catch (err) {
-          console.warn('Error leyendo archivo en lote:', file.name, err);
-        }
+      const docs = await extractSongFilesPayload(filesList);
+      if (!docs.length) {
+        showToast('⚠️ No se encontró texto legible en los archivos seleccionados', '⚠️');
+        return;
       }
 
-      combinedText = combinedText.trim();
-      if (ta) {
-        ta.value = combinedText;
-        processBulkSongInput(true);
-        if (files.length === 1) {
-          showToast(`📄 Archivo "${files[0].name}" procesado (${parsedBulkSongs.length} canciones)`, '✓');
-        } else {
-          showToast(`📚 ${files.length} archivos procesados (${parsedBulkSongs.length} canciones detectadas)`, '✓');
+      const ta = document.getElementById('bulkSongsTextarea');
+      const allSongs = [];
+      let combinedPreview = '';
+
+      docs.forEach((doc, idx) => {
+        const cleanFileName = doc.fileName.replace(/\.[^/.]+$/, '').replace(/[_]+/g, ' ').trim();
+        const parsed = parseBulkSongCatalog(doc.text, cleanFileName);
+        parsed.forEach(s => allSongs.push(s));
+        if (idx < 25) {
+          combinedPreview += `\n\n=== Canción: ${cleanFileName} ===\n${doc.text.trim()}`;
         }
+      });
+
+      if (ta) {
+        ta.value = docs.length === 1 ? docs[0].text : combinedPreview.trim();
+      }
+      const charsCountEl = document.getElementById('bulkCharsCount');
+      const totalChars = docs.reduce((a, d) => a + d.text.length, 0);
+      if (charsCountEl) charsCountEl.textContent = `${totalChars.toLocaleString()} caracteres (${docs.length} archivo${docs.length === 1 ? '' : 's'})`;
+
+      parsedBulkSongs = allSongs;
+      renderBulkSongsList();
+
+      if (docs.length === 1) {
+        showToast(`📄 Archivo "${docs[0].fileName}" procesado (${parsedBulkSongs.length} canciones)`, '✓');
+      } else {
+        showToast(`📚 ${docs.length} archivos procesados (${parsedBulkSongs.length} canciones detectadas)`, '✓');
       }
     }
 
@@ -24172,22 +24931,49 @@ Resucitaste en majestad`;
       readBulkFiles([file]);
     }
 
-    function parseBulkSongCatalog(rawText) {
+    function parseBulkSongCatalog(rawText, fallbackTitle = '', groupingMode = '2') {
       if (!rawText || !rawText.trim()) return [];
 
-      const normalized = rawText.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+      const normalized = rawText.replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/\f/g, '\n---\n');
       const lines = normalized.split('\n');
+
+      // Detectar si el documento usa encabezados explícitos (ChordPro {title:}, === Título ===, # Título, {new_song})
+      // para evitar partir versos numerados ("1. Santo eres Tú") dentro de una canción ChordPro.
+      const hasExplicitSongHeaders = lines.some(l => {
+        const t = l.trim();
+        return /^[=\-*]{3,}\s*(?:canción|cancion|song)?\s*:?\s*.+?\s*[=\-*]{3,}$/i.test(t) ||
+               /^[\{\[]\s*(?:t[ií]tulo|title|t)\s*:\s*.+?[\}\]]$/i.test(t) ||
+               /^[\{\[]\s*(?:new_song|ns)\s*[\}\]]$/i.test(t) ||
+               /^#{1,2}\s+.+/.test(t);
+      });
+
       const songBlocks = [];
       let currentBlock = null;
+      let pendingNewSong = false;
+
+      const pushCurrent = () => {
+        if (currentBlock && currentBlock.lines.some(l => l.trim().length > 0)) {
+          songBlocks.push(currentBlock);
+        }
+        currentBlock = null;
+      };
 
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
         const trimmed = line.trim();
 
-        let detectedTitle = null;
+        // Standalone song separator line: ===, ---, ***, ___, ~~~ or {new_song} / {ns}
+        if (/^(?:={3,}|-{3,}|\*{3,}|_{3,}|~{3,})$/.test(trimmed) || /^[\{\[]\s*(?:new_song|ns)\s*[\}\]]$/i.test(trimmed)) {
+          pushCurrent();
+          pendingNewSong = true;
+          continue;
+        }
 
-        // Pattern 1: === Canción: Título === or --- Canción: Título --- or === Título ===
-        const delimMatch = trimmed.match(/^[=\-]{3,}\s*(?:canción|cancion|song)?\s*:?\s*(.+?)\s*[=\-]{3,}$/i);
+        let detectedTitle = null;
+        let keepLineInRaw = false;
+
+        // Pattern 1: === Canción: Título === or --- Título --- or *** Título ***
+        const delimMatch = trimmed.match(/^[=\-*]{3,}\s*(?:canción|cancion|song|título|titulo)?\s*:?\s*(.+?)\s*[=\-*]{3,}$/i);
         if (delimMatch && delimMatch[1].trim()) {
           detectedTitle = delimMatch[1].trim();
         }
@@ -24200,46 +24986,67 @@ Resucitaste en majestad`;
           }
         }
 
-        // Pattern 3: Explicit prefix "Canción: Título" or "Título: Nombre" or ChordPro "{title: Nombre}"
+        // Pattern 3: ChordPro {title: ...} / {t: ...} / [Título: ...] or Explicit "Canción: ..." / "Título: ..."
         if (!detectedTitle) {
           const chordProTitleMatch = trimmed.match(/^[\{\[]\s*(?:t[ií]tulo|title|t)\s*:\s*(.+?)[\}\]]$/i);
           if (chordProTitleMatch && chordProTitleMatch[1].trim()) {
             detectedTitle = chordProTitleMatch[1].trim();
+            keepLineInRaw = true;
           }
         }
         if (!detectedTitle) {
-          const explicitMatch = trimmed.match(/^(?:canción|cancion|título|titulo|song)\s*:\s*(.+)$/i);
+          const explicitMatch = trimmed.match(/^(?:canción|cancion|título|titulo|song|title)\s*:\s*(.+)$/i);
           if (explicitMatch && explicitMatch[1].trim()) {
             detectedTitle = explicitMatch[1].trim();
+            keepLineInRaw = true;
           }
         }
 
-        // Pattern 4: Numbered song "1. Título" or "1) Título"
-        if (!detectedTitle) {
-          const numMatch = trimmed.match(/^\d+[\.\)]\s+([A-ZÁÉÍÓÚÑ].{2,})$/);
-          if (numMatch && numMatch[1].trim()) {
-            detectedTitle = numMatch[1].trim();
+        // Pattern 4: Numbered song "1. ¡Hosanna!", "01 - Gracia Sublime", "1) Cuán Grande"
+        // Solo si el documento no usa encabezados explícitos {title:} o ===
+        if (!detectedTitle && !hasExplicitSongHeaders) {
+          const numMatch = trimmed.match(/^\d{1,4}\s*(?:[\.\)\-]|\.\-)\s+([¡¿"'A-ZÁÉÍÓÚÑ].{2,})$/);
+          if (numMatch && numMatch[1].trim() && numMatch[1].trim().length <= 90) {
+            // Evitar confundir con "1. Verso" o versículos cortos con acordes inline
+            if (!/\[[A-Ga-g]/.test(numMatch[1])) {
+              detectedTitle = numMatch[1].trim();
+            }
           }
         }
 
         if (detectedTitle) {
-          detectedTitle = detectedTitle.replace(/^[=\-#\s*]+|[=\-#\s*]+$/g, '').replace(/^(?:canción|cancion|song|título|titulo)\s*:\s*/i, '').trim();
-          if (currentBlock && currentBlock.lines.some(l => l.trim().length > 0)) {
-            songBlocks.push(currentBlock);
-          }
+          detectedTitle = detectedTitle
+            .replace(/^[=\-#\s*]+|[=\-#\s*]+$/g, '')
+            .replace(/^(?:canción|cancion|song|título|titulo|title)\s*:\s*/i, '')
+            .trim();
+          pushCurrent();
+          pendingNewSong = false;
           currentBlock = {
             title: detectedTitle,
-            author: 'Oficial Nacional',
-            lines: []
+            author: '',
+            lines: keepLineInRaw ? [line] : []
           };
           continue;
         }
 
-        // Check if current line specifies author: "Autor: ...", "Por: ..."
-        if (currentBlock && currentBlock.lines.length < 5) {
-          const authorMatch = trimmed.match(/^(?:autor|por|artista|artist)\s*:\s*(.+)$/i);
+        // If we just saw a standalone divider (--- / === / {new_song}), first non-empty line is title (unless it's a chord/section/directive)
+        if (pendingNewSong && trimmed) {
+          pendingNewSong = false;
+          const isDirectiveOrSection = /^[\{\[]/.test(trimmed);
+          currentBlock = {
+            title: isDirectiveOrSection ? '' : trimmed.replace(/^\d+[\.\)\-]\s*/, '').trim(),
+            author: '',
+            lines: isDirectiveOrSection ? [line] : []
+          };
+          continue;
+        }
+
+        // Check if current line specifies author: "Autor: ...", "{artist: ...}", "{st: ...}"
+        if (currentBlock && currentBlock.lines.length < 8) {
+          const authorMatch = trimmed.match(/^[\{\[]?\s*(?:autor|author|por|artista|artist|composer|a|st|subtitle)\s*:\s*(.+?)[\}\]]?$/i);
           if (authorMatch && authorMatch[1].trim()) {
-            currentBlock.author = authorMatch[1].trim();
+            if (!currentBlock.author) currentBlock.author = authorMatch[1].replace(/[\{\}\[\]]/g, '').trim();
+            currentBlock.lines.push(line);
             continue;
           }
         }
@@ -24247,30 +25054,41 @@ Resucitaste en majestad`;
         if (currentBlock) {
           currentBlock.lines.push(line);
         } else if (trimmed) {
-          // If first song doesn't have an explicit divider
-          currentBlock = {
-            title: trimmed,
-            author: 'Oficial Nacional',
-            lines: []
-          };
+          // Primer bloque sin encabezado explícito: usar fallbackTitle (nombre de archivo) si existe
+          const isDirectiveOrChordOrSection = /^[\{\[]/.test(trimmed);
+          if (fallbackTitle || isDirectiveOrChordOrSection) {
+            currentBlock = {
+              title: fallbackTitle || '',
+              author: '',
+              lines: [line]
+            };
+          } else {
+            currentBlock = {
+              title: trimmed,
+              author: '',
+              lines: []
+            };
+          }
         }
       }
 
-      if (currentBlock && currentBlock.lines.some(l => l.trim().length > 0)) {
-        songBlocks.push(currentBlock);
-      }
+      pushCurrent();
 
       const results = [];
       songBlocks.forEach((block, idx) => {
         const rawLyrics = block.lines.join('\n').trim();
-        const slides = parseSongLyrics(rawLyrics);
+        if (!rawLyrics) return;
+        const meta = extractSongMetadataFromText(rawLyrics);
+        const finalTitle = (block.title || meta.title || fallbackTitle || `Canción ${idx + 1}`).trim();
+        const finalAuthor = (block.author || meta.author || 'Autor Desconocido').trim();
+        const slides = parseSongLyrics(rawLyrics, groupingMode);
         if (slides.length > 0) {
           const sections = [...new Set(slides.map(s => s.badge))];
           results.push({
             id: `hq-bulk-${Date.now()}-${idx}`,
             category: 'alabanza',
-            title: block.title,
-            author: block.author || 'Oficial Nacional',
+            title: finalTitle,
+            author: finalAuthor,
             scope: '👑 OFICIAL NACIONAL',
             slides: slides,
             slideCount: slides.length,
@@ -25160,7 +25978,8 @@ Resucitaste en majestad`;
           targetOrgId: targetOrgId,
           targetChurchId: targetChurchId,
           isSystemGlobal: isSystemGlobal,
-          slides: song.slides
+          slides: song.slides,
+          rawLyrics: song.rawLyrics || ''
         };
 
         const existingIdx = libraryItems.findIndex(i => 
