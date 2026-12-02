@@ -562,7 +562,7 @@
             </div>
           </div>
 
-          <div id="songsList" class="flex-1 overflow-y-auto p-2 space-y-1.5">
+          <div id="songsList" class="flex-1 overflow-y-auto p-2 space-y-1.5" style="scrollbar-gutter: stable;">
             <!-- Populated by JS -->
           </div>
 
@@ -12787,13 +12787,13 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
     }
 
     // Renderiza EXCLUSIVAMENTE los elementos del Servicio de Hoy en el menú lateral
-    function renderSongsList() {
+    function renderSongsList(forceRebuild = false) {
       const container = document.getElementById('songsList');
       if (!container) return;
-      container.innerHTML = '';
 
       if (serviceItemsLoadedForTenant !== getActiveChurchId()) {
         loadServiceItems();
+        forceRebuild = true;
       }
 
       // Filtrar elementos activos del servicio desde libraryItems
@@ -12804,7 +12804,10 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       const counterBadge = document.getElementById('serviceCounterBadge');
       if (counterBadge) counterBadge.textContent = `${activeServiceItems.length} Activos`;
 
+      const currentSelectedId = libraryItems[currentItemIndex] ? libraryItems[currentItemIndex].id : null;
+
       if (activeServiceItems.length === 0) {
+        container.dataset.renderedSig = '';
         container.innerHTML = `
           <div class="p-6 text-center text-slate-400 flex flex-col items-center justify-center gap-3 my-auto">
             <div class="p-3 rounded-full bg-slate-800/80 border border-slate-700/80 text-sky-400">
@@ -12814,7 +12817,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
               <p class="text-xs font-bold text-slate-200">El Servicio de Hoy está vacío</p>
               <p class="text-[11px] text-slate-500 mt-0.5 max-w-[200px]">Abre el catálogo general para agregar canciones, pasajes o videos.</p>
             </div>
-            <button onclick="openMediaCatalogModal()" class="mt-1 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs flex items-center gap-1.5 shadow transition active:scale-95">
+            <button onclick="openMediaCatalogModal()" class="mt-1 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs flex items-center gap-1.5 shadow transition-colors active:scale-95">
               <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
               <span>Abrir Catálogo</span>
             </button>
@@ -12824,9 +12827,24 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         return;
       }
 
-      activeServiceItems.forEach((item, index) => {
-        const originalIndex = libraryItems.indexOf(item);
-        const currentSelectedId = libraryItems[currentItemIndex] ? libraryItems[currentItemIndex].id : null;
+      // Fast-path sin parpadeo ni temblor: si la lista y títulos no cambiaron, solo actualizar la clase activa en sitio
+      const renderSig = activeServiceItems.map(i => `${i.id}::${i.title || ''}::${i.author || ''}`).join('|');
+      if (!forceRebuild && container.dataset.renderedSig === renderSig && container.children.length === activeServiceItems.length) {
+        const selectedCls = 'p-2.5 rounded-xl border cursor-pointer transition-colors duration-150 flex items-center justify-between gap-2 group bg-sky-500/20 border-sky-400 text-white shadow-md shadow-sky-500/10';
+        const normalCls = 'p-2.5 rounded-xl border cursor-pointer transition-colors duration-150 flex items-center justify-between gap-2 group bg-slate-900/70 border-slate-800 text-slate-300 hover:bg-slate-800/60 hover:text-white';
+        for (let idx = 0; idx < container.children.length; idx++) {
+          const row = container.children[idx];
+          const isSel = row.dataset.itemId === currentSelectedId;
+          row.className = isSel ? selectedCls : normalCls;
+        }
+        return;
+      }
+
+      const prevScrollTop = container.scrollTop;
+      const frag = document.createDocumentFragment();
+      const trashSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5 shrink-0"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>';
+
+      activeServiceItems.forEach((item) => {
         const isSelected = item.id === currentSelectedId;
         const isImage = Boolean(item.isImage || (item.imageUrl && !item.videoUrl));
         const isVideo = !isImage && (item.category === 'medios' || Boolean(item.isVideo) || Boolean(item.videoUrl));
@@ -12838,7 +12856,8 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         );
 
         const div = document.createElement('div');
-        div.className = `p-2.5 rounded-xl border cursor-pointer transition flex items-center justify-between gap-2 group ${
+        div.dataset.itemId = item.id;
+        div.className = `p-2.5 rounded-xl border cursor-pointer transition-colors duration-150 flex items-center justify-between gap-2 group ${
           isSelected 
             ? 'bg-sky-500/20 border-sky-400 text-white shadow-md shadow-sky-500/10' 
             : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:bg-slate-800/60 hover:text-white'
@@ -12883,15 +12902,18 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
           </div>
           <div class="flex items-center gap-1 shrink-0">
             ${badgeHtml}
-            <button onclick="removeFromService('${item.id}', event)" title="Quitar del servicio" class="opacity-0 group-hover:opacity-100 p-1 hover:text-red-400 rounded transition text-slate-400">
-              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            <button onclick="removeFromService('${item.id}', event)" title="Quitar del servicio" class="opacity-0 group-hover:opacity-100 p-1 hover:text-red-400 rounded transition-opacity text-slate-400 shrink-0 w-6 h-6 flex items-center justify-center">
+              ${trashSvg}
             </button>
           </div>
         `;
-        container.appendChild(div);
+        frag.appendChild(div);
       });
 
-      if (window.lucide) lucide.createIcons();
+      container.innerHTML = '';
+      container.appendChild(frag);
+      container.dataset.renderedSig = renderSig;
+      container.scrollTop = prevScrollTop;
     }
 
     var activeVideoMuted = false;
@@ -13491,6 +13513,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         // En proyector de sala NO mostrar 'VERSO 1' o 'CORO' ni citas superiores de biblia
         badge: (isClear || isImageOnly || (item && (item.category === 'cancion' || item.category === 'biblia'))) ? '' : (slide.badge || ''),
         nextText: nextSlide ? nextSlide.text : '--- Fin de la sección ---',
+        songId: item.id,
         songTitle: item.title,
         isVideo: isVideo,
         isImage: isImage,
@@ -13527,6 +13550,9 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
 
       liveChannel.postMessage({ type: 'SLIDE_UPDATE', payload });
       localStorage.setItem('omnicast_current_slide', JSON.stringify(payload));
+      if (item && item.id) {
+        try { localStorage.setItem('omnicast_active_song_id', item.id); } catch (e) {}
+      }
 
       if (sendServerSync) {
         fetch('/api/sync', {
