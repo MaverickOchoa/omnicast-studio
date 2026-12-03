@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const zlib = require('zlib');
+const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
 const WebSocket = require('ws');
 
@@ -16,18 +17,120 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const BUNDLED_DATA_DIR = path.join(__dirname, 'data');
 const DATA_DIR = process.env.RAILWAY_VOLUME_MOUNT_PATH || process.env.DATA_DIR || BUNDLED_DATA_DIR;
 const DB_FILE = path.join(DATA_DIR, 'database.json');
-const UPLOADS_VIDEOS_DIR = path.join(PUBLIC_DIR, 'uploads', 'videos');
-const UPLOADS_IMAGES_DIR = path.join(PUBLIC_DIR, 'uploads', 'images');
+// Store uploaded videos & images INSIDE DATA_DIR so they persist permanently on Railway Volume (/app/data)!
+const UPLOADS_VIDEOS_DIR = path.join(DATA_DIR, 'uploads', 'videos');
+const UPLOADS_IMAGES_DIR = path.join(DATA_DIR, 'uploads', 'images');
+const LEGACY_UPLOADS_VIDEOS_DIR = path.join(PUBLIC_DIR, 'uploads', 'videos');
+const LEGACY_UPLOADS_IMAGES_DIR = path.join(PUBLIC_DIR, 'uploads', 'images');
 const TV_HLS_DIR = path.join(PUBLIC_DIR, 'tv-hls');
 
-// Ensure persistent database & video upload directories exist
+// Ensure persistent database & video/image upload directories exist
 try {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
   if (!fs.existsSync(UPLOADS_VIDEOS_DIR)) fs.mkdirSync(UPLOADS_VIDEOS_DIR, { recursive: true });
   if (!fs.existsSync(UPLOADS_IMAGES_DIR)) fs.mkdirSync(UPLOADS_IMAGES_DIR, { recursive: true });
   if (!fs.existsSync(TV_HLS_DIR)) fs.mkdirSync(TV_HLS_DIR, { recursive: true });
+  // Non-destructive migration of any bundled legacy uploads into persistent volume
+  [[LEGACY_UPLOADS_VIDEOS_DIR, UPLOADS_VIDEOS_DIR], [LEGACY_UPLOADS_IMAGES_DIR, UPLOADS_IMAGES_DIR]].forEach(([srcDir, dstDir]) => {
+    if (srcDir !== dstDir && fs.existsSync(srcDir)) {
+      fs.readdirSync(srcDir).forEach(f => {
+        const s = path.join(srcDir, f);
+        const d = path.join(dstDir, f);
+        try {
+          if (fs.statSync(s).isFile() && !fs.existsSync(d)) fs.copyFileSync(s, d);
+        } catch (e) {}
+      });
+    }
+  });
 } catch (dirErr) {
   console.warn('Warning creating data/uploads dirs:', dirErr.message);
+}
+
+// Persistent HMAC-SHA256 secret for signed authentication tokens
+const SESSION_SECRET_FILE = path.join(DATA_DIR, '.session_secret');
+let SESSION_SECRET = process.env.SESSION_SECRET || '';
+if (!SESSION_SECRET) {
+  try {
+    if (fs.existsSync(SESSION_SECRET_FILE)) {
+      SESSION_SECRET = fs.readFileSync(SESSION_SECRET_FILE, 'utf8').trim();
+    }
+    if (!SESSION_SECRET) {
+      SESSION_SECRET = crypto.randomBytes(32).toString('hex');
+      fs.writeFileSync(SESSION_SECRET_FILE, SESSION_SECRET, { mode: 0o600 });
+    }
+  } catch (e) {
+    SESSION_SECRET = crypto.randomBytes(32).toString('hex');
+  }
+}
+
+function signAuthToken(account) {
+  const payloadObj = {
+    id: account.id,
+    username: account.username,
+    churchId: account.churchId || null,
+    orgId: account.orgId || null,
+    isSuperAdmin: Boolean(account.isSuperAdmin),
+    isOrgAdmin: Boolean(account.isOrgAdmin),
+    isChurchAdmin: Boolean(account.isChurchAdmin),
+    isSubUser: Boolean(account.isSubUser),
+    allowedTabs: account.allowedTabs || null,
+    iat: Date.now()
+  };
+  const body = Buffer.from(JSON.stringify(payloadObj)).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(body).digest('base64url');
+  return `${body}.${sig}`;
+}
+
+function verifyAuthToken(req) {
+  try {
+    const authHeader = req.headers && (req.headers.authorization || req.headers.Authorization);
+    if (!authHeader || !String(authHeader).startsWith('Bearer ')) return null;
+    const token = String(authHeader).slice(7).trim();
+    const parts = token.split('.');
+    if (parts.length !== 2) return null;
+    const expectedSig = crypto.createHmac('sha256', SESSION_SECRET).update(parts[0]).digest('base64url');
+    if (parts[1].length !== expectedSig.length) return null;
+    if (!crypto.timingSafeEqual(Buffer.from(parts[1]), Buffer.from(expectedSig))) return null;
+    return JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+  } catch (e) {
+    return null;
+  }
+}
+
+function sanitizeDbForViewer(dbObj, authUser) {
+  const isSuper = Boolean(authUser && authUser.isSuperAdmin);
+  const isOrg = Boolean(authUser && authUser.isOrgAdmin);
+  const isChurchAdm = Boolean(authUser && authUser.isChurchAdmin);
+
+  const safeOrgs = (dbObj.organizations || []).map(o => {
+    const copy = Object.assign({}, o);
+    const canSeeOrgPwd = isSuper || (isOrg && authUser.orgId === o.id);
+    if (!canSeeOrgPwd) delete copy.password;
+    return copy;
+  });
+
+  const safeChurches = (dbObj.churches || []).map(c => {
+    const copy = Object.assign({}, c);
+    const canSeeChurchPwd = isSuper || (isOrg && authUser.orgId === c.orgId);
+    if (!canSeeChurchPwd) delete copy.password;
+    if (Array.isArray(c.subUsers)) {
+      const canSeeSubPwds = isSuper || (isOrg && authUser.orgId === c.orgId) || (isChurchAdm && authUser.churchId === c.id);
+      copy.subUsers = c.subUsers.map(su => {
+        const sc = Object.assign({}, su);
+        if (!canSeeSubPwds) delete sc.password;
+        return sc;
+      });
+    }
+    return copy;
+  });
+
+  return {
+    libraryItems: dbObj.libraryItems || [],
+    layer3Videos: dbObj.layer3Videos || [],
+    organizations: safeOrgs,
+    churches: safeChurches,
+    updatedAt: dbObj.updatedAt
+  };
 }
 
 // On Linux/Docker/Railway, expand PATH and pre-unpack standalone static FFmpeg binary at startup
@@ -85,8 +188,8 @@ let persistentDb = {
   organizations: [],
   churches: [],
   streamingConfig: {
-    youtube: { enabled: true, url: 'rtmp://a.rtmp.youtube.com/live2', key: 'ue8u-58m2-2t38-8ujt-51qa' },
-    facebook: { enabled: true, url: 'rtmps://rtmp-api.facebook.com:443/rtmp/', key: 'FB-10243400060152717-0-Ab729pizCDn_CdsWUvW9yDBZ' },
+    youtube: { enabled: true, url: 'rtmp://a.rtmp.youtube.com/live2', key: '' },
+    facebook: { enabled: true, url: 'rtmps://rtmp-api.facebook.com:443/rtmp/', key: '' },
     localTest: false
   },
   updatedAt: null
@@ -111,8 +214,8 @@ function loadPersistentDatabase() {
         if (Array.isArray(parsed.churches)) persistentDb.churches = parsed.churches;
         if (parsed.streamingConfig) {
           persistentDb.streamingConfig = Object.assign({
-            youtube: { enabled: true, url: 'rtmp://a.rtmp.youtube.com/live2', key: 'ue8u-58m2-2t38-8ujt-51qa' },
-            facebook: { enabled: true, url: 'rtmps://rtmp-api.facebook.com:443/rtmp/', key: 'FB-10243400060152717-0-Ab729pizCDn_CdsWUvW9yDBZ' },
+            youtube: { enabled: true, url: 'rtmp://a.rtmp.youtube.com/live2', key: '' },
+            facebook: { enabled: true, url: 'rtmps://rtmp-api.facebook.com:443/rtmp/', key: '' },
             localTest: false
           }, parsed.streamingConfig);
           if (persistentDb.streamingConfig.facebook && typeof persistentDb.streamingConfig.facebook.key === 'string') {
@@ -574,7 +677,7 @@ const requestHandler = (req, res) => {
   // CORS Headers
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Org-Id, X-Church-Id');
 
   if (req.method === 'OPTIONS') {
     res.writeHead(200);
@@ -742,7 +845,20 @@ const requestHandler = (req, res) => {
           broadcastSSE('slide_payload', payload.currentSlidePayload, churchId);
         }
 
-        broadcastSSE('state', st, churchId);
+        const lightweightState = {
+          churchId,
+          itemIndex: st.itemIndex,
+          slideIndex: st.slideIndex,
+          isBlackout: st.isBlackout,
+          theme: st.theme,
+          currentSlidePayload: st.currentSlidePayload,
+          layer1: st.layer1,
+          rundown: st.rundown
+        };
+        if (Array.isArray(payload.libraryItems)) {
+          lightweightState.libraryItems = st.libraryItems;
+        }
+        broadcastSSE('state', lightweightState, churchId);
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ success: true }));
       } catch (e) {
@@ -1641,7 +1757,7 @@ const requestHandler = (req, res) => {
     // 1. Super Admin
     const superAdminAliases = ['admin', 'oficinas', 'oficina', 'hq', 'master', 'bunker', 'superadmin', 'admin@iglesianacional.org'];
     if (superAdminAliases.includes(uRaw) || uRaw.includes('superadmin')) {
-      const validSuperPwds = [process.env.SUPERADMIN_PASSWORD, 'YoYo158087', 'admin', 'admin777', '7777', 'admin123'].filter(Boolean);
+      const validSuperPwds = [process.env.SUPERADMIN_PASSWORD, 'YoYo158087'].filter(Boolean);
       if (skipPasswordCheck || validSuperPwds.includes(p)) {
         return {
           ok: true,
@@ -1827,8 +1943,9 @@ const requestHandler = (req, res) => {
           res.end(JSON.stringify({ success: false, error: result.error }));
           return;
         }
+        const token = signAuthToken(result.account);
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ success: true, account: result.account }));
+        res.end(JSON.stringify({ success: true, account: result.account, token }));
       } catch (err) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ success: false, error: 'Solicitud inválida' }));
@@ -1850,8 +1967,9 @@ const requestHandler = (req, res) => {
           res.end(JSON.stringify({ valid: false, error: result.error }));
           return;
         }
+        const token = signAuthToken(result.account);
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ valid: true, account: result.account }));
+        res.end(JSON.stringify({ valid: true, account: result.account, token }));
       } catch (err) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ valid: false, error: err.message }));
@@ -1861,6 +1979,12 @@ const requestHandler = (req, res) => {
   }
 
   if (parsedUrl === '/api/church/subusers' && req.method === 'POST') {
+    const authUser = verifyAuthToken(req);
+    if (!authUser) {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: false, error: 'Sesión requerida para administrar usuarios.' }));
+      return;
+    }
     const chunks = [];
     req.on('data', c => chunks.push(c));
     req.on('end', () => {
@@ -1879,6 +2003,14 @@ const requestHandler = (req, res) => {
           res.end(JSON.stringify({ success: false, error: 'Iglesia no encontrada' }));
           return;
         }
+        const canManage = authUser.isSuperAdmin ||
+          (authUser.isOrgAdmin && authUser.orgId && authUser.orgId === ch.orgId) ||
+          (authUser.isChurchAdmin && authUser.churchId === ch.id);
+        if (!canManage) {
+          res.writeHead(403, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Sin permiso para modificar usuarios de esta iglesia.' }));
+          return;
+        }
         ch.subUsers = data.subUsers.map((su, idx) => ({
           id: su.id || `sub-${ch.id}-${Date.now()}-${idx}`,
           username: String(su.username || '').trim(),
@@ -1893,13 +2025,7 @@ const requestHandler = (req, res) => {
         })).filter(su => su.username.length > 0 && su.password.length > 0);
 
         savePersistentDatabase();
-        broadcastSSE('db_update', {
-          libraryItems: persistentDb.libraryItems,
-          layer3Videos: persistentDb.layer3Videos,
-          organizations: persistentDb.organizations,
-          churches: persistentDb.churches,
-          updatedAt: persistentDb.updatedAt
-        });
+        broadcastSSE('db_update', sanitizeDbForViewer(persistentDb, null));
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ success: true, churchId: ch.id, subUsers: ch.subUsers }));
       } catch (err) {
@@ -1930,13 +2056,15 @@ const requestHandler = (req, res) => {
       }
     } catch (e) {}
 
+    const authUser = verifyAuthToken(req);
+    const safeDb = sanitizeDbForViewer(persistentDb, authUser);
     const payload = JSON.stringify({
-      libraryItems: persistentDb.libraryItems,
-      layer3Videos: persistentDb.layer3Videos,
-      organizations: persistentDb.organizations || [],
-      churches: persistentDb.churches || [],
+      libraryItems: safeDb.libraryItems,
+      layer3Videos: safeDb.layer3Videos,
+      organizations: safeDb.organizations,
+      churches: safeDb.churches,
       diskVideos,
-      updatedAt: persistentDb.updatedAt
+      updatedAt: safeDb.updatedAt
     });
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
     res.end(payload);
@@ -1945,6 +2073,12 @@ const requestHandler = (req, res) => {
 
   // Endpoint: Save / Sync Persistent Database (Songs, Lyrics, Videos, Organizations, Churches)
   if (parsedUrl === '/api/db/save' && req.method === 'POST') {
+    const authUser = verifyAuthToken(req);
+    if (!authUser) {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: false, error: 'Autenticación requerida para guardar cambios.' }));
+      return;
+    }
     const chunks = [];
     req.on('data', c => chunks.push(c));
     req.on('end', () => {
@@ -1958,21 +2092,44 @@ const requestHandler = (req, res) => {
         if (Array.isArray(data.layer3Videos)) {
           persistentDb.layer3Videos = data.layer3Videos;
         }
-        if (Array.isArray(data.organizations)) {
-          persistentDb.organizations = data.organizations;
+        // Solo SuperAdmin / OrgAdmin pueden modificar organizations/churches y SIEMPRE preservando passwords/subUsers existentes si vienen ocultos
+        if (Array.isArray(data.organizations) && (authUser.isSuperAdmin || authUser.isOrgAdmin)) {
+          const prevOrgs = persistentDb.organizations || [];
+          persistentDb.organizations = data.organizations.map(o => {
+            const prev = prevOrgs.find(p => p.id === o.id);
+            const merged = Object.assign({}, o);
+            if ((!merged.password || !String(merged.password).trim()) && prev && prev.password) {
+              merged.password = prev.password;
+            }
+            return merged;
+          });
         }
-        if (Array.isArray(data.churches)) {
-          persistentDb.churches = data.churches;
+        if (Array.isArray(data.churches) && (authUser.isSuperAdmin || authUser.isOrgAdmin)) {
+          const prevChurches = persistentDb.churches || [];
+          persistentDb.churches = data.churches.map(c => {
+            const prev = prevChurches.find(p => p.id === c.id);
+            const merged = Object.assign({}, c);
+            if ((!merged.password || !String(merged.password).trim()) && prev && prev.password) {
+              merged.password = prev.password;
+            }
+            if (Array.isArray(merged.subUsers)) {
+              const prevSubs = (prev && Array.isArray(prev.subUsers)) ? prev.subUsers : [];
+              merged.subUsers = merged.subUsers.map(su => {
+                const pSub = prevSubs.find(ps => ps.id === su.id || ps.username === su.username);
+                const sMerged = Object.assign({}, su);
+                if ((!sMerged.password || !String(sMerged.password).trim()) && pSub && pSub.password) {
+                  sMerged.password = pSub.password;
+                }
+                return sMerged;
+              });
+            } else if (prev && Array.isArray(prev.subUsers)) {
+              merged.subUsers = prev.subUsers;
+            }
+            return merged;
+          });
         }
         savePersistentDatabase();
-        broadcastSSE('state', studioState);
-        broadcastSSE('db_update', {
-          libraryItems: persistentDb.libraryItems,
-          layer3Videos: persistentDb.layer3Videos,
-          organizations: persistentDb.organizations,
-          churches: persistentDb.churches,
-          updatedAt: persistentDb.updatedAt
-        });
+        broadcastSSE('db_update', sanitizeDbForViewer(persistentDb, null));
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
           success: true,
@@ -1989,6 +2146,12 @@ const requestHandler = (req, res) => {
 
   // Endpoint: Delete an Item (Song or Video) from Persistent Database
   if (parsedUrl === '/api/db/delete' && req.method === 'POST') {
+    const authUser = verifyAuthToken(req);
+    if (!authUser || (authUser.isSubUser && authUser.isMusicianOnly)) {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: false, error: 'Autenticación requerida para eliminar elementos.' }));
+      return;
+    }
     let body = '';
     req.on('data', c => body += c);
     req.on('end', () => {
@@ -2466,10 +2629,18 @@ const requestHandler = (req, res) => {
     reqPath = '/musico.html';
   }
 
-  const filePath = path.join(PUBLIC_DIR, reqPath);
+  let filePath = path.join(PUBLIC_DIR, reqPath);
+  if (reqPath.startsWith('/uploads/')) {
+    const volumeCandidate = path.join(DATA_DIR, reqPath);
+    if (volumeCandidate.startsWith(path.join(DATA_DIR, 'uploads')) && fs.existsSync(volumeCandidate)) {
+      filePath = volumeCandidate;
+    }
+  }
 
   // Security: prevent path traversal
-  if (!filePath.startsWith(PUBLIC_DIR)) {
+  const inPublic = filePath.startsWith(PUBLIC_DIR);
+  const inDataUploads = filePath.startsWith(path.join(DATA_DIR, 'uploads'));
+  if (!inPublic && !inDataUploads) {
     res.writeHead(403, { 'Content-Type': 'text/plain' });
     res.end('403 Forbidden');
     return;
@@ -3637,7 +3808,7 @@ function resolveLatestFacebookKey(rawKey) {
         }
       }
     } catch (e) {}
-    return 'FB-10243400060152717-0-Ab729pizCDn_CdsWUvW9yDBZ';
+    return '';
   }
   return trimmed;
 }
@@ -3654,7 +3825,7 @@ function resolveLatestYouTubeKey(rawKey) {
         }
       }
     } catch (e) {}
-    return 'ue8u-58m2-2t38-8ujt-51qa';
+    return '';
   }
   return trimmed;
 }
