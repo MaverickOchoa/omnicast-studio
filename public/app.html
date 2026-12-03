@@ -72,6 +72,9 @@
       background: transparent !important;
       color: #64748b !important;
     }
+    .stream-key-masked {
+      -webkit-text-security: disc;
+    }
 
     /* Wirecast Shot styling */
     .wirecast-shot {
@@ -6024,9 +6027,10 @@ Te adoraré, te adoraré..."
               <div>
                 <label class="text-[10px] text-slate-300 font-semibold block mb-1">Clave de Transmisión (Stream Key):</label>
                 <div class="relative">
-                  <input type="password" id="ytStreamKey" value="ue8u-58m2-2t38-8ujt-51qa" placeholder="Pega aquí tu clave de YouTube Live" 
+                  <input type="text" id="ytStreamKey" value="ue8u-58m2-2t38-8ujt-51qa" placeholder="Pega aquí tu clave de YouTube Live" 
+                         autocomplete="off" data-lpignore="true" data-1p-ignore="true" spellcheck="false"
                          onfocus="this.select()" oninput="onStreamingKeyInput()"
-                         class="w-full bg-slate-950 border border-slate-700 focus:border-red-500 rounded-lg px-3 py-2 text-xs text-slate-200 font-mono outline-none pr-9 shadow-inner">
+                         class="stream-key-masked w-full bg-slate-950 border border-slate-700 focus:border-red-500 rounded-lg px-3 py-2 text-xs text-slate-200 font-mono outline-none pr-9 shadow-inner">
                   <button type="button" onclick="togglePasswordVisibility('ytStreamKey')" class="absolute right-2.5 top-2.5 text-slate-400 hover:text-white transition">
                     <i data-lucide="eye" class="w-3.5 h-3.5"></i>
                   </button>
@@ -6076,9 +6080,10 @@ Te adoraré, te adoraré..."
               <div>
                 <label class="text-[10px] text-slate-300 font-semibold block mb-1">Clave de Transmisión (Stream Key):</label>
                 <div class="relative">
-                  <input type="password" id="fbStreamKey" value="FB-10243400060152717-0-Ab729pizCDn_CdsWUvW9yDBZ" placeholder="Pega aquí tu clave de Facebook Live" 
+                  <input type="text" id="fbStreamKey" value="FB-10243400060152717-0-Ab729pizCDn_CdsWUvW9yDBZ" placeholder="Pega aquí tu clave de Facebook Live" 
+                         autocomplete="off" data-lpignore="true" data-1p-ignore="true" spellcheck="false"
                          onfocus="this.select()" oninput="onStreamingKeyInput()"
-                         class="w-full bg-slate-950 border border-slate-700 focus:border-blue-500 rounded-lg px-3 py-2 text-xs text-slate-200 font-mono outline-none pr-9 shadow-inner">
+                         class="stream-key-masked w-full bg-slate-950 border border-slate-700 focus:border-blue-500 rounded-lg px-3 py-2 text-xs text-slate-200 font-mono outline-none pr-9 shadow-inner">
                   <button type="button" onclick="togglePasswordVisibility('fbStreamKey')" class="absolute right-2.5 top-2.5 text-slate-400 hover:text-white transition">
                     <i data-lucide="eye" class="w-3.5 h-3.5"></i>
                   </button>
@@ -9125,6 +9130,9 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
     function hideLoginScreen() {
       const screen = document.getElementById('loginScreen');
       if (screen) screen.classList.add('hidden');
+      // Limpiar inputs ocultos para que Chrome no muestre "¿Guardar la contraseña?" repetidamente durante el servicio
+      const pwd = document.getElementById('loginPasswordInput');
+      if (pwd) pwd.value = '';
     }
 
     function togglePasswordVisibility() {
@@ -23435,8 +23443,19 @@ Pues resucitaste, Rey`
     }
 
     function togglePasswordVisibility(id) {
-      const el = document.getElementById(id);
-      if (el) el.type = el.type === 'password' ? 'text' : 'password';
+      const targetId = id || 'loginPasswordInput';
+      const el = document.getElementById(targetId);
+      if (!el) return;
+      if (targetId === 'ytStreamKey' || targetId === 'fbStreamKey') {
+        el.classList.toggle('stream-key-masked');
+        return;
+      }
+      el.type = el.type === 'password' ? 'text' : 'password';
+      if (targetId === 'loginPasswordInput') {
+        const icon = document.getElementById('togglePasswordIcon');
+        if (icon) icon.setAttribute('data-lucide', el.type === 'password' ? 'eye' : 'eye-off');
+        if (window.lucide) lucide.createIcons();
+      }
     }
 
     function sanitizeClientStreamKey(rawKey) {
