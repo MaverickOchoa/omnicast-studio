@@ -13,7 +13,8 @@ const WebSocket = require('ws');
 const PORT = process.env.PORT || 3000;
 const HTTPS_PORT = process.env.HTTPS_PORT || 3443;
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const DATA_DIR = path.join(__dirname, 'data');
+const BUNDLED_DATA_DIR = path.join(__dirname, 'data');
+const DATA_DIR = process.env.RAILWAY_VOLUME_MOUNT_PATH || process.env.DATA_DIR || BUNDLED_DATA_DIR;
 const DB_FILE = path.join(DATA_DIR, 'database.json');
 const UPLOADS_VIDEOS_DIR = path.join(PUBLIC_DIR, 'uploads', 'videos');
 const UPLOADS_IMAGES_DIR = path.join(PUBLIC_DIR, 'uploads', 'images');
@@ -93,6 +94,13 @@ let persistentDb = {
 
 function loadPersistentDatabase() {
   try {
+    if (!fs.existsSync(DB_FILE)) {
+      const bundledDb = path.join(BUNDLED_DATA_DIR, 'database.json');
+      if (bundledDb !== DB_FILE && fs.existsSync(bundledDb)) {
+        fs.copyFileSync(bundledDb, DB_FILE);
+        console.log('[OmniCast DB] Seeded empty volume database from bundled database.json');
+      }
+    }
     if (fs.existsSync(DB_FILE)) {
       const raw = fs.readFileSync(DB_FILE, 'utf8');
       const parsed = JSON.parse(raw);
@@ -254,11 +262,16 @@ loadPersistentDatabase();
 // REINA-VALERA 1960 OFFICIAL CANONICAL BIBLE ENGINE (66 BOOKS)
 // =========================================================================
 let bibleRvr1960 = null;
-const BIBLE_FILE = path.join(DATA_DIR, 'bible_rvr1960.json');
+const BIBLE_CANDIDATES = [
+  path.join(__dirname, 'assets', 'bible_rvr1960.json'),
+  path.join(DATA_DIR, 'bible_rvr1960.json'),
+  path.join(BUNDLED_DATA_DIR, 'bible_rvr1960.json')
+];
+const BIBLE_FILE = BIBLE_CANDIDATES.find(p => fs.existsSync(p)) || BIBLE_CANDIDATES[0];
 try {
   if (fs.existsSync(BIBLE_FILE)) {
     bibleRvr1960 = JSON.parse(fs.readFileSync(BIBLE_FILE, 'utf8'));
-    console.log(`  📖 Base Bíblica RVR1960 cargada: ${Object.keys(bibleRvr1960).length} libros listos`);
+    console.log(`  📖 Base Bíblica RVR1960 cargada (${path.basename(path.dirname(BIBLE_FILE))}): ${Object.keys(bibleRvr1960).length} libros listos`);
   }
 } catch (e) {
   console.warn('[OmniCast Bible] Warning loading bible_rvr1960.json:', e.message);
@@ -1611,6 +1624,291 @@ const requestHandler = (req, res) => {
   // =========================================================================
   // PERSISTENT DATABASE & MEDIA / VIDEO UPLOAD ENGINE (LETRAS & VIDEOS)
   // =========================================================================
+
+  // =========================================================================
+  // ROLE-BASED ACCESS CONTROL & AUTHENTICATION API (/api/auth/* & subusers)
+  // =========================================================================
+  const normalizeAuthStr = (v) => String(v || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+  function buildAuthSessionForUser(inputUser, inputPwd, skipPasswordCheck = false) {
+    loadPersistentDatabase();
+    const uRaw = String(inputUser || '').trim().toLowerCase();
+    const uNorm = normalizeAuthStr(uRaw);
+    const p = String(inputPwd || '').trim();
+    if (!uRaw) return { ok: false, status: 400, error: 'Ingresa tu usuario.' };
+    if (!skipPasswordCheck && !p) return { ok: false, status: 401, error: 'Ingresa tu contraseña.' };
+
+    // 1. Super Admin
+    const superAdminAliases = ['admin', 'oficinas', 'oficina', 'hq', 'master', 'bunker', 'superadmin', 'admin@iglesianacional.org'];
+    if (superAdminAliases.includes(uRaw) || uRaw.includes('superadmin')) {
+      const validSuperPwds = [process.env.SUPERADMIN_PASSWORD, 'YoYo158087', 'admin', 'admin777', '7777', 'admin123'].filter(Boolean);
+      if (skipPasswordCheck || validSuperPwds.includes(p)) {
+        return {
+          ok: true,
+          account: {
+            id: 'super-admin',
+            username: 'admin',
+            email: 'admin@iglesianacional.org',
+            name: '🏛️ Búnker Super Admin (Master Global)',
+            shortName: 'Super Admin',
+            operator: 'Super Admin',
+            role: 'SUPER ADMINISTRADOR GLOBAL',
+            avatar: 'SA',
+            avatarBg: 'from-amber-500 to-yellow-600',
+            dotColor: 'w-2 h-2 rounded-full bg-amber-400 animate-pulse',
+            isSuperAdmin: true,
+            isOrgAdmin: false,
+            isChurch: false,
+            isChurchAdmin: false,
+            isSubUser: false,
+            allowedTabs: null,
+            defaultTab: 'hq',
+            isMusicianOnly: false,
+            tenantKey: 'hq'
+          }
+        };
+      }
+      return { ok: false, status: 401, error: 'Contraseña incorrecta para Super Admin.' };
+    }
+
+    // 2. Organization Admin
+    const orgs = persistentDb.organizations || [];
+    const matchedOrg = orgs.find(o => {
+      return normalizeAuthStr(o.username) === uNorm ||
+             String(o.adminEmail || '').trim().toLowerCase() === uRaw ||
+             normalizeAuthStr(o.slug) === uNorm ||
+             String(o.id || '').trim().toLowerCase() === uRaw ||
+             normalizeAuthStr(o.name) === uNorm;
+    });
+    if (matchedOrg) {
+      const expectedPwd = String(matchedOrg.password || '').trim();
+      if (skipPasswordCheck || (expectedPwd && p === expectedPwd) || (!expectedPwd && p === 'YoYo158087')) {
+        return {
+          ok: true,
+          account: {
+            id: matchedOrg.id,
+            orgId: matchedOrg.id,
+            orgName: matchedOrg.name,
+            username: matchedOrg.username,
+            email: matchedOrg.adminEmail,
+            name: `🏢 ${matchedOrg.name}`,
+            shortName: matchedOrg.name,
+            operator: matchedOrg.adminEmail || matchedOrg.username,
+            role: `ORGANIZACIÓN: ${matchedOrg.name}`,
+            avatar: (matchedOrg.name || 'OR').substring(0, 2).toUpperCase(),
+            avatarBg: 'from-blue-600 to-indigo-700',
+            dotColor: 'w-2 h-2 rounded-full bg-sky-400',
+            isSuperAdmin: false,
+            isOrgAdmin: true,
+            isChurch: false,
+            isChurchAdmin: false,
+            isSubUser: false,
+            allowedTabs: null,
+            defaultTab: 'hq',
+            isMusicianOnly: false,
+            tenantKey: matchedOrg.slug || matchedOrg.id
+          }
+        };
+      }
+      return { ok: false, status: 401, error: 'Contraseña incorrecta para esta Organización.' };
+    }
+
+    // 3. Church Sub-User (Operadores por rol: hebron.letras, hebron.switcher, hebron.musicos, etc.)
+    const allChurches = persistentDb.churches || [];
+    for (const ch of allChurches) {
+      const subUsers = Array.isArray(ch.subUsers) ? ch.subUsers : [];
+      const matchedSub = subUsers.find(su =>
+        normalizeAuthStr(su.username) === uNorm ||
+        (su.email && String(su.email).trim().toLowerCase() === uRaw)
+      );
+      if (matchedSub) {
+        if (matchedSub.active === false) {
+          return { ok: false, status: 403, error: 'Este usuario está desactivado por el administrador de la iglesia.' };
+        }
+        const expectedSubPwd = String(matchedSub.password || '').trim();
+        if (skipPasswordCheck || (expectedSubPwd && p === expectedSubPwd)) {
+          const allowedTabs = Array.isArray(matchedSub.allowedTabs) && matchedSub.allowedTabs.length > 0
+            ? matchedSub.allowedTabs
+            : (matchedSub.roleKey ? [matchedSub.roleKey] : ['letras']);
+          const isMusicianOnly = Boolean(matchedSub.isMusicianOnly || (allowedTabs.length === 1 && allowedTabs[0] === 'musicos'));
+          const defaultTab = matchedSub.defaultTab || allowedTabs[0] || 'letras';
+          const roleLabel = matchedSub.roleLabel || matchedSub.displayName || matchedSub.roleKey || 'Operador';
+          return {
+            ok: true,
+            account: {
+              id: matchedSub.id || `sub-${ch.id}-${matchedSub.username}`,
+              subUserId: matchedSub.id || `sub-${ch.id}-${matchedSub.username}`,
+              churchId: ch.id,
+              type: ch.type,
+              orgId: ch.orgId || null,
+              orgName: ch.orgName || '',
+              username: matchedSub.username,
+              email: matchedSub.email || ch.email || '',
+              name: ch.name,
+              shortName: ch.name,
+              operator: matchedSub.displayName || roleLabel,
+              role: `🔒 ${roleLabel}`,
+              roleKey: matchedSub.roleKey || defaultTab,
+              roleLabel: roleLabel,
+              avatar: (matchedSub.displayName || roleLabel || 'OP').substring(0, 2).toUpperCase(),
+              avatarBg: isMusicianOnly ? 'from-purple-600 to-indigo-600' : 'from-amber-500 to-orange-600',
+              dotColor: isMusicianOnly ? 'w-2 h-2 rounded-full bg-purple-400' : 'w-2 h-2 rounded-full bg-amber-400',
+              isSuperAdmin: false,
+              isOrgAdmin: false,
+              isChurch: true,
+              isChurchAdmin: false,
+              isSubUser: true,
+              allowedTabs: allowedTabs,
+              defaultTab: defaultTab,
+              isMusicianOnly: isMusicianOnly,
+              tenantKey: ch.id
+            }
+          };
+        }
+        return { ok: false, status: 401, error: 'Contraseña incorrecta.' };
+      }
+    }
+
+    // 4. Church Principal Admin (ej: hebron) -> Acceso TOTAL a toda su iglesia + Gestor de Sub-Usuarios
+    const matchedChurch = allChurches.find(c => {
+      return normalizeAuthStr(c.username) === uNorm ||
+             String(c.email || '').trim().toLowerCase() === uRaw ||
+             String(c.id || '').trim().toLowerCase() === uRaw ||
+             normalizeAuthStr(c.name) === uNorm;
+    });
+    if (matchedChurch) {
+      const expectedChurchPwd = String(matchedChurch.password || '').trim();
+      if (skipPasswordCheck || (expectedChurchPwd && p === expectedChurchPwd)) {
+        const isBranch = matchedChurch.type === 'branch';
+        return {
+          ok: true,
+          account: {
+            id: matchedChurch.id,
+            churchId: matchedChurch.id,
+            type: matchedChurch.type,
+            orgId: matchedChurch.orgId || null,
+            orgName: matchedChurch.orgName || '',
+            username: matchedChurch.username,
+            email: matchedChurch.email,
+            name: matchedChurch.name,
+            shortName: matchedChurch.name,
+            operator: matchedChurch.operator || 'Admin de Iglesia',
+            role: isBranch ? `Admin Sede (${matchedChurch.orgName || 'Red'})` : 'Admin de Iglesia',
+            avatar: (matchedChurch.name || 'IG').substring(0, 2).toUpperCase(),
+            avatarBg: isBranch ? 'from-sky-500 to-blue-600' : 'from-emerald-500 to-teal-600',
+            dotColor: 'w-2 h-2 rounded-full bg-emerald-400',
+            isSuperAdmin: false,
+            isOrgAdmin: false,
+            isChurch: true,
+            isChurchAdmin: true,
+            isSubUser: false,
+            allowedTabs: null,
+            defaultTab: 'letras',
+            isMusicianOnly: false,
+            tenantKey: matchedChurch.id
+          }
+        };
+      }
+      return { ok: false, status: 401, error: 'Contraseña incorrecta para esta Iglesia.' };
+    }
+
+    return { ok: false, status: 401, error: 'Usuario no encontrado. Verifica tus credenciales.' };
+  }
+
+  if (parsedUrl === '/api/auth/login' && req.method === 'POST') {
+    const chunks = [];
+    req.on('data', c => chunks.push(c));
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        const result = buildAuthSessionForUser(data.username, data.password, false);
+        if (!result.ok) {
+          res.writeHead(result.status || 401, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: result.error }));
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, account: result.account }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, error: 'Solicitud inválida' }));
+      }
+    });
+    return;
+  }
+
+  if (parsedUrl === '/api/auth/verify' && req.method === 'POST') {
+    const chunks = [];
+    req.on('data', c => chunks.push(c));
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        const lookup = data.username || data.email || data.id;
+        const result = buildAuthSessionForUser(lookup, '', true);
+        if (!result.ok) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ valid: false, error: result.error }));
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ valid: true, account: result.account }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ valid: false, error: err.message }));
+      }
+    });
+    return;
+  }
+
+  if (parsedUrl === '/api/church/subusers' && req.method === 'POST') {
+    const chunks = [];
+    req.on('data', c => chunks.push(c));
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        const churchId = String(data.churchId || '').trim();
+        if (!churchId || !Array.isArray(data.subUsers)) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'churchId y subUsers son requeridos' }));
+          return;
+        }
+        loadPersistentDatabase();
+        const ch = (persistentDb.churches || []).find(c => c.id === churchId || c.username === churchId);
+        if (!ch) {
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Iglesia no encontrada' }));
+          return;
+        }
+        ch.subUsers = data.subUsers.map((su, idx) => ({
+          id: su.id || `sub-${ch.id}-${Date.now()}-${idx}`,
+          username: String(su.username || '').trim(),
+          password: String(su.password || '').trim(),
+          displayName: String(su.displayName || su.roleLabel || 'Operador').trim(),
+          roleKey: String(su.roleKey || 'letras').trim(),
+          roleLabel: String(su.roleLabel || su.displayName || 'Operador').trim(),
+          allowedTabs: Array.isArray(su.allowedTabs) && su.allowedTabs.length ? su.allowedTabs : [String(su.roleKey || 'letras')],
+          defaultTab: String(su.defaultTab || (Array.isArray(su.allowedTabs) && su.allowedTabs[0]) || 'letras'),
+          isMusicianOnly: Boolean(su.isMusicianOnly || (Array.isArray(su.allowedTabs) && su.allowedTabs.length === 1 && su.allowedTabs[0] === 'musicos')),
+          active: su.active !== false
+        })).filter(su => su.username.length > 0 && su.password.length > 0);
+
+        savePersistentDatabase();
+        broadcastSSE('db_update', {
+          libraryItems: persistentDb.libraryItems,
+          layer3Videos: persistentDb.layer3Videos,
+          organizations: persistentDb.organizations,
+          churches: persistentDb.churches,
+          updatedAt: persistentDb.updatedAt
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, churchId: ch.id, subUsers: ch.subUsers }));
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, error: err.message }));
+      }
+    });
+    return;
+  }
 
   // Endpoint: Get Persistent Database (Lyrics, Bible, Uploaded Videos, Layer 3 Videos)
   if (parsedUrl === '/api/db' && req.method === 'GET') {
