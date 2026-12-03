@@ -60,6 +60,18 @@
       color: #38bdf8;
       box-shadow: inset 0 1px 0 rgba(255,255,255,0.1);
     }
+    .atem-dock-tab.tab-locked {
+      opacity: 0.34 !important;
+      cursor: not-allowed !important;
+      color: #64748b !important;
+      background: transparent !important;
+      border-top-color: transparent !important;
+      filter: grayscale(0.75);
+    }
+    .atem-dock-tab.tab-locked:hover {
+      background: transparent !important;
+      color: #64748b !important;
+    }
 
     /* Wirecast Shot styling */
     .wirecast-shot {
@@ -458,8 +470,15 @@
         <span class="whitespace-nowrap">Instalar App</span>
       </button>
 
-      <!-- Botón Ajustes (Solo Icono) -->
-      <button onclick="openCampusSettingsModal()" title="Ajustes de Sede, Temas y Preferencias Locales" 
+      <!-- Acceso directo: Gestor de Usuarios y Roles (Solo Admin de Iglesia / SuperAdmin) -->
+      <button id="topUsersBtn" onclick="openCampusUsersManager()" title="Administrar usuarios y accesos de tu iglesia (Letras, Switcher, Audio, Músicos...)"
+              class="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 hover:text-white text-xs font-bold px-2.5 py-1.5 rounded-lg border border-amber-500/30 transition active:scale-95 shadow shrink-0 whitespace-nowrap">
+        <i data-lucide="users" class="w-3.5 h-3.5 text-amber-400 shrink-0"></i>
+        <span class="hidden lg:inline">Accesos</span>
+      </button>
+
+      <!-- Botón Ajustes (Solo Admin de Iglesia / SuperAdmin) -->
+      <button id="topSettingsBtn" onclick="openCampusSettingsModal()" title="Ajustes de Sede, Temas y Preferencias Locales" 
               class="w-8 h-8 flex items-center justify-center bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white rounded-lg border border-slate-700/80 transition active:scale-95 shadow group shrink-0" aria-label="Ajustes">
         <i data-lucide="settings" class="w-4 h-4 text-sky-400 group-hover:rotate-45 transition-transform duration-200 shrink-0"></i>
       </button>
@@ -4142,7 +4161,7 @@ Te adoraré, te adoraré..."
           <div class="relative">
             <i data-lucide="user" class="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
             <input type="text" id="loginEmailInput" autocomplete="username"
-                   placeholder="correo@ejemplo.com o nombre de usuario"
+                   placeholder="Ej: hebron (Admin) o hebron.letras / hebron.audio"
                    class="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-3.5 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition font-mono">
           </div>
         </div>
@@ -5914,6 +5933,11 @@ Te adoraré, te adoraré..."
           <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-emerald-400"></i>
           <span>6. Respaldo & Backup (.json)</span>
         </button>
+        <button onclick="switchSettingsTab('users')" id="setTabBtnUsers" 
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition flex items-center gap-1.5 shrink-0">
+          <i data-lucide="users" class="w-3.5 h-3.5 text-amber-400"></i>
+          <span>7. Usuarios y Accesos</span>
+        </button>
       </div>
 
       <!-- Settings Tabs Content -->
@@ -6293,6 +6317,83 @@ Te adoraré, te adoraré..."
               <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
               <span>Forzar Sincronización</span>
             </button>
+          </div>
+        </div>
+
+        <!-- TAB 7: USUARIOS Y ACCESOS POR ROL DE LA IGLESIA -->
+        <div id="setTabContentUsers" class="space-y-4 hidden">
+          <!-- Header & 1-Click Generator -->
+          <div class="p-4 rounded-xl bg-gradient-to-r from-amber-950/40 via-slate-900 to-slate-950 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h4 class="text-sm font-black text-white flex items-center gap-2">
+                <span>🔐 Control de Accesos y Sub-Usuarios</span>
+                <span id="subUsersChurchBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">Iglesia</span>
+              </h4>
+              <p class="text-[11px] text-slate-400 mt-0.5">
+                Tu usuario principal (<strong id="subUsersPrincipalUser" class="text-emerald-300 font-mono">---</strong>) es <strong>Admin de Iglesia</strong> con acceso total. Aquí puedes crear operadores limitados a una sola vista (las demás tabs aparecen bloqueadas con 🔒).
+              </p>
+            </div>
+            <button type="button" onclick="generateDefaultChurchSubUsers()"
+                    class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-lg shadow-amber-500/20 transition active:scale-95 shrink-0">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <span>⚡ Crear los 7 Usuarios Predeterminados</span>
+            </button>
+          </div>
+
+          <!-- Active Sub-Users List -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-300 uppercase tracking-wider">Usuarios Operadores Configurados</span>
+              <span id="subUsersCountBadge" class="text-[10px] font-mono text-slate-400">0 usuarios</span>
+            </div>
+            <div id="churchSubUsersList" class="space-y-2">
+              <!-- Renderizado por renderChurchSubUsersPanel() -->
+            </div>
+          </div>
+
+          <!-- Form: Add Custom Sub-User -->
+          <div class="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-3">
+            <h5 class="text-xs font-bold text-sky-300 flex items-center gap-1.5">
+              <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+              <span>+ Crear Usuario Personalizado (1 o varias vistas)</span>
+            </h5>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label class="text-[10px] font-bold text-slate-400 block mb-1">Usuario de Acceso:</label>
+                <input type="text" id="newSubUserUsername" placeholder="Ej: hebron.medios"
+                       class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-amber-400">
+              </div>
+              <div>
+                <label class="text-[10px] font-bold text-slate-400 block mb-1">Contraseña:</label>
+                <input type="text" id="newSubUserPassword" placeholder="Ej: clave2026"
+                       class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-amber-400">
+              </div>
+              <div>
+                <label class="text-[10px] font-bold text-slate-400 block mb-1">Nombre / Rol:</label>
+                <input type="text" id="newSubUserLabel" placeholder="Ej: Operador Proyección"
+                       class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400">
+              </div>
+            </div>
+            <div>
+              <label class="text-[10px] font-bold text-slate-400 block mb-1.5">Vistas Habilitadas para este usuario:</label>
+              <div class="flex flex-wrap gap-2 text-[11px]">
+                <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 cursor-pointer"><input type="checkbox" name="newSubUserTabs" value="letras" checked class="accent-amber-500"> 1. Letras</label>
+                <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 cursor-pointer"><input type="checkbox" name="newSubUserTabs" value="wirecast" class="accent-amber-500"> 2. Switcher</label>
+                <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 cursor-pointer"><input type="checkbox" name="newSubUserTabs" value="rundown" class="accent-amber-500"> 3. Tiempos</label>
+                <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 cursor-pointer"><input type="checkbox" name="newSubUserTabs" value="audio" class="accent-amber-500"> 4. Audio</label>
+                <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 cursor-pointer"><input type="checkbox" name="newSubUserTabs" value="arena" class="accent-amber-500"> 5. Mapeo</label>
+                <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 cursor-pointer"><input type="checkbox" name="newSubUserTabs" value="tableta" class="accent-amber-500"> 6. Tableta</label>
+                <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 cursor-pointer"><input type="checkbox" name="newSubUserTabs" value="pantallas" class="accent-amber-500"> 7. Pantallas</label>
+                <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-950/60 border border-purple-700/60 text-purple-200 cursor-pointer"><input type="checkbox" name="newSubUserTabs" value="musicos" class="accent-purple-500"> 🎸 Solo Vista Músico</label>
+              </div>
+            </div>
+            <div class="flex justify-end">
+              <button type="button" onclick="addCustomChurchSubUser()"
+                      class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center gap-1.5 transition active:scale-95">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>Agregar Usuario y Guardar</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -8934,8 +9035,8 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
                oName === u || oNameNorm === uNorm;
       });
       if (matchedOrg) {
-        const validOrgPwds = [matchedOrg.password, 'YoYo158087', 'admin', '1234'].filter(Boolean);
-        if (!p || validOrgPwds.includes(p)) {
+        const expectedOrgPwd = String(matchedOrg.password || '').trim();
+        if (p && ((expectedOrgPwd && p === expectedOrgPwd) || (!expectedOrgPwd && p === 'YoYo158087'))) {
           return {
             id: matchedOrg.id,
             orgId: matchedOrg.id,
@@ -8971,8 +9072,8 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
                cName === u || cNameNorm === uNorm;
       });
       if (matchedChurch) {
-        const validChurchPwds = [matchedChurch.password, 'YoYo158087', '123', 'admin', '1234'].filter(Boolean);
-        if (!p || validChurchPwds.includes(p)) {
+        const expectedChurchPwd = String(matchedChurch.password || '').trim();
+        if (p && expectedChurchPwd && p === expectedChurchPwd) {
           const isBranch = matchedChurch.type === 'branch';
           return {
             id: matchedChurch.id,
@@ -9040,29 +9141,125 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       if (window.lucide) lucide.createIcons();
     }
 
-    function submitLoginForm() {
+    // =========================================================================
+    // ROLE-BASED ACCESS CONTROL (RBAC) — CHURCH ADMIN & SUB-USER PERMISSIONS
+    // =========================================================================
+    const CHURCH_ROLE_PRESETS = [
+      { key: 'letras',   label: 'Letras y Proyección',       tabs: ['letras'],   defaultTab: 'letras',   isMusicianOnly: false, icon: '🎵' },
+      { key: 'switcher', label: 'Switcher / Streaming',      tabs: ['wirecast'], defaultTab: 'wirecast', isMusicianOnly: false, icon: '📺' },
+      { key: 'tiempos',  label: 'Tiempos / Minuto a Minuto', tabs: ['rundown'],  defaultTab: 'rundown',  isMusicianOnly: false, icon: '⏱️' },
+      { key: 'audio',    label: 'Consola de Audio',          tabs: ['audio'],    defaultTab: 'audio',    isMusicianOnly: false, icon: '🎚️' },
+      { key: 'mapeo',    label: 'Mapeo de Pantallas',        tabs: ['arena'],    defaultTab: 'arena',    isMusicianOnly: false, icon: '🖥️' },
+      { key: 'tableta',  label: 'Tableta de Púlpito',        tabs: ['tableta'],  defaultTab: 'tableta',  isMusicianOnly: false, icon: '📱' },
+      { key: 'musicos',  label: 'Músicos (Atril Acordes)',   tabs: ['musicos'],  defaultTab: 'musicos',  isMusicianOnly: true,  icon: '🎸' }
+    ];
+
+    const DOCK_TAB_BUTTON_MAP = {
+      letras: 'tabBtnLetras',
+      wirecast: 'tabBtnWirecast',
+      rundown: 'tabBtnRundown',
+      audio: 'tabBtnAudio',
+      arena: 'tabBtnArena',
+      tableta: 'tabBtnTableta',
+      pantallas: 'tabBtnPantallas'
+    };
+
+    function isRestrictedSubUser(acc = currentAccount) {
+      return Boolean(acc && acc.isSubUser && !acc.isSuperAdmin && !acc.isOrgAdmin && !acc.isChurchAdmin);
+    }
+
+    function canAccessTab(tabName, acc = currentAccount) {
+      if (!acc) return false;
+      if (acc.isSuperAdmin || acc.isOrgAdmin || acc.isChurchAdmin) return true;
+      if (!acc.isSubUser) return true;
+      if (acc.isMusicianOnly) return false;
+      const allowed = Array.isArray(acc.allowedTabs) ? acc.allowedTabs : [];
+      return allowed.includes(tabName);
+    }
+
+    function applyRoleTabLocks() {
+      const restricted = isRestrictedSubUser(currentAccount);
+      const roleDesc = (currentAccount && (currentAccount.roleLabel || currentAccount.role)) || 'Operador';
+
+      Object.keys(DOCK_TAB_BUTTON_MAP).forEach(tabKey => {
+        const btn = document.getElementById(DOCK_TAB_BUTTON_MAP[tabKey]);
+        if (!btn) return;
+
+        // Limpiar candado previo si existe
+        const existingLock = btn.querySelector('.tab-lock-badge');
+        if (existingLock) existingLock.remove();
+
+        const allowed = !restricted || canAccessTab(tabKey, currentAccount);
+        if (allowed) {
+          btn.classList.remove('tab-locked');
+          btn.disabled = false;
+          btn.removeAttribute('aria-disabled');
+          btn.removeAttribute('title');
+        } else {
+          btn.classList.add('tab-locked');
+          btn.disabled = true;
+          btn.setAttribute('aria-disabled', 'true');
+          btn.title = `🔒 Acceso restringido — Tu rol (${roleDesc}) no tiene permiso para esta vista`;
+          const lockSpan = document.createElement('span');
+          lockSpan.className = 'tab-lock-badge ml-1 text-[10px] opacity-80';
+          lockSpan.textContent = '🔒';
+          btn.appendChild(lockSpan);
+        }
+      });
+
+      // Ocultar botones de Ajustes y Gestor de Accesos para sub-usuarios restringidos
+      const topSettingsBtn = document.getElementById('topSettingsBtn');
+      const topUsersBtn = document.getElementById('topUsersBtn');
+      const canManageChurch = Boolean(currentAccount && !restricted && (currentAccount.isSuperAdmin || currentAccount.isOrgAdmin || currentAccount.isChurchAdmin || currentAccount.isChurch));
+      if (topSettingsBtn) topSettingsBtn.classList.toggle('hidden', restricted);
+      if (topUsersBtn) topUsersBtn.classList.toggle('hidden', !canManageChurch || restricted);
+    }
+
+    async function submitLoginForm() {
       const emailInput = document.getElementById('loginEmailInput');
       const pwdInput = document.getElementById('loginPasswordInput');
       const errorAlert = document.getElementById('loginErrorAlert');
       const errorMsg = document.getElementById('loginErrorMsg');
+      const submitBtn = document.getElementById('loginSubmitBtn');
 
       const rawUser = (emailInput ? emailInput.value : '').trim();
       const rawPwd = (pwdInput ? pwdInput.value : '').trim();
 
-      if (!rawUser) {
+      if (!rawUser || !rawPwd) {
         if (errorAlert) {
           errorAlert.classList.remove('hidden');
-          if (errorMsg) errorMsg.textContent = 'Por favor ingresa tu usuario o correo electrónico.';
+          if (errorMsg) errorMsg.textContent = 'Por favor ingresa tu usuario y contraseña.';
         }
         return;
       }
 
-      const matchedAccount = resolveAccount(rawUser, rawPwd);
+      if (submitBtn) submitBtn.disabled = true;
+      let matchedAccount = null;
+      let authErr = 'Credenciales inválidas. Verifica tu usuario y contraseña.';
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: rawUser, password: rawPwd })
+        });
+        const data = await res.json();
+        if (res.ok && data && data.success && data.account) {
+          matchedAccount = data.account;
+        } else if (data && data.error) {
+          authErr = data.error;
+        }
+      } catch (e) {
+        // Respaldo local estricto solo si el servidor estuviera desconectado
+        matchedAccount = resolveAccount(rawUser, rawPwd);
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
 
       if (!matchedAccount) {
         if (errorAlert) {
           errorAlert.classList.remove('hidden');
-          if (errorMsg) errorMsg.textContent = 'Credenciales no reconocidas. Verifica tu usuario y contraseña.';
+          if (errorMsg) errorMsg.textContent = authErr;
         }
         return;
       }
@@ -9072,18 +9269,34 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       try {
         localStorage.setItem('omnicast_session', JSON.stringify({
           id: matchedAccount.id,
+          subUserId: matchedAccount.subUserId || null,
           email: matchedAccount.email,
           username: matchedAccount.username,
           tenantKey: matchedAccount.tenantKey,
+          churchId: matchedAccount.churchId || null,
           role: matchedAccount.role,
+          roleKey: matchedAccount.roleKey || null,
+          roleLabel: matchedAccount.roleLabel || null,
           operator: matchedAccount.operator,
-          isSuperAdmin: matchedAccount.isSuperAdmin,
-          isOrgAdmin: matchedAccount.isOrgAdmin,
-          isChurch: matchedAccount.isChurch,
+          isSuperAdmin: Boolean(matchedAccount.isSuperAdmin),
+          isOrgAdmin: Boolean(matchedAccount.isOrgAdmin),
+          isChurch: Boolean(matchedAccount.isChurch),
+          isChurchAdmin: Boolean(matchedAccount.isChurchAdmin),
+          isSubUser: Boolean(matchedAccount.isSubUser),
+          allowedTabs: matchedAccount.allowedTabs || null,
+          defaultTab: matchedAccount.defaultTab || 'letras',
+          isMusicianOnly: Boolean(matchedAccount.isMusicianOnly),
           orgId: matchedAccount.orgId || null,
           timestamp: Date.now()
         }));
       } catch (e) {}
+
+      // Si es usuario exclusivo de MÚSICOS, redirigir directo al atril digital bloqueado
+      if (matchedAccount.isMusicianOnly) {
+        const cParam = matchedAccount.churchId ? `?church=${encodeURIComponent(matchedAccount.churchId)}&locked=1` : '?locked=1';
+        window.location.href = `/musico.html${cParam}`;
+        return;
+      }
 
       applyTenantSession(matchedAccount, true);
     }
@@ -9240,12 +9453,31 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         renderHqTelemetry();
         if (notify) showToast(`🏢 Panel Institucional: ${account.name}`, '🏛️');
       } else {
-        // Church session (filial or independent)
+        // Church session (Admin principal o Sub-Usuario Operador por Rol)
         if (topHqBtn) topHqBtn.classList.add('hidden');
         if (viewHq) viewHq.classList.add('hidden');
-        switchAtemTab('letras');
-        if (notify) showToast(`📍 Bienvenido a ${account.name}`, '✓');
+
+        if (account.isMusicianOnly) {
+          const cParam = account.churchId ? `?church=${encodeURIComponent(account.churchId)}&locked=1` : '?locked=1';
+          window.location.href = `/musico.html${cParam}`;
+          return;
+        }
+
+        const startTab = (account.isSubUser && account.defaultTab && canAccessTab(account.defaultTab, account))
+          ? account.defaultTab
+          : ((account.isSubUser && Array.isArray(account.allowedTabs) && account.allowedTabs[0]) ? account.allowedTabs[0] : 'letras');
+        switchAtemTab(startTab);
+
+        if (notify) {
+          if (account.isSubUser) {
+            showToast(`🔒 Sesión de Operador (${account.roleLabel || account.roleKey}) — ${account.name}`, '✓');
+          } else {
+            showToast(`📍 Bienvenido Admin de ${account.name}`, '✓');
+          }
+        }
       }
+
+      applyRoleTabLocks();
 
       hideLoginScreen();
       refreshBroadcastChannels();
@@ -9307,15 +9539,17 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       if (typeof renderSlidesGrid === 'function') renderSlidesGrid();
       if (typeof renderMediaCatalogModal === 'function') renderMediaCatalogModal();
 
+      if (typeof applyRoleTabLocks === 'function') applyRoleTabLocks();
       switchAtemTab('letras');
       showLoginScreen();
       showToast('🚪 Has cerrado sesión de manera segura.', '🔒');
     }
 
-    function initSessionAuth() {
+    async function initSessionAuth() {
       const urlParams = new URLSearchParams(window.location.search);
       const forceLogin = urlParams.get('action') === 'login' || urlParams.has('login');
       if (forceLogin) {
+        try { localStorage.removeItem('omnicast_session'); } catch (e) {}
         showLoginScreen();
         return;
       }
@@ -9324,23 +9558,40 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         const saved = localStorage.getItem('omnicast_session');
         if (saved) {
           const session = JSON.parse(saved);
-          if (session) {
-            const acc = resolveAccount(session.username || session.email || session.id || session.tenantKey, 'admin');
-            if (acc) {
-              applyTenantSession(acc, false);
+          if (session && (session.username || session.email || session.id)) {
+            const res = await fetch('/api/auth/verify', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                username: session.username || session.email || session.id,
+                id: session.id,
+                churchId: session.churchId || null
+              })
+            });
+            const data = await res.json();
+            if (res.ok && data && data.valid && data.account) {
+              if (data.account.isMusicianOnly) {
+                const cParam = data.account.churchId ? `?church=${encodeURIComponent(data.account.churchId)}&locked=1` : '?locked=1';
+                window.location.href = `/musico.html${cParam}`;
+                return;
+              }
+              applyTenantSession(data.account, false);
+              return;
+            } else {
+              // Usuario desactivado o eliminado por el admin -> cerrar sesión
+              localStorage.removeItem('omnicast_session');
+              showLoginScreen();
+              if (data && data.error) showToast(`🔒 ${data.error}`, '⚠️');
               return;
             }
           }
         }
       } catch (e) {
-        console.warn('Session parse error:', e);
+        console.warn('Session verify error:', e);
       }
-      // Sin sesión previa guardada: auto-iniciar sesión en la sede local Hebrón para que el operador NUNCA quede bloqueado
-      const defaultAcc = resolveAccount('hebron', 'admin') || resolveAccount('gdl', 'admin') || resolveAccount('admin', 'admin');
-      if (defaultAcc) {
-        applyTenantSession(defaultAcc, false);
-        return;
-      }
+
+      // Acceso blindado: sin sesión válida guardada SIEMPRE mostrar pantalla de inicio de sesión
+      currentAccount = null;
       showLoginScreen();
     }
 
@@ -24633,6 +24884,15 @@ Pues resucitaste, Rey`
     // DOCK NAVIGATION
     // -------------------------------------------------------------------------
     function switchAtemTab(tabName) {
+      if (tabName !== 'hq' && typeof canAccessTab === 'function' && currentAccount && !canAccessTab(tabName, currentAccount)) {
+        const roleDesc = currentAccount.roleLabel || currentAccount.role || 'Operador';
+        showToast(`🔒 Acceso restringido: tu usuario (${roleDesc}) no tiene permiso para esa pestaña.`, '🔒');
+        return;
+      }
+      if (tabName === 'hq' && currentAccount && !currentAccount.isSuperAdmin && !currentAccount.isOrgAdmin) {
+        showToast('🔒 Acceso exclusivo de Administración.', '🔒');
+        return;
+      }
       document.getElementById('viewLetras').classList.add('hidden');
       document.getElementById('viewWirecast').classList.add('hidden');
       const viewRundown = document.getElementById('viewRundown');
@@ -26257,7 +26517,20 @@ Resucitaste en majestad`;
     // =========================================================================
     // ⚙️ CAMPUS SETTINGS & LOCAL PREFERENCES ENGINE
     // =========================================================================
+    function openCampusUsersManager() {
+      if (typeof isRestrictedSubUser === 'function' && isRestrictedSubUser(currentAccount)) {
+        showToast('🔒 Solo el Administrador de la iglesia puede gestionar usuarios y accesos.', '🔒');
+        return;
+      }
+      openCampusSettingsModal();
+      switchSettingsTab('users');
+    }
+
     function openCampusSettingsModal() {
+      if (typeof isRestrictedSubUser === 'function' && isRestrictedSubUser(currentAccount)) {
+        showToast('🔒 Acceso restringido: solo el Administrador de la iglesia puede abrir Ajustes.', '🔒');
+        return;
+      }
       try {
         loadSavedCampusSettings();
       } catch (e) {
@@ -26267,6 +26540,7 @@ Resucitaste en majestad`;
       if (modal) {
         modal.classList.remove('hidden');
       }
+      renderChurchSubUsersPanel();
       if (window.lucide && lucide.createIcons) {
         lucide.createIcons();
       }
@@ -26279,8 +26553,241 @@ Resucitaste en majestad`;
       }
     }
 
+    function getManagedChurchObject() {
+      const cid = (typeof activeImpersonatedChurch !== 'undefined' && activeImpersonatedChurch && activeImpersonatedChurch.id)
+        ? activeImpersonatedChurch.id
+        : ((currentAccount && currentAccount.churchId) ? currentAccount.churchId : getActiveChurchId());
+      return (churches || []).find(c => c.id === cid || c.username === cid) || (churches && churches[0]) || null;
+    }
+
+    function renderChurchSubUsersPanel() {
+      const list = document.getElementById('churchSubUsersList');
+      const badge = document.getElementById('subUsersChurchBadge');
+      const principalEl = document.getElementById('subUsersPrincipalUser');
+      const countEl = document.getElementById('subUsersCountBadge');
+      if (!list) return;
+
+      const ch = getManagedChurchObject();
+      if (!ch) {
+        list.innerHTML = '<div class="p-4 text-center text-xs text-slate-500">Selecciona o entra a una iglesia para administrar sus usuarios.</div>';
+        return;
+      }
+
+      if (badge) badge.textContent = ch.name || ch.id;
+      if (principalEl) principalEl.textContent = ch.username || ch.id;
+
+      const subUsers = Array.isArray(ch.subUsers) ? ch.subUsers : [];
+      if (countEl) countEl.textContent = `${subUsers.length} usuario${subUsers.length === 1 ? '' : 's'}`;
+
+      if (subUsers.length === 0) {
+        list.innerHTML = `
+          <div class="p-5 rounded-xl bg-slate-950/60 border border-dashed border-slate-800 text-center space-y-2">
+            <p class="text-xs font-bold text-slate-300">Aún no has creado sub-usuarios para ${ch.name}</p>
+            <p class="text-[11px] text-slate-500 max-w-md mx-auto">
+              Haz clic en <strong class="text-amber-300">⚡ Crear los 7 Usuarios Predeterminados</strong> para generar automáticamente los accesos de Letras, Switcher, Tiempos, Audio, Mapeo, Tableta y Músicos.
+            </p>
+          </div>`;
+        return;
+      }
+
+      const tabNames = { letras: '1. Letras', wirecast: '2. Switcher', rundown: '3. Tiempos', audio: '4. Audio', arena: '5. Mapeo', tableta: '6. Tableta', pantallas: '7. Pantallas', musicos: '🎸 Vista Músico' };
+
+      list.innerHTML = subUsers.map((su, idx) => {
+        const tabsBadges = (su.allowedTabs || []).map(t => `<span class="text-[9.5px] font-mono px-1.5 py-0.5 rounded ${t === 'musicos' ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30' : 'bg-sky-500/15 text-sky-300 border border-sky-500/30'}">${tabNames[t] || t}</span>`).join(' ');
+        const safeUser = (su.username || '').replace(/"/g, '&quot;');
+        const safePwd = (su.password || '').replace(/"/g, '&quot;');
+        const isActive = su.active !== false;
+        return `
+          <div class="p-3 rounded-xl border ${isActive ? 'bg-slate-900/90 border-slate-700/80' : 'bg-slate-950/60 border-rose-900/40 opacity-65'} flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+            <div class="flex flex-col gap-1 min-w-0 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs font-black text-white">${su.roleLabel || su.displayName || 'Operador'}</span>
+                ${tabsBadges}
+                ${!isActive ? '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40">DESACTIVADO</span>' : ''}
+              </div>
+              <div class="flex items-center gap-2 flex-wrap mt-1">
+                <div class="flex items-center gap-1">
+                  <span class="text-[10px] text-slate-500">Usuario:</span>
+                  <input type="text" value="${safeUser}" onchange="updateChurchSubUserField(${idx}, 'username', this.value)"
+                         class="bg-slate-950 border border-slate-700 rounded px-2 py-0.5 text-[11px] font-mono text-emerald-300 w-36 focus:outline-none focus:border-amber-400">
+                </div>
+                <div class="flex items-center gap-1">
+                  <span class="text-[10px] text-slate-500">Clave:</span>
+                  <input type="text" value="${safePwd}" onchange="updateChurchSubUserField(${idx}, 'password', this.value)"
+                         class="bg-slate-950 border border-slate-700 rounded px-2 py-0.5 text-[11px] font-mono text-amber-300 w-28 focus:outline-none focus:border-amber-400">
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="copySubUserCredentials(${idx})" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-sky-300 border border-slate-700 transition" title="Copiar usuario y contraseña">
+                📋 Copiar
+              </button>
+              <button type="button" onclick="toggleChurchSubUserActive(${idx})" class="px-2 py-1 rounded-lg text-[10px] font-bold border transition ${isActive ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/25' : 'bg-rose-500/15 text-rose-300 border-rose-500/40 hover:bg-rose-500/25'}">
+                ${isActive ? '✅ Activo' : '⛔ Inactivo'}
+              </button>
+              <button type="button" onclick="deleteChurchSubUser(${idx})" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-rose-900/60 text-slate-400 hover:text-rose-300 text-[10px] font-bold border border-slate-700 transition" title="Eliminar usuario">
+                🗑️
+              </button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    async function persistChurchSubUsers(ch, successMsg) {
+      if (!ch) return;
+      try {
+        const res = await fetch('/api/church/subusers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ churchId: ch.id, subUsers: ch.subUsers || [] })
+        });
+        const data = await res.json();
+        if (res.ok && data && data.success) {
+          ch.subUsers = data.subUsers;
+          renderChurchSubUsersPanel();
+          if (successMsg) showToast(successMsg, '🔐');
+        } else {
+          showToast('⚠️ Error guardando usuarios: ' + ((data && data.error) || 'HTTP ' + res.status), '⚠️');
+        }
+      } catch (e) {
+        showToast('⚠️ Error de red al guardar usuarios', '⚠️');
+      }
+    }
+
+    async function generateDefaultChurchSubUsers() {
+      const ch = getManagedChurchObject();
+      if (!ch) return;
+      if (!Array.isArray(ch.subUsers)) ch.subUsers = [];
+
+      const baseSlug = (ch.username || ch.name || ch.id)
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]/g, '');
+      const defaultPwd = `${baseSlug}2026`;
+      let created = 0;
+
+      CHURCH_ROLE_PRESETS.forEach((preset, idx) => {
+        const targetUsername = `${baseSlug}.${preset.key}`;
+        const alreadyExists = ch.subUsers.some(u => (u.roleKey === preset.key) || (u.username || '').toLowerCase() === targetUsername);
+        if (!alreadyExists) {
+          ch.subUsers.push({
+            id: `sub-${ch.id}-${preset.key}-${Date.now() + idx}`,
+            username: targetUsername,
+            password: defaultPwd,
+            displayName: `${preset.icon} ${preset.label}`,
+            roleKey: preset.key,
+            roleLabel: `${preset.icon} ${preset.label}`,
+            allowedTabs: [...preset.tabs],
+            defaultTab: preset.defaultTab,
+            isMusicianOnly: Boolean(preset.isMusicianOnly),
+            active: true
+          });
+          created++;
+        }
+      });
+
+      if (created === 0) {
+        showToast('ℹ️ Los 7 usuarios predeterminados ya existen para esta iglesia.', 'ℹ️');
+        renderChurchSubUsersPanel();
+        return;
+      }
+
+      await persistChurchSubUsers(ch, `✅ ${created} usuarios predeterminados creados para ${ch.name} (clave inicial: ${defaultPwd})`);
+    }
+
+    async function updateChurchSubUserField(idx, field, value) {
+      const ch = getManagedChurchObject();
+      if (!ch || !Array.isArray(ch.subUsers) || !ch.subUsers[idx]) return;
+      const cleanVal = String(value || '').trim();
+      if (!cleanVal) {
+        showToast('⚠️ El usuario y la contraseña no pueden quedar vacíos.', '⚠️');
+        renderChurchSubUsersPanel();
+        return;
+      }
+      ch.subUsers[idx][field] = cleanVal;
+      await persistChurchSubUsers(ch, '💾 Credencial actualizada y guardada en el servidor');
+    }
+
+    async function toggleChurchSubUserActive(idx) {
+      const ch = getManagedChurchObject();
+      if (!ch || !Array.isArray(ch.subUsers) || !ch.subUsers[idx]) return;
+      ch.subUsers[idx].active = (ch.subUsers[idx].active === false);
+      const stateTxt = ch.subUsers[idx].active ? 'activado' : 'desactivado';
+      await persistChurchSubUsers(ch, `🔐 Usuario "${ch.subUsers[idx].username}" ${stateTxt}`);
+    }
+
+    async function deleteChurchSubUser(idx) {
+      const ch = getManagedChurchObject();
+      if (!ch || !Array.isArray(ch.subUsers) || !ch.subUsers[idx]) return;
+      const uName = ch.subUsers[idx].username;
+      if (!confirm(`¿Eliminar el acceso del usuario "${uName}"?`)) return;
+      ch.subUsers.splice(idx, 1);
+      await persistChurchSubUsers(ch, `🗑️ Usuario "${uName}" eliminado`);
+    }
+
+    function copySubUserCredentials(idx) {
+      const ch = getManagedChurchObject();
+      if (!ch || !Array.isArray(ch.subUsers) || !ch.subUsers[idx]) return;
+      const su = ch.subUsers[idx];
+      const text = `Acceso OmniCast (${ch.name})\nRol: ${su.roleLabel || su.roleKey}\nUsuario: ${su.username}\nContraseña: ${su.password}\nEnlace: ${window.location.origin}/app.html`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(`📋 Credenciales de "${su.username}" copiadas`, '✓'));
+      } else {
+        showToast(`Usuario: ${su.username} | Clave: ${su.password}`, '📋');
+      }
+    }
+
+    async function addCustomChurchSubUser() {
+      const ch = getManagedChurchObject();
+      if (!ch) return;
+      const uIn = document.getElementById('newSubUserUsername');
+      const pIn = document.getElementById('newSubUserPassword');
+      const lIn = document.getElementById('newSubUserLabel');
+      const checks = Array.from(document.querySelectorAll('input[name="newSubUserTabs"]:checked')).map(c => c.value);
+
+      const username = (uIn ? uIn.value : '').trim();
+      const password = (pIn ? pIn.value : '').trim();
+      const label = (lIn ? lIn.value : '').trim() || 'Operador Personalizado';
+
+      if (!username || !password) {
+        showToast('⚠️ Ingresa usuario y contraseña para el nuevo operador.', '⚠️');
+        return;
+      }
+      if (!checks.length) {
+        showToast('⚠️ Selecciona al menos una vista habilitada.', '⚠️');
+        return;
+      }
+
+      if (!Array.isArray(ch.subUsers)) ch.subUsers = [];
+      if (ch.subUsers.some(u => (u.username || '').toLowerCase() === username.toLowerCase())) {
+        showToast('⚠️ Ya existe un usuario con ese nombre.', '⚠️');
+        return;
+      }
+
+      const isMusicianOnly = checks.length === 1 && checks[0] === 'musicos';
+      ch.subUsers.push({
+        id: `sub-${ch.id}-custom-${Date.now()}`,
+        username,
+        password,
+        displayName: label,
+        roleKey: checks[0],
+        roleLabel: label,
+        allowedTabs: checks,
+        defaultTab: checks[0],
+        isMusicianOnly,
+        active: true
+      });
+
+      if (uIn) uIn.value = '';
+      if (pIn) pIn.value = '';
+      if (lIn) lIn.value = '';
+
+      await persistChurchSubUsers(ch, `✅ Usuario "${username}" creado y guardado`);
+    }
+
     function switchSettingsTab(tab) {
-      const allTabs = ['identity', 'destinos', 'video', 'typography', 'theme', 'backup'];
+      const allTabs = ['identity', 'destinos', 'video', 'typography', 'theme', 'backup', 'users'];
       allTabs.forEach(t => {
         const btn = document.getElementById(`setTabBtn${t.charAt(0).toUpperCase() + t.slice(1)}`);
         const content = document.getElementById(`setTabContent${t.charAt(0).toUpperCase() + t.slice(1)}`);

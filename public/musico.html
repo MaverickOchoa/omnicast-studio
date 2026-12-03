@@ -97,9 +97,12 @@
       
       <!-- Brand & Selector de Canción -->
       <div class="flex items-center gap-2 min-w-0 flex-1 sm:flex-initial">
-        <a href="/app.html" class="p-1.5 rounded-lg bg-purple-500/15 text-purple-300 hover:bg-purple-500/25 border border-purple-500/40 transition shrink-0" title="Volver a OmniCast Studio">
+        <a id="linkBackToStudio" href="/app.html" class="p-1.5 rounded-lg bg-purple-500/15 text-purple-300 hover:bg-purple-500/25 border border-purple-500/40 transition shrink-0" title="Volver a OmniCast Studio">
           <i data-lucide="music-2" class="w-4 h-4"></i>
         </a>
+        <div id="badgeLockedMusicoIcon" class="hidden p-1.5 rounded-lg bg-purple-500/20 text-purple-300 border border-purple-500/40 shrink-0" title="Acceso exclusivo de Músico">
+          <i data-lucide="music-2" class="w-4 h-4"></i>
+        </div>
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500 text-slate-950">
@@ -187,6 +190,11 @@
 
         <button onclick="toggleFullscreen()" class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-white transition" title="Pantalla Completa">
           <i data-lucide="maximize" class="w-4 h-4"></i>
+        </button>
+
+        <button id="btnMusicoLogout" onclick="handleMusicoLogout()" class="hidden px-2.5 py-1.5 rounded-lg bg-red-950/50 hover:bg-red-900/70 border border-red-800/50 text-red-300 hover:text-white text-[11px] font-bold flex items-center gap-1 transition" title="Cerrar sesión de Músico">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Salir</span>
         </button>
       </div>
 
@@ -1013,8 +1021,49 @@
         .replace(/'/g, "&#039;");
     }
 
+    function handleMusicoLogout() {
+      try { localStorage.removeItem('omnicast_session'); } catch (e) {}
+      window.location.href = '/app.html?action=login';
+    }
+
+    async function applyMusicianAccessGuard() {
+      const isLockedParam = urlParams.get('locked') === '1';
+      let savedSession = null;
+      try {
+        const raw = localStorage.getItem('omnicast_session');
+        if (raw) savedSession = JSON.parse(raw);
+      } catch (e) {}
+
+      const isMusicianSession = Boolean(isLockedParam || (savedSession && savedSession.isMusicianOnly));
+      if (!isMusicianSession) return;
+
+      // Bloquear retorno a consola de cabina y mostrar botón Salir
+      const backLink = document.getElementById('linkBackToStudio');
+      const lockedIcon = document.getElementById('badgeLockedMusicoIcon');
+      const logoutBtn = document.getElementById('btnMusicoLogout');
+      if (backLink) backLink.classList.add('hidden');
+      if (lockedIcon) lockedIcon.classList.remove('hidden');
+      if (logoutBtn) logoutBtn.classList.remove('hidden');
+
+      // Revalidar que el usuario músico siga activo en el servidor
+      if (savedSession && (savedSession.username || savedSession.id)) {
+        try {
+          const res = await fetch('/api/auth/verify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: savedSession.username || savedSession.id })
+          });
+          const data = await res.json();
+          if (res.ok && data && data.valid === false) {
+            handleMusicoLogout();
+          }
+        } catch (e) {}
+      }
+    }
+
     // Inicialización al cargar la página
     window.addEventListener('DOMContentLoaded', () => {
+      applyMusicianAccessGuard();
       loadDatabaseSongs();
       connectServerEvents();
       if (window.lucide) lucide.createIcons();
