@@ -6027,7 +6027,7 @@ Te adoraré, te adoraré..."
               <div>
                 <label class="text-[10px] text-slate-300 font-semibold block mb-1">Clave de Transmisión (Stream Key):</label>
                 <div class="relative">
-                  <input type="text" id="ytStreamKey" value="ue8u-58m2-2t38-8ujt-51qa" placeholder="Pega aquí tu clave de YouTube Live" 
+                  <input type="text" id="ytStreamKey" value="" placeholder="Pega aquí tu clave de YouTube Live" 
                          autocomplete="off" data-lpignore="true" data-1p-ignore="true" spellcheck="false"
                          onfocus="this.select()" oninput="onStreamingKeyInput()"
                          class="stream-key-masked w-full bg-slate-950 border border-slate-700 focus:border-red-500 rounded-lg px-3 py-2 text-xs text-slate-200 font-mono outline-none pr-9 shadow-inner">
@@ -6080,7 +6080,7 @@ Te adoraré, te adoraré..."
               <div>
                 <label class="text-[10px] text-slate-300 font-semibold block mb-1">Clave de Transmisión (Stream Key):</label>
                 <div class="relative">
-                  <input type="text" id="fbStreamKey" value="FB-10243400060152717-0-Ab729pizCDn_CdsWUvW9yDBZ" placeholder="Pega aquí tu clave de Facebook Live" 
+                  <input type="text" id="fbStreamKey" value="" placeholder="Pega aquí tu clave de Facebook Live" 
                          autocomplete="off" data-lpignore="true" data-1p-ignore="true" spellcheck="false"
                          onfocus="this.select()" oninput="onStreamingKeyInput()"
                          class="stream-key-masked w-full bg-slate-950 border border-slate-700 focus:border-blue-500 rounded-lg px-3 py-2 text-xs text-slate-200 font-mono outline-none pr-9 shadow-inner">
@@ -9135,18 +9135,27 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       if (pwd) pwd.value = '';
     }
 
-    function togglePasswordVisibility() {
-      const pwd = document.getElementById('loginPasswordInput');
-      const icon = document.getElementById('togglePasswordIcon');
-      if (!pwd) return;
-      if (pwd.type === 'password') {
-        pwd.type = 'text';
-        if (icon) icon.setAttribute('data-lucide', 'eye-off');
-      } else {
-        pwd.type = 'password';
-        if (icon) icon.setAttribute('data-lucide', 'eye');
-      }
-      if (window.lucide) lucide.createIcons();
+    // Helper de Token firmado HMAC-SHA256 para peticiones autenticadas al servidor
+    window.omniAuthToken = '';
+    function getAuthToken() {
+      if (window.omniAuthToken) return window.omniAuthToken;
+      try {
+        const raw = localStorage.getItem('omnicast_session');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.token) {
+            window.omniAuthToken = parsed.token;
+            return parsed.token;
+          }
+        }
+      } catch (e) {}
+      return '';
+    }
+    function getAuthHeaders(extra = {}) {
+      const headers = Object.assign({ 'Content-Type': 'application/json' }, extra);
+      const tok = getAuthToken();
+      if (tok) headers['Authorization'] = 'Bearer ' + tok;
+      return headers;
     }
 
     // =========================================================================
@@ -9254,6 +9263,10 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         const data = await res.json();
         if (res.ok && data && data.success && data.account) {
           matchedAccount = data.account;
+          if (data.token) {
+            window.omniAuthToken = data.token;
+            matchedAccount._token = data.token;
+          }
         } else if (data && data.error) {
           authErr = data.error;
         }
@@ -9295,6 +9308,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
           defaultTab: matchedAccount.defaultTab || 'letras',
           isMusicianOnly: Boolean(matchedAccount.isMusicianOnly),
           orgId: matchedAccount.orgId || null,
+          token: matchedAccount._token || window.omniAuthToken || '',
           timestamp: Date.now()
         }));
       } catch (e) {}
@@ -9488,6 +9502,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       applyRoleTabLocks();
 
       hideLoginScreen();
+      if (typeof loadDatabaseFromServer === 'function') loadDatabaseFromServer();
       refreshBroadcastChannels();
       initStudioRemoteEvents(true);
       updateMatrixTvDisplay();
@@ -9512,6 +9527,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         localStorage.removeItem('omnicast_session');
       } catch (e) {}
 
+      window.omniAuthToken = '';
       activeImpersonatedChurch = null;
       currentAccount = null;
       const banner = document.getElementById('impersonationBanner');
@@ -9578,6 +9594,13 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
             });
             const data = await res.json();
             if (res.ok && data && data.valid && data.account) {
+              if (data.token) {
+                window.omniAuthToken = data.token;
+                try {
+                  session.token = data.token;
+                  localStorage.setItem('omnicast_session', JSON.stringify(session));
+                } catch (e) {}
+              }
               if (data.account.isMusicianOnly) {
                 const cParam = data.account.churchId ? `?church=${encodeURIComponent(data.account.churchId)}&locked=1` : '?locked=1';
                 window.location.href = `/musico.html${cParam}`;
@@ -13015,35 +13038,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       attemptPlay();
     }
 
-    async function deleteLibraryItem(id, event) {
-      if (event) event.stopPropagation();
-      const item = libraryItems.find(i => i.id === id);
-      const name = item ? item.title : 'este elemento';
-      if (!confirm(`¿Estás seguro de eliminar permanentemente "${name}" del Catálogo?`)) return;
-
-      try {
-        const res = await fetch('/api/db/delete', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id, deleteFile: true })
-        });
-        const data = await res.json();
-        if (res.ok && data.success) {
-          showToast(`Elemento "${name}" eliminado del catálogo`, '🗑️');
-          serviceItemIds = serviceItemIds.filter(i => i !== id);
-          saveServiceItems();
-          if (libraryItems[currentItemIndex] && libraryItems[currentItemIndex].id === id) {
-            currentItemIndex = 0;
-          }
-          renderSongsList();
-          renderMediaCatalogModal();
-        } else {
-          showToast(`Error al eliminar: ${data.error || 'Desconocido'}`, '⚠️');
-        }
-      } catch (err) {
-        showToast('Error de conexión al eliminar', '⚠️');
-      }
-    }
+    // (deleteLibraryItem unificado abajo para aceptar índice numérico o ID de texto)
 
     // Renderiza EXCLUSIVAMENTE los elementos del Servicio de Hoy en el menú lateral
     function renderSongsList(forceRebuild = false) {
@@ -13823,7 +13818,6 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
             slideIndex: currentSlideIndex,
             isBlackout: Boolean(isClear),
             theme: currentTheme,
-            libraryItems: libraryItems,
             currentSlidePayload: payload
           })
         }).catch(() => {});
@@ -16575,36 +16569,50 @@ Pues resucitaste, Rey`
       lucide.createIcons();
     }
 
-    async function deleteLibraryItem(idx) {
-      const item = libraryItems[idx];
+    async function deleteLibraryItem(indexOrId, event) {
+      if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+      const idx = (typeof indexOrId === 'number')
+        ? indexOrId
+        : libraryItems.findIndex(i => i && i.id === indexOrId);
+      const item = idx >= 0 ? libraryItems[idx] : null;
       if (!item) return;
       if (libraryItems.length <= 1) {
         showToast('⚠️ Debe quedar al menos un elemento en la biblioteca', '⚠️');
         return;
       }
-      if (!confirm(`¿Seguro que deseas eliminar "${item.title}" de la base de datos?`)) return;
+      if (!confirm(`¿Seguro que deseas eliminar permanentemente "${item.title}" de la base de datos?`)) return;
 
       const targetId = item.id;
+      try {
+        const res = await fetch('/api/db/delete', {
+          method: 'POST',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ id: targetId, deleteFile: true })
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          showToast(`⚠️ No se pudo eliminar: ${errData.error || 'HTTP ' + res.status}`, '⚠️');
+          return;
+        }
+      } catch (e) {
+        showToast('⚠️ Error de conexión al eliminar', '⚠️');
+        return;
+      }
+
       libraryItems.splice(idx, 1);
       layer3Videos = layer3Videos.filter(v => v.id !== targetId);
+      serviceItemIds = serviceItemIds.filter(id => id !== targetId);
+      saveServiceItems();
 
       if (currentItemIndex >= libraryItems.length) {
         currentItemIndex = Math.max(0, libraryItems.length - 1);
       }
       currentSlideIndex = 0;
 
-      try {
-        await fetch('/api/db/delete', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: targetId, deleteFile: true })
-        });
-      } catch (e) {}
-
-      saveDatabaseToServer();
-      renderSongsList();
+      renderSongsList(true);
       renderSlidesGrid();
       renderLayer3VideoShots();
+      if (typeof renderMediaCatalogModal === 'function') renderMediaCatalogModal();
       broadcastSlide();
       showToast(`🗑️ "${item.title}" eliminado de la base de datos`, '✓');
     }
@@ -17694,7 +17702,7 @@ Pues resucitaste, Rey`
 
       return fetch('/api/db/save', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           libraryItems: libraryItems,
           layer3Videos: layer3Videos,
@@ -17712,7 +17720,7 @@ Pues resucitaste, Rey`
 
     async function loadDatabaseFromServer() {
       try {
-        const res = await fetch('/api/db');
+        const res = await fetch('/api/db', { headers: getAuthHeaders() });
         if (!res.ok) return;
         const data = await res.json();
         if (Array.isArray(data.libraryItems) && data.libraryItems.length > 0) {
@@ -26657,7 +26665,7 @@ Resucitaste en majestad`;
       try {
         const res = await fetch('/api/church/subusers', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getAuthHeaders(),
           body: JSON.stringify({ churchId: ch.id, subUsers: ch.subUsers || [] })
         });
         const data = await res.json();
