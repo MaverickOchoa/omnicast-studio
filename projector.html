@@ -801,27 +801,26 @@
             subText.textContent = cleanSub;
           }
 
-          // Escala ProPresenter ampliada (85%-92% de cobertura de pantalla)
+          // Escala ProPresenter ampliada (ambas líneas con exactamente el mismo tamaño, peso y color blanco)
           const scaleMult = Number(data.fontSizeMultiplier || 1.25);
           if (currentLayoutMode === 'lowerThird') {
             const baseRem = 2.4 * scaleMult;
             mainText.style.fontSize = `${baseRem}rem`;
-            subText.style.fontSize = `${baseRem * 0.85}rem`;
+            subText.style.fontSize = `${baseRem}rem`;
             mainText.className = 'slide-text-broadcast text-white font-black leading-tight tracking-wide fade-transition';
             subText.className = 'slide-text-broadcast text-white font-black leading-tight tracking-wide fade-transition mt-1';
           } else {
             const combinedLength = txt.length + (data.subText ? data.subText.length : 0);
             let baseCqw = 4.4;
-            if (combinedLength > 140) baseCqw = 2.8;
-            else if (combinedLength > 90) baseCqw = 3.4;
-            else if (combinedLength > 50) baseCqw = 4.0;
+            if (combinedLength > 140) baseCqw = 2.7;
+            else if (combinedLength > 90) baseCqw = 3.3;
+            else if (combinedLength > 50) baseCqw = 3.9;
             
             const effCqw = Math.round(baseCqw * scaleMult * 10) / 10;
-            const subCqw = Math.round(effCqw * 0.72 * 10) / 10;
             mainText.style.fontSize = `${effCqw}cqw`;
-            subText.style.fontSize = `${subCqw}cqw`;
+            subText.style.fontSize = `${effCqw}cqw`;
             mainText.className = 'slide-text-broadcast text-white font-black leading-tight tracking-wide fade-transition';
-            subText.className = 'slide-text-broadcast text-amber-300 font-extrabold leading-tight tracking-wide fade-transition mt-[1.2cqw]';
+            subText.className = 'slide-text-broadcast text-white font-black leading-tight tracking-wide fade-transition mt-[1cqw]';
           }
 
           // En las pantallas de sala NO mostrar 'VERSO 1', 'CORO', 'PUENTE' ni citas bíblicas superiores
