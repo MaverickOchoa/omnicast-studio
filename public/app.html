@@ -14292,7 +14292,9 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
               monLowerThirdText.innerHTML = slide.subText 
                 ? `${slide.text}<br><span class="text-white font-bold">${slide.subText}</span>` 
                 : slide.text;
-              monLowerThirdSub.textContent = `${item.title} • ${slide.badge || 'En Vivo'}`;
+              const hideSongMeta = Boolean(item && (item.category === 'alabanza' || item.category === 'cancion' || item.category === 'biblia'));
+              monLowerThirdSub.textContent = hideSongMeta ? '' : `${item.title} • ${slide.badge || 'En Vivo'}`;
+              monLowerThirdSub.classList.toggle('hidden', hideSongMeta);
             }
           }
         }
@@ -22350,7 +22352,8 @@ Pues resucitaste, Rey`
                 const totalTextHeight = allLines.length * lineHeight;
                 let startY = 540 - (totalTextHeight / 2) + (fontSize / 2);
 
-                if (slide.badge) {
+                const isCleanLyricsOrBible = Boolean(item && (item.category === 'alabanza' || item.category === 'cancion' || item.category === 'biblia'));
+                if (slide.badge && !isCleanLyricsOrBible) {
                   ctx.fillStyle = themeAccent;
                   ctx.font = `bold 28px ${fontName}`;
                   ctx.fillText(`${item.title.toUpperCase()} • ${slide.badge}`, 960, Math.max(160, startY - 70));
@@ -22417,13 +22420,18 @@ Pues resucitaste, Rey`
                   ctx.fill();
 
                   ctx.textAlign = 'left';
-                  ctx.fillStyle = themeAccent;
-                  ctx.font = `bold 22px ${fontName}`;
-                  ctx.fillText(`${item.title.toUpperCase()} • ${slide.badge || 'EN VIVO'}`, 170, boxTop + 38);
+                  const isCleanL3 = Boolean(item && (item.category === 'alabanza' || item.category === 'cancion' || item.category === 'biblia'));
+                  if (!isCleanL3) {
+                    ctx.fillStyle = themeAccent;
+                    ctx.font = `bold 22px ${fontName}`;
+                    ctx.fillText(`${item.title.toUpperCase()} • ${slide.badge || 'EN VIVO'}`, 170, boxTop + 38);
+                  }
 
                   ctx.fillStyle = '#ffffff';
                   ctx.font = `bold ${l3FontSize}px ${fontName}`;
-                  const textStartY = boxTop + 80;
+                  const textStartY = isCleanL3
+                    ? (boxTop + ((boxHeight - contentHeight) / 2) + (l3FontSize * 0.85))
+                    : (boxTop + 80);
                   l3Lines.forEach((line, idx) => {
                     ctx.fillText(line, 170, textStartY + (idx * l3LineHeight));
                   });
@@ -22644,7 +22652,8 @@ Pues resucitaste, Rey`
               const totalH = allL.length * lHeight;
               const startY = 540 - (totalH / 2) + (fSize / 2);
 
-              if (slide.badge) {
+              const isCleanFallbackLyrics = Boolean(item && (item.category === 'alabanza' || item.category === 'cancion' || item.category === 'biblia'));
+              if (slide.badge && !isCleanFallbackLyrics) {
                 ctx.fillStyle = '#f59e0b';
                 ctx.font = 'bold 26px Inter, sans-serif';
                 ctx.fillText(slide.badge.toUpperCase(), 960, Math.max(160, startY - 60));
