@@ -80,29 +80,31 @@
     </div>
   </div>
 
-  <!-- Main Lyric / Scripture Wrapper (Center vs Lower Third Layout) -->
-  <div id="lyricsWrapper" class="absolute inset-0 z-20 flex items-center justify-center p-[4cqw] transition-all duration-500 [container-type:size]">
-    <div id="lyricsBox" class="w-[92%] text-center flex flex-col items-center justify-center transition-all duration-500">
-      
-      <!-- Section / Verse Badge -->
-      <div id="referenceBadge" class="hidden mb-[1.5cqw] px-[2.2cqw] py-[0.5cqw] rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-300 font-extrabold text-[1.4cqw] tracking-widest uppercase shadow-lg">
-        VERSO 1
-      </div>
-      
-      <!-- Main Slide Lyric Text -->
-      <h1 id="mainText" class="slide-text-broadcast text-white font-black text-[3.8cqw] leading-tight tracking-wide fade-transition">
-        OmniCast Studio
-      </h1>
+  <!-- Main Lyric / Scripture Wrapper (Center 1920x1080 Virtual Stage vs Lower Third Layout) -->
+  <div id="lyricsWrapper" class="absolute inset-0 z-20 flex items-center justify-center transition-all duration-300 overflow-hidden">
+    <div id="projectorVirtualStage" style="width: 1920px; height: 1080px; padding: 76px; flex-shrink: 0;" class="flex items-center justify-center">
+      <div id="lyricsBox" style="width: 1766px;" class="text-center flex flex-col items-center justify-center transition-all duration-300">
+        
+        <!-- Section / Verse Badge -->
+        <div id="referenceBadge" class="hidden mb-7 px-10 py-2 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-300 font-extrabold text-[27px] tracking-widest uppercase shadow-lg">
+          VERSO 1
+        </div>
+        
+        <!-- Main Slide Lyric Text -->
+        <h1 id="mainText" style="font-size: 73px;" class="slide-text-broadcast text-white font-black leading-tight tracking-wide fade-transition">
+          OmniCast Studio
+        </h1>
 
-      <!-- Secondary Subtext / Chords / Scripture Reference -->
-      <p id="subText" class="mt-[1.2cqw] text-white font-black text-[3.8cqw] leading-tight tracking-wide slide-text-broadcast fade-transition">
-        Esperando señal del operador de presentación...
-      </p>
+        <!-- Secondary Subtext / Chords / Scripture Reference -->
+        <p id="subText" style="font-size: 73px; margin-top: 21px;" class="text-white font-black leading-tight tracking-wide slide-text-broadcast fade-transition">
+          Esperando señal del operador de presentación...
+        </p>
+      </div>
     </div>
   </div>
 
-  <!-- Telestrator / Preacher Tablet Drawing Overlay Layer -->
-  <div id="telestratorContainer" class="absolute inset-0 pointer-events-none z-30 hidden">
+  <!-- Telestrator / Preacher Tablet Drawing Overlay Layer (Locked to Exact 16:9 Stage Box) -->
+  <div id="telestratorContainer" class="absolute pointer-events-none z-30 hidden">
     <div id="telestratorBlackboardCover" class="absolute inset-0 bg-[#07090e] hidden transition-opacity duration-300"></div>
     <canvas id="telestratorCanvas" class="absolute inset-0 w-full h-full"></canvas>
   </div>
@@ -173,10 +175,33 @@
     let padLiveProjector = false;
     let padMode = 'telestrator';
 
+    function getProjector16x9Rect() {
+      const vw = window.innerWidth || 1920;
+      const vh = window.innerHeight || 1080;
+      const scale = Math.min(vw / 1920, vh / 1080);
+      const w = Math.round(1920 * scale);
+      const h = Math.round(1080 * scale);
+      const left = Math.round((vw - w) / 2);
+      const top = Math.round((vh - h) / 2);
+      return { scale, w, h, left, top };
+    }
+
     function resizeTelestratorCanvas() {
-      if (!telestratorCanvas) return;
-      telestratorCanvas.width = window.innerWidth;
-      telestratorCanvas.height = window.innerHeight;
+      const box = getProjector16x9Rect();
+      const vStage = document.getElementById('projectorVirtualStage');
+      if (vStage && currentLayoutMode !== 'lowerThird') {
+        vStage.style.transform = `scale(${box.scale})`;
+      }
+      if (telestratorContainer) {
+        telestratorContainer.style.left = `${box.left}px`;
+        telestratorContainer.style.top = `${box.top}px`;
+        telestratorContainer.style.width = `${box.w}px`;
+        telestratorContainer.style.height = `${box.h}px`;
+      }
+      if (telestratorCanvas) {
+        telestratorCanvas.width = Math.max(1, box.w);
+        telestratorCanvas.height = Math.max(1, box.h);
+      }
       redrawTelestrator();
     }
     window.addEventListener('resize', resizeTelestratorCanvas);
@@ -514,12 +539,27 @@
     // -------------------------------------------------------------------------
     function applyLayoutMode(mode) {
       currentLayoutMode = mode || 'center';
+      const vStage = document.getElementById('projectorVirtualStage');
       if (currentLayoutMode === 'lowerThird') {
-        lyricsWrapper.className = 'absolute inset-0 z-20 flex items-end justify-center p-6 md:p-10 pointer-events-none transition-all duration-500';
-        lyricsBox.className = 'w-full max-w-[94vw] p-6 md:p-8 rounded-3xl bg-slate-950/85 backdrop-blur-xl border border-white/10 shadow-2xl text-center flex flex-col items-center justify-center transition-all duration-500';
+        lyricsWrapper.className = 'absolute inset-0 z-20 flex items-end justify-center p-6 md:p-10 pointer-events-none transition-all duration-300';
+        if (vStage) {
+          vStage.style.width = '100%';
+          vStage.style.height = 'auto';
+          vStage.style.padding = '0';
+          vStage.style.transform = 'none';
+        }
+        lyricsBox.style.width = '';
+        lyricsBox.className = 'w-full max-w-[94vw] p-6 md:p-8 rounded-3xl bg-slate-950/85 backdrop-blur-xl border border-white/10 shadow-2xl text-center flex flex-col items-center justify-center transition-all duration-300';
       } else {
-        lyricsWrapper.className = 'absolute inset-0 z-20 flex items-center justify-center p-6 md:p-12 transition-all duration-500';
-        lyricsBox.className = 'w-full max-w-[94vw] text-center flex flex-col items-center justify-center transition-all duration-500';
+        lyricsWrapper.className = 'absolute inset-0 z-20 flex items-center justify-center transition-all duration-300 overflow-hidden';
+        if (vStage) {
+          vStage.style.width = '1920px';
+          vStage.style.height = '1080px';
+          vStage.style.padding = '76px';
+        }
+        lyricsBox.style.width = '1766px';
+        lyricsBox.className = 'text-center flex flex-col items-center justify-center transition-all duration-300';
+        resizeTelestratorCanvas();
       }
     }
 
@@ -826,10 +866,13 @@
               else if (combinedLength > 140) baseCqw = 2.8;
               effCqw = Math.round(baseCqw * scaleMult * 10) / 10;
             }
-            mainText.style.fontSize = `${effCqw}cqw`;
-            subText.style.fontSize = `${effCqw}cqw`;
+            const effPx = Math.round(effCqw * 19.2);
+            mainText.style.fontSize = `${effPx}px`;
+            subText.style.fontSize = `${effPx}px`;
+            subText.style.marginTop = cleanSubText ? '21px' : '0px';
             mainText.className = 'slide-text-broadcast text-white font-black leading-tight tracking-wide fade-transition';
-            subText.className = 'slide-text-broadcast text-white font-black leading-tight tracking-wide fade-transition mt-[1.1cqw]';
+            subText.className = 'slide-text-broadcast text-white font-black leading-tight tracking-wide fade-transition';
+            resizeTelestratorCanvas();
           }
 
           // En las pantallas de sala NO mostrar 'VERSO 1', 'CORO', 'PUENTE' ni citas bíblicas superiores
