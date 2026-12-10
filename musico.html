@@ -696,7 +696,7 @@
 
       let textWithChords = currentSong.rawLyrics || '';
       if (!textWithChords.trim() && currentSong.slides) {
-        textWithChords = currentSong.slides.map(s => `[${s.badge || 'PARTE'}]\n${s.text || ''}${s.subText ? '\n' + s.subText : ''}`).join('\n\n');
+        textWithChords = currentSong.slides.filter(s => s && !s.isClean).map(s => `[${s.badge || 'PARTE'}]\n${s.text || ''}${s.subText ? '\n' + s.subText : ''}`).join('\n\n');
       }
 
       const transposedContent = transposeChordProString(textWithChords, currentSemitoneOffset, preferFlats);

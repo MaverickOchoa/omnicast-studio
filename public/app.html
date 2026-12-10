@@ -13465,7 +13465,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
                   ? 'bg-amber-500 text-slate-950 shadow-sm' 
                   : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
               }">
-                ${slide.badge || 'VERSÍCULO ' + (idx + 1)}
+                ${slide.isClean ? (slide.label || '⬛ Pantalla Limpia') : (slide.badge || 'VERSÍCULO ' + idx)}
               </span>
               <span class="text-xs font-mono font-bold ${isCurrent ? 'text-amber-300' : 'text-slate-400'}">
                 #${idx + 1}
@@ -13473,11 +13473,11 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
             </div>
 
             <!-- Body: Texto Bíblico Completo, Legible y Bien Espaciado -->
-            <div class="flex-1 flex items-center my-1.5">
+            <div class="flex-1 flex items-center ${slide.isClean ? 'justify-center' : ''} my-1.5">
               <p class="text-xs md:text-[13px] font-sans font-medium leading-relaxed ${
-                isCurrent ? 'text-white' : 'text-slate-200'
-              } text-left select-none">
-                ${slide.text}
+                slide.isClean ? 'text-slate-500 italic text-center' : (isCurrent ? 'text-white text-left' : 'text-slate-200 text-left')
+              } select-none">
+                ${slide.isClean ? 'Fondo limpio (sin texto hasta elegir versículo)' : slide.text}
               </p>
             </div>
 
@@ -13515,17 +13515,20 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         card.innerHTML = `
           <div class="flex items-center justify-between z-10 mb-2">
             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${
-              isCurrent ? 'bg-sky-500 text-white' : 'bg-slate-800 text-slate-300'
+              slide.isClean
+                ? (isCurrent ? 'bg-slate-600 text-white' : 'bg-slate-800/90 text-slate-300 border border-slate-700')
+                : (isCurrent ? 'bg-sky-500 text-white' : 'bg-slate-800 text-slate-300')
             }">
-              ${slide.badge || 'PARTE ' + (idx + 1)}
+              ${slide.isClean ? (slide.label || '⬛ Pantalla Limpia') : (slide.badge || 'PARTE ' + idx)}
             </span>
             <span class="text-[10px] font-mono text-slate-400">#${idx + 1}</span>
           </div>
           <div class="z-10 my-auto text-center px-1 py-1 space-y-1">
-            <p class="text-xs font-bold ${isCurrent ? 'text-white' : 'text-slate-100'} leading-snug">
-              ${slide.text}
-            </p>
-            ${slide.subText ? `<p class="text-xs font-bold ${isCurrent ? 'text-white' : 'text-slate-100'} leading-snug">${slide.subText}</p>` : ''}
+            ${slide.isClean
+              ? `<p class="text-[11px] font-medium italic text-slate-500 leading-snug">Fondo limpio (sin texto hasta elegir estrofa)</p>`
+              : `<p class="text-xs font-bold ${isCurrent ? 'text-white' : 'text-slate-100'} leading-snug">${slide.text}</p>
+                 ${slide.subText ? `<p class="text-xs font-bold ${isCurrent ? 'text-white' : 'text-slate-100'} leading-snug">${slide.subText}</p>` : ''}`
+            }
           </div>
           <div class="z-10 flex items-center justify-end pt-1">
             <span class="text-[9px] font-mono ${isCurrent ? 'text-sky-300 font-bold' : 'text-slate-500'}">
@@ -16481,6 +16484,7 @@ Pues resucitaste, Rey`
       const lines = [];
       let lastBadge = null;
       slides.forEach(s => {
+        if (!s || s.isClean) return;
         const badge = s.badge || 'VERSO 1';
         if (badge !== lastBadge) {
           if (lines.length > 0) lines.push('');
@@ -17575,6 +17579,16 @@ Pues resucitaste, Rey`
           text: cleanRaw,
           subText: '',
           badge: 'VERSO 1'
+        });
+      }
+
+      if (slides.length > 0 && !slides[0].isClean) {
+        slides.unshift({
+          text: '',
+          subText: '',
+          badge: '',
+          isClean: true,
+          label: '⬛ Pantalla Limpia'
         });
       }
 
