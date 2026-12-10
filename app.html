@@ -17509,9 +17509,57 @@ Pues resucitaste, Rey`
             });
           });
         } else {
-          for (let i = 0; i < stanza.lines.length; i += 2) {
-            const line1 = stanza.lines[i];
-            const line2 = stanza.lines[i + 1] || '';
+          // Dividir líneas extra largas (>48 caracteres) en frases equilibradas para que NUNCA se conviertan en 4 líneas visuales en el proyector
+          const splitLongLyricLine = (rawLine, maxChars = 48) => {
+            const text = (rawLine || '').trim();
+            if (text.length <= maxChars) return [text];
+            const out = [];
+            let rem = text;
+            while (rem.length > maxChars) {
+              const target = rem.length <= (maxChars * 2) ? Math.floor(rem.length / 2) : maxChars;
+              const minIdx = Math.max(14, Math.floor(target * 0.55));
+              const maxIdx = Math.min(rem.length - 10, maxChars);
+              let splitAt = -1;
+              let bestDist = Infinity;
+              // 1. Preferir corte natural tras puntuación (, ; . ! ? —)
+              for (let j = minIdx; j <= maxIdx; j++) {
+                const ch = rem[j];
+                if ((ch === ',' || ch === ';' || ch === '.' || ch === '!' || ch === '?' || ch === '—') && rem[j + 1] === ' ') {
+                  const d = Math.abs(j - target);
+                  if (d < bestDist) { bestDist = d; splitAt = j + 1; }
+                }
+              }
+              // 2. Si no hay puntuación cercana, cortar en el espacio más cercano al punto equilibrado
+              if (splitAt === -1) {
+                for (let j = minIdx; j <= maxIdx; j++) {
+                  if (rem[j] === ' ') {
+                    const d = Math.abs(j - target);
+                    if (d < bestDist) { bestDist = d; splitAt = j; }
+                  }
+                }
+              }
+              if (splitAt === -1) {
+                splitAt = rem.lastIndexOf(' ', maxChars);
+                if (splitAt < 10) splitAt = maxChars;
+              }
+              const head = rem.slice(0, splitAt).trim();
+              const tail = rem.slice(splitAt).trim();
+              if (!head || !tail) break;
+              out.push(head);
+              rem = tail;
+            }
+            if (rem) out.push(rem);
+            return out;
+          };
+
+          const balancedLines = [];
+          stanza.lines.forEach(l => {
+            splitLongLyricLine(l, 48).forEach(part => balancedLines.push(part));
+          });
+
+          for (let i = 0; i < balancedLines.length; i += 2) {
+            const line1 = balancedLines[i];
+            const line2 = balancedLines[i + 1] || '';
             slides.push({
               text: line1,
               subText: line2,
