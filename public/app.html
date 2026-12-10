@@ -14385,11 +14385,60 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
     // TELESTRATOR & PREACHER TABLET: CABIN MONITORING & OPERATOR DUAL CONTROL
     // =========================================================================
     let cabinPadStrokes = [];
+    let cabinPadStrokesVersion = 0;
+    let _telestratorCacheCanvas = null;
+    let _telestratorCacheVersion = -1;
     let padLiveProjector = false;
     let padLiveStream = false;
     let padMode = 'telestrator';
     let cabinPadWs = null;
     let cabinPadWsReconnectTimer = null;
+
+    function drawTelestratorOverlayToFrame(ctx, w, h) {
+      if (!cabinPadStrokes || cabinPadStrokes.length === 0) return;
+      if (!_telestratorCacheCanvas) {
+        _telestratorCacheCanvas = document.createElement('canvas');
+        _telestratorCacheCanvas.width = 1920;
+        _telestratorCacheCanvas.height = 1080;
+      }
+      if (_telestratorCacheVersion !== cabinPadStrokesVersion) {
+        const tCtx = _telestratorCacheCanvas.getContext('2d');
+        if (tCtx) {
+          tCtx.clearRect(0, 0, 1920, 1080);
+          renderTelestratorStrokesToCanvas(tCtx, cabinPadStrokes, 1920, 1080);
+        }
+        _telestratorCacheVersion = cabinPadStrokesVersion;
+      }
+      ctx.save();
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.drawImage(_telestratorCacheCanvas, 0, 0, w, h);
+      ctx.restore();
+    }
+
+    function drawPadBlackboardCover(ctx, w, h, showGrid = false) {
+      ctx.save();
+      const bgGrad = ctx.createLinearGradient(0, 0, w, h);
+      bgGrad.addColorStop(0, '#07090e');
+      bgGrad.addColorStop(0.5, '#0b1220');
+      bgGrad.addColorStop(1, '#050810');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
+      if (showGrid) {
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.04)';
+        ctx.lineWidth = 1;
+        const step = 60;
+        for (let x = step; x < w; x += step) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+        for (let y = step; y < h; y += step) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
 
     function renderTelestratorStrokesToCanvas(targetCtx, strokes, width, height) {
       if (!strokes || strokes.length === 0) return;
@@ -14503,6 +14552,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
 
     function cabinClearPadStrokes() {
       cabinPadStrokes = [];
+      cabinPadStrokesVersion++;
       redrawCabinPadPreview();
       if (cabinPadWs && cabinPadWs.readyState === WebSocket.OPEN) {
         cabinPadWs.send(JSON.stringify({
@@ -14576,6 +14626,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
             const msg = JSON.parse(ev.data);
             if (msg.type === 'init') {
               cabinPadStrokes = msg.strokes || [];
+              cabinPadStrokesVersion++;
               padLiveProjector = Boolean(msg.liveProjector);
               const isPadOnProgram = Boolean(layerPower[2] && (wirecastState.program[2] === 7 || (shotConfig && shotConfig[2] && shotConfig[2].find(s => s.id === wirecastState.program[2] && s.type === 'telestrator'))));
               padLiveStream = isPadOnProgram;
@@ -14591,20 +14642,25 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
               }
             } else if (msg.type === 'stroke_start') {
               if (msg.stroke) cabinPadStrokes.push(msg.stroke);
+              cabinPadStrokesVersion++;
               redrawCabinPadPreview();
             } else if (msg.type === 'stroke_move') {
               const s = cabinPadStrokes.find(st => st.id === msg.strokeId);
               if (s && msg.point) {
                 s.points.push(msg.point);
+                cabinPadStrokesVersion++;
                 redrawCabinPadPreview();
               }
             } else if (msg.type === 'stroke_end') {
+              cabinPadStrokesVersion++;
               redrawCabinPadPreview();
             } else if (msg.type === 'clear') {
               cabinPadStrokes = [];
+              cabinPadStrokesVersion++;
               redrawCabinPadPreview();
             } else if (msg.type === 'undo') {
               cabinPadStrokes.pop();
+              cabinPadStrokesVersion++;
               redrawCabinPadPreview();
             } else if (msg.type === 'mode') {
               padMode = msg.mode || 'telestrator';
@@ -21638,6 +21694,102 @@ Pues resucitaste, Rey`
       return lines;
     }
 
+    // Helper 1:1 (1920x1080) idéntico a pad.html y projector.html para que los trazos
+    // de la Tableta Púlpito caigan en el mismo píxel exacto sobre Full Screen Streaming y Toma 7
+    function drawFullScreenSlideTypography(ctx, item, slide, w, h, themeAccent) {
+      if (!slide) return;
+      const rawTxt = (slide.text || '').trim();
+      const rawSub = (slide.subText || '').trim();
+      const cleanSubRaw = rawSub.replace(/\s*\([A-Za-z0-9\s\-\.]+\)\s*$/, '').trim();
+      const isUp = (typeof lyricsStyleConfig !== 'undefined' && typeof lyricsStyleConfig.isUppercase === 'boolean')
+        ? lyricsStyleConfig.isUppercase
+        : true;
+      const slideTxt = isUp ? rawTxt.toUpperCase() : rawTxt;
+      const cleanSubTxt = isUp ? cleanSubRaw.toUpperCase() : cleanSubRaw;
+      if (!slideTxt && !cleanSubTxt) return;
+
+      const fontFam = (typeof lyricsStyleConfig !== 'undefined' && lyricsStyleConfig.fontFamily) || 'Inter';
+      const fontName = fontFam === 'Cinzel' ? "'Cinzel', serif"
+        : (fontFam === 'Montserrat' ? "'Montserrat', sans-serif"
+        : (fontFam === 'Caveat' ? "'Caveat', cursive" : "'Inter', sans-serif"));
+
+      const scaleMult = Number((typeof lyricsStyleConfig !== 'undefined' && lyricsStyleConfig.fontScale) || 1.25);
+      const maxLineLen = Math.max(slideTxt.length, cleanSubTxt.length);
+      let effCqw;
+      if (maxLineLen <= 70) {
+        const idealSingleLineCqw = Math.min(5.0, Math.max(2.2, Math.floor((104 / Math.max(maxLineLen, 22)) * 10) / 10));
+        const userZoom = scaleMult / 1.25;
+        effCqw = Math.round(idealSingleLineCqw * userZoom * 10) / 10;
+      } else {
+        const combinedLen = slideTxt.length + cleanSubTxt.length;
+        let baseCqw = 3.4;
+        if (combinedLen > 200) baseCqw = 2.4;
+        else if (combinedLen > 140) baseCqw = 2.8;
+        effCqw = Math.round(baseCqw * scaleMult * 10) / 10;
+      }
+
+      const fontSize = Math.round(effCqw * 19.2);
+      const lineHeight = fontSize * 1.25; // Tailwind leading-tight = 1.25
+      const maxFullWidth = 1766;          // 92% de 1920px, idéntico a pad.html y projector.html
+
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `900 ${fontSize}px ${fontName}`;
+      if ('letterSpacing' in ctx) {
+        ctx.letterSpacing = `${(fontSize * 0.025).toFixed(2)}px`; // Tailwind tracking-wide = 0.025em
+      }
+
+      const wrapParagraphs = (txt) => {
+        if (!txt) return [];
+        const out = [];
+        String(txt).split(/\r?\n/).forEach(part => {
+          const wrapped = wrapTextLines(ctx, part.trim(), maxFullWidth);
+          wrapped.forEach(l => out.push(l));
+        });
+        return out;
+      };
+
+      const lines1 = wrapParagraphs(slideTxt);
+      const lines2 = cleanSubTxt ? wrapParagraphs(cleanSubTxt) : [];
+      const subGap = (lines1.length > 0 && lines2.length > 0) ? 21 : 0; // marginTop: 21px en 1920x1080
+      const totalH = (lines1.length * lineHeight) + subGap + (lines2.length * lineHeight);
+      const blockTop = (h - totalH) / 2;
+
+      const isCleanLyricsOrBible = Boolean(item && (item.category === 'alabanza' || item.category === 'cancion' || item.category === 'biblia'));
+      const isSongSectionOrBible = /^(verso|coro|puente|pre-coro|estrofa|intro|outro|salmo|juan|mateo|lucas|marcos|hechos|romanos|g[eé]nesis|sagradas|alabanza|[1-3]?\s*[a-z]+)/i.test((slide.badge || '').trim());
+      if (slide.badge && !isCleanLyricsOrBible && !isSongSectionOrBible) {
+        ctx.save();
+        if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+        ctx.fillStyle = themeAccent || '#f59e0b';
+        ctx.font = `bold 28px ${fontName}`;
+        ctx.fillText(`${(item && item.title ? item.title.toUpperCase() + ' • ' : '')}${slide.badge}`, w / 2, Math.max(120, blockTop - 52));
+        ctx.restore();
+      }
+
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 4;
+
+      let cursorY = blockTop;
+      lines1.forEach((line) => {
+        ctx.fillText(line, w / 2, cursorY + (lineHeight / 2));
+        cursorY += lineHeight;
+      });
+      if (lines2.length > 0) {
+        cursorY += subGap;
+        lines2.forEach((line) => {
+          ctx.fillText(line, w / 2, cursorY + (lineHeight / 2));
+          cursorY += lineHeight;
+        });
+      }
+
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+      ctx.restore();
+    }
+
     function drawComposedFrame(ctx, state, isProgram, options = {}) {
       const w = 1920;
       const h = 1080;
@@ -22163,6 +22315,12 @@ Pues resucitaste, Rey`
                     drawImageAspectContain(ctx, imgObj, w, h, '#000000');
                   } catch (e) {}
                 }
+                if (padLiveProjector) {
+                  if (padMode === 'blackboard') {
+                    drawPadBlackboardCover(ctx, w, h, false);
+                  }
+                  drawTelestratorOverlayToFrame(ctx, w, h);
+                }
                 const isLetrasTabVisible = document.getElementById('viewLetras') && !document.getElementById('viewLetras').classList.contains('hidden');
                 if (isLetrasTabVisible && imgObj) {
                   const mpCanvas = document.getElementById('monProyectorVideoCanvas');
@@ -22338,44 +22496,16 @@ Pues resucitaste, Rey`
                   ctx.fillRect(0, 0, w, h);
                 }
 
-                ctx.textAlign = 'center';
-                const maxFullWidth = 1600;
+                // Tipografía 1:1 (1920x1080) idéntica a pad.html y projector.html
+                drawFullScreenSlideTypography(ctx, item, slide, w, h, themeAccent);
 
-                // Calcular tamaño de fuente según longitud combinada (ambas líneas con tipografía idéntica)
-                const userScale = lyricsStyleConfig.fontScale || 1.25;
-                let fontSize = Math.round(56 * userScale);
-                let lineHeight = Math.round(72 * userScale);
-                if (combinedTxt.length > 150) {
-                  fontSize = Math.round(38 * userScale);
-                  lineHeight = Math.round(52 * userScale);
-                } else if (combinedTxt.length > 90) {
-                  fontSize = Math.round(44 * userScale);
-                  lineHeight = Math.round(58 * userScale);
-                } else if (combinedTxt.length > 50) {
-                  fontSize = Math.round(50 * userScale);
-                  lineHeight = Math.round(64 * userScale);
+                // Superponer Pizarra o Trazos en vivo de la Tableta Púlpito si SALA (ON) está activa
+                if (padLiveProjector) {
+                  if (padMode === 'blackboard') {
+                    drawPadBlackboardCover(ctx, w, h, false);
+                  }
+                  drawTelestratorOverlayToFrame(ctx, w, h);
                 }
-
-                ctx.font = `bold ${fontSize}px ${fontName}`;
-                const lines1 = wrapTextLines(ctx, slideTxt, maxFullWidth);
-                const lines2 = subTxt ? wrapTextLines(ctx, subTxt, maxFullWidth) : [];
-                const allLines = [...lines1, ...lines2];
-
-                const totalTextHeight = allLines.length * lineHeight;
-                let startY = 540 - (totalTextHeight / 2) + (fontSize / 2);
-
-                const isCleanLyricsOrBible = Boolean(item && (item.category === 'alabanza' || item.category === 'cancion' || item.category === 'biblia'));
-                if (slide.badge && !isCleanLyricsOrBible) {
-                  ctx.fillStyle = themeAccent;
-                  ctx.font = `bold 28px ${fontName}`;
-                  ctx.fillText(`${item.title.toUpperCase()} • ${slide.badge}`, 960, Math.max(160, startY - 70));
-                }
-
-                ctx.fillStyle = '#ffffff';
-                ctx.font = `bold ${fontSize}px ${fontName}`;
-                allLines.forEach((line, idx) => {
-                  ctx.fillText(line, 960, startY + (idx * lineHeight));
-                });
 
                 ctx.restore();
               } else {
@@ -22452,6 +22582,15 @@ Pues resucitaste, Rey`
                 ctx.restore();
               }
             }
+          } else if (
+            lyricsStyleConfig && lyricsStyleConfig.streamLayout === 'fullScreen' &&
+            padLiveProjector &&
+            !((layerPower[4] && isVideoShot && (effectiveL4VideoUrl || isEmbedActive)) || (hasLayer3Rack && layerPower[3] && videoPlayback.program.isPlaying)) &&
+            (padMode === 'blackboard' || (cabinPadStrokes && cabinPadStrokes.length > 0))
+          ) {
+            // Pantalla limpia + Modo Full Screen + Tableta Púlpito activa (Pizarra o trazos)
+            drawPadBlackboardCover(ctx, w, h, false);
+            drawTelestratorOverlayToFrame(ctx, w, h);
           }
         } else if (overlayShot === 2 || (typeof shotConfig !== 'undefined' && shotConfig[2] && shotConfig[2].find(s => s.id === overlayShot && s.type === 'speaker'))) {
           // Shot 2 o Toma tipo Orador: Dynamic Lower Third with customizable speaker / guest
@@ -22630,52 +22769,43 @@ Pues resucitaste, Rey`
               ctx.fillText('El predicador puede escribir o dibujar notas en tiempo real', 960, 565);
             }
           } else {
-            // Telestrator sobre la diapositiva activa
+            // Telestrator sobre la diapositiva o imagen HD activa (1:1 con pad.html y projector.html)
             const item = (typeof libraryItems !== 'undefined' && currentItemIndex !== null && currentItemIndex >= 0) ? libraryItems[currentItemIndex] : null;
             const slide = (item && item.slides && currentSlideIndex !== null && currentSlideIndex >= 0) ? item.slides[currentSlideIndex] : null;
-            if (slide) {
-              // Dibujar fondo elegante con ambas líneas en tamaño idéntico
-              const fGrad = ctx.createLinearGradient(0, 0, w, h);
-              fGrad.addColorStop(0, '#09081a');
-              fGrad.addColorStop(0.5, '#19102e');
-              fGrad.addColorStop(1, '#070b14');
-              ctx.fillStyle = fGrad;
+            const isImgItemPad = Boolean(item && !isLiveTextCleared && (item.isImage || (item.imageUrl && !item.videoUrl)) && item.imageUrl);
+            if (isImgItemPad) {
+              ctx.fillStyle = '#000000';
               ctx.fillRect(0, 0, w, h);
-
-              ctx.textAlign = 'center';
-              const sTxt = slide.text || '';
-              const subTxt = slide.subText || '';
-              const combined = subTxt ? (sTxt + ' ' + subTxt) : sTxt;
-
-              let fSize = 54;
-              let lHeight = 70;
-              if (combined.length > 120) {
-                fSize = 38;
-                lHeight = 52;
-              } else if (combined.length > 60) {
-                fSize = 46;
-                lHeight = 60;
+              const padImgObj = (typeof getCachedCompositorImage === 'function') ? getCachedCompositorImage(item.imageUrl) : null;
+              if (padImgObj) {
+                try { drawImageAspectContain(ctx, padImgObj, w, h, '#000000'); } catch (e) {}
               }
-
-              ctx.font = `bold ${fSize}px Inter, sans-serif`;
-              const l1 = wrapTextLines(ctx, sTxt, 1600);
-              const l2 = subTxt ? wrapTextLines(ctx, subTxt, 1600) : [];
-              const allL = [...l1, ...l2];
-              const totalH = allL.length * lHeight;
-              const startY = 540 - (totalH / 2) + (fSize / 2);
-
-              const isCleanFallbackLyrics = Boolean(item && (item.category === 'alabanza' || item.category === 'cancion' || item.category === 'biblia'));
-              if (slide.badge && !isCleanFallbackLyrics) {
-                ctx.fillStyle = '#f59e0b';
-                ctx.font = 'bold 26px Inter, sans-serif';
-                ctx.fillText(slide.badge.toUpperCase(), 960, Math.max(160, startY - 60));
+            } else if (slide && !isLiveTextCleared) {
+              // Dibujar fondo activo (imagen personalizada o gradiente de tema)
+              let drawnPadCustomBg = false;
+              const padCustomUrl = (lyricsStyleConfig && lyricsStyleConfig.customMediaUrl || '').trim();
+              const isPadCustomBg = (currentTheme === 'custom' || (lyricsStyleConfig && lyricsStyleConfig.customMediaType === 'image')) && padCustomUrl && (!lyricsStyleConfig || lyricsStyleConfig.customMediaType !== 'video');
+              if (isPadCustomBg) {
+                const bgImgObj = (typeof getCachedCompositorImage === 'function') ? getCachedCompositorImage(padCustomUrl) : null;
+                if (bgImgObj) {
+                  try {
+                    ctx.drawImage(bgImgObj, 0, 0, w, h);
+                    const dimmer = (lyricsStyleConfig.overlayDimmer !== undefined ? lyricsStyleConfig.overlayDimmer : 40) / 100;
+                    ctx.fillStyle = `rgba(0, 0, 0, ${dimmer})`;
+                    ctx.fillRect(0, 0, w, h);
+                    drawnPadCustomBg = true;
+                  } catch (e) {}
+                }
               }
-
-              ctx.fillStyle = '#ffffff';
-              ctx.font = `bold ${fSize}px Inter, sans-serif`;
-              allL.forEach((line, idx) => {
-                ctx.fillText(line, 960, startY + (idx * lHeight));
-              });
+              if (!drawnPadCustomBg) {
+                const fGrad = ctx.createLinearGradient(0, 0, w, h);
+                fGrad.addColorStop(0, '#09081a');
+                fGrad.addColorStop(0.5, '#19102e');
+                fGrad.addColorStop(1, '#070b14');
+                ctx.fillStyle = fGrad;
+                ctx.fillRect(0, 0, w, h);
+              }
+              drawFullScreenSlideTypography(ctx, item, slide, w, h, '#f59e0b');
             } else {
               // Si no hay diapositiva activa seleccionada, renderizar marco de pizarra o fondo elegante
               const fGrad = ctx.createLinearGradient(0, 0, w, h);
@@ -22706,10 +22836,8 @@ Pues resucitaste, Rey`
             }
           }
 
-          // Renderizar trazos del predicador
-          if (cabinPadStrokes && cabinPadStrokes.length > 0) {
-            renderTelestratorStrokesToCanvas(ctx, cabinPadStrokes, w, h);
-          }
+          // Renderizar trazos del predicador (via buffer offscreen para proteger borrador)
+          drawTelestratorOverlayToFrame(ctx, w, h);
 
           // Indicador discreto en PREVIEW
           if (!isProgram) {
@@ -22730,7 +22858,17 @@ Pues resucitaste, Rey`
       // TELESTRATOR & PREACHER TABLET TALLY SYNC CON CAPA 2 EN PROGRAM
       // =======================================================================
       if (isProgram) {
-        const isPadOnProgram = Boolean(layerPower[2] && (state[2] === 7 || (shotConfig && shotConfig[2] && shotConfig[2].find(s => s.id === state[2] && s.type === 'telestrator'))));
+        const isShot7OnProgram = Boolean(layerPower[2] && (state[2] === 7 || (shotConfig && shotConfig[2] && shotConfig[2].find(s => s.id === state[2] && s.type === 'telestrator'))));
+        const isVideoBlockingFullScreen = Boolean(
+          (layerPower[4] && isVideoShot && (effectiveL4VideoUrl || isEmbedActive)) ||
+          (hasLayer3Rack && layerPower[3] && videoPlayback.program.isPlaying)
+        );
+        const isFullScreenPadOnProgram = Boolean(
+          layerPower[2] && state[2] === 1 && padLiveProjector &&
+          lyricsStyleConfig && lyricsStyleConfig.streamLayout === 'fullScreen' &&
+          !isVideoBlockingFullScreen
+        );
+        const isPadOnProgram = isShot7OnProgram || isFullScreenPadOnProgram;
         if (padLiveStream !== isPadOnProgram) {
           padLiveStream = isPadOnProgram;
           updateCabinPadButtonsUI();
