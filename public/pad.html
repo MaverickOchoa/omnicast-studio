@@ -7,6 +7,10 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Exact same Google Fonts as projector.html for 1:1 pixel-perfect line wrapping -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;600;800;900&family=Montserrat:wght@700;800;900&family=Caveat:wght@700&display=swap" rel="stylesheet">
   <style>
     /* Prevent any pull-to-refresh or accidental gesture navigating on tablets */
     html, body {
@@ -15,6 +19,7 @@
       user-select: none;
       -webkit-user-select: none;
       overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
     }
     .canvas-container {
       touch-action: none;
@@ -40,83 +45,79 @@
   <!-- ========================================================================= -->
   <!-- TOP TELEMETRY & TALLY HEADER                                              -->
   <!-- ========================================================================= -->
-  <header class="h-14 px-4 border-b border-slate-800/80 flex items-center justify-between shrink-0 glass-bar z-30">
+  <header class="h-10 px-3 border-b border-slate-800/80 flex items-center justify-between shrink-0 glass-bar z-30">
     <!-- Left: Identity & Live Tally -->
-    <div class="flex items-center gap-3">
-      <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-sky-600 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-sky-600/30">
-        <i data-lucide="edit-3" class="w-4 h-4"></i>
+    <div class="flex items-center gap-2">
+      <div class="w-6 h-6 rounded-lg bg-gradient-to-tr from-sky-600 to-indigo-600 flex items-center justify-center text-white shadow">
+        <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
       </div>
-      <div>
-        <div class="flex items-center gap-2">
-          <h1 class="text-xs sm:text-sm font-bold tracking-wide text-white">OmniCast Telestrator</h1>
-          <span id="churchBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-            Sede Local
-          </span>
-        </div>
-        <p class="text-[10px] text-slate-400 hidden sm:block">Tableta Digital del Púlpito • Anotaciones en Vivo</p>
+      <div class="flex items-center gap-2">
+        <h1 class="text-xs font-bold tracking-wide text-white">OmniCast Telestrator</h1>
+        <span id="churchBadge" class="text-[9.5px] font-mono px-1.5 py-0.2 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+          Sede Local
+        </span>
       </div>
     </div>
 
     <!-- Center: Mode Switcher -->
-    <div class="flex items-center bg-slate-900/90 border border-slate-800 rounded-xl p-1 gap-1">
+    <div class="flex items-center bg-slate-900/90 border border-slate-800 rounded-lg p-0.5 gap-1">
       <button id="btnModeTelestrator" onclick="setCanvasMode('telestrator')"
-              class="px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 bg-sky-600 text-white shadow-sm">
-        <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+              class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold flex items-center gap-1 transition active:scale-95 bg-sky-600 text-white shadow-sm">
+        <i data-lucide="layers" class="w-3 h-3"></i>
         <span class="hidden md:inline">Sobre Diapositiva</span>
         <span class="md:hidden">Diapositiva</span>
       </button>
       <button id="btnModeBlackboard" onclick="setCanvasMode('blackboard')"
-              class="px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 text-slate-400 hover:text-white">
-        <i data-lucide="square" class="w-3.5 h-3.5"></i>
+              class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold flex items-center gap-1 transition active:scale-95 text-slate-400 hover:text-white">
+        <i data-lucide="square" class="w-3 h-3"></i>
         <span class="hidden md:inline">Pizarra Limpia</span>
         <span class="md:hidden">Pizarra</span>
       </button>
     </div>
 
     <!-- Right: Broadcast & Projector Tally Badges -->
-    <div class="flex items-center gap-2">
-      <!-- Projector Tally Indicator -->
-      <div id="tallyProjector" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-[10px] font-mono font-bold text-slate-400 transition-all duration-300">
-        <span id="tallyProjectorDot" class="w-2 h-2 rounded-full bg-slate-600"></span>
+    <div class="flex items-center gap-1.5">
+      <div id="tallyProjector" class="flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-900 border border-slate-800 text-[9.5px] font-mono font-bold text-slate-400 transition-all duration-300">
+        <span id="tallyProjectorDot" class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
         <span id="tallyProjectorText">SALA: ESPERA</span>
       </div>
-
-      <!-- Stream Tally Indicator -->
-      <div id="tallyStream" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-[10px] font-mono font-bold text-slate-400 transition-all duration-300">
-        <span id="tallyStreamDot" class="w-2 h-2 rounded-full bg-slate-600"></span>
+      <div id="tallyStream" class="flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-900 border border-slate-800 text-[9.5px] font-mono font-bold text-slate-400 transition-all duration-300">
+        <span id="tallyStreamDot" class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
         <span id="tallyStreamText">STREAM: ESPERA</span>
       </div>
     </div>
   </header>
 
   <!-- ========================================================================= -->
-  <!-- MAIN DRAWING VIEWPORT (CANVAS + LIVE SLIDE BACKGROUND LAYER)              -->
+  <!-- MAIN DRAWING VIEWPORT (EXACT 1920x1080 VIRTUAL STAGE + DRAWING CANVAS)    -->
   <!-- ========================================================================= -->
-  <main id="padMainArea" class="flex-1 relative overflow-hidden flex items-center justify-center p-2 sm:p-4 bg-[#05070c]">
+  <main id="padMainArea" class="flex-1 relative overflow-hidden flex items-center justify-center p-1 bg-[#05070c]">
 
-    <!-- Layer 0: Telestrator Stage Canvas Container (Strict 16:9 Aspect Ratio Matching HDMI 1080p) -->
-    <div id="viewportContainer" class="relative rounded-2xl overflow-hidden border border-slate-800 shadow-2xl bg-[#090d16] flex items-center justify-center [container-type:size]" style="aspect-ratio: 16 / 9;">
+    <!-- Layer 0: Exact 16:9 Stage Container (Maximum Size Fitting Viewport) -->
+    <div id="viewportContainer" class="relative rounded-xl overflow-hidden border border-slate-800 shadow-2xl bg-[#090d16]">
 
-      <!-- Background: Live Slide Content (Active only in Telestrator Mode) -->
-      <div id="slideBackgroundLayer" class="absolute inset-0 flex flex-col items-center justify-center p-[4cqw] text-center pointer-events-none transition-all duration-300">
-        <!-- Projected Image Layer (1:1 match with projector.html object-contain / object-cover) -->
-        <img id="liveSlideImage" class="hidden absolute inset-0 w-full h-full object-contain bg-black z-0" alt="Imagen Proyectada">
-        <div id="liveSlideTextBox" class="relative z-10 w-[92%] flex flex-col items-center justify-center text-center">
-          <!-- Badge -->
-          <div id="liveSlideBadge" class="hidden mb-[1.5cqw] px-[2.2cqw] py-[0.5cqw] rounded-full text-[1.4cqw] font-mono font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30">
-            VERSO 1
+      <!-- Background: Live Slide Content in EXACT 1920x1080 Coordinate Space (1:1 Mirror of projector.html) -->
+      <div id="slideBackgroundLayer" class="absolute inset-0 overflow-hidden pointer-events-none">
+        <div id="padVirtualStage" style="width: 1920px; height: 1080px; transform-origin: top left; position: relative;" class="flex items-center justify-center">
+          <!-- Projected Image Layer (1:1 with projector.html) -->
+          <img id="liveSlideImage" class="hidden absolute inset-0 w-full h-full object-contain bg-black z-0" alt="Imagen Proyectada">
+          <div id="liveSlideTextBox" style="width: 1766px; padding: 0;" class="relative z-10 flex flex-col items-center justify-center text-center">
+            <!-- Badge -->
+            <div id="liveSlideBadge" class="hidden mb-7 px-10 py-2 rounded-full text-[27px] font-mono font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30">
+              VERSO 1
+            </div>
+            <!-- Text 1 -->
+            <h2 id="liveSlideText" style="font-size: 73px;" class="slide-bg-text font-black text-white leading-tight tracking-wide">
+              Cargando versículo o diapositiva activa...
+            </h2>
+            <!-- Text 2 -->
+            <p id="liveSlideSubText" style="font-size: 73px; margin-top: 21px;" class="slide-bg-text font-black text-white leading-tight tracking-wide">
+              
+            </p>
           </div>
-          <!-- Text 1 -->
-          <h2 id="liveSlideText" class="slide-bg-text text-[3.8cqw] font-black text-white leading-tight tracking-wide">
-            Cargando versículo o diapositiva activa...
-          </h2>
-          <!-- Text 2 -->
-          <p id="liveSlideSubText" class="slide-bg-text text-[3.8cqw] font-black text-white leading-tight tracking-wide mt-[1.1cqw]">
-            
-          </p>
-        </div>
-        <!-- Scripture reference or song title (watermark in bottom right, identical to projector so it never shifts the center) -->
-        <div id="liveSlideReference" class="absolute bottom-3 right-4 text-xs font-semibold text-slate-400/60 font-mono z-10">
+          <!-- Watermark bottom right -->
+          <div id="liveSlideReference" class="absolute bottom-4 right-6 text-xl font-semibold text-slate-400/50 font-mono z-10">
+          </div>
         </div>
       </div>
 
@@ -132,9 +133,9 @@
   </main>
 
   <!-- ========================================================================= -->
-  <!-- BOTTOM FLOATING ERGONOMIC TOOLBAR DOCK                                    -->
+  <!-- BOTTOM FLOATING ERGONOMIC TOOLBAR DOCK (COMPACT FOR MAX CANVAS AREA)      -->
   <!-- ========================================================================= -->
-  <footer class="h-20 px-3 md:px-6 border-t border-slate-800/80 flex items-center justify-between shrink-0 glass-bar z-30">
+  <footer class="h-14 px-3 md:px-5 border-t border-slate-800/80 flex items-center justify-between shrink-0 glass-bar z-30">
     
     <!-- Group 1: Tools (Pen, Highlighter, Eraser) -->
     <div class="flex items-center gap-1.5 sm:gap-2">
@@ -333,18 +334,25 @@
       }
     }
 
-    // 4. Resize Viewport (Strict 16:9 Matching HDMI 1080p) & Canvas Internal Resolution
+    // 4. Resize Viewport (Strict 16:9 Matching HDMI 1080p) & Scale 1920x1080 Virtual Stage + Canvas
     function resizeCanvas() {
       const mainEl = document.getElementById('padMainArea');
+      let targetW = 960;
+      let targetH = 540;
       if (mainEl && container) {
         const mRect = mainEl.getBoundingClientRect();
-        const padPx = window.innerWidth >= 640 ? 32 : 16;
+        const padPx = 8;
         const availW = Math.max(240, mRect.width - padPx);
         const availH = Math.max(135, mRect.height - padPx);
-        const targetW = Math.floor(Math.min(availW, availH * (16 / 9)));
-        const targetH = Math.floor(targetW * (9 / 16));
+        targetW = Math.floor(Math.min(availW, availH * (16 / 9)));
+        targetH = Math.floor(targetW * (9 / 16));
         container.style.width = `${targetW}px`;
         container.style.height = `${targetH}px`;
+      }
+
+      const vStage = document.getElementById('padVirtualStage');
+      if (vStage && targetW > 0) {
+        vStage.style.transform = `scale(${targetW / 1920})`;
       }
 
       const rect = container.getBoundingClientRect();
@@ -609,7 +617,7 @@
       const isUp = typeof data.isUppercase === 'boolean' ? data.isUppercase : true;
       const scaleMult = Number(data.fontSizeMultiplier || 1.25);
 
-      // Cálculo de tamaño EXACTO al de projector.html para alineación milimétrica de trazos
+      // Cálculo de tamaño EXACTO en px sobre el lienzo virtual 1920x1080 (100% idéntico a projector.html)
       const maxLineLen = Math.max(txt.length, cleanSub.length);
       let effCqw;
       if (maxLineLen <= 70) {
@@ -623,19 +631,29 @@
         else if (combinedLength > 140) baseCqw = 2.8;
         effCqw = Math.round(baseCqw * scaleMult * 10) / 10;
       }
+      const effPx = Math.round(effCqw * 19.2);
+
+      // Misma familia tipográfica exacta que projector.html
+      let fontStack = "'Inter', sans-serif";
+      if (data.fontFamily === 'Cinzel') fontStack = "'Cinzel', serif";
+      else if (data.fontFamily === 'Montserrat') fontStack = "'Montserrat', sans-serif";
+      else if (data.fontFamily === 'Caveat') fontStack = "'Caveat', cursive";
 
       if (textEl) {
         textEl.textContent = txt;
+        textEl.style.fontFamily = fontStack;
         textEl.style.textTransform = isUp ? 'uppercase' : 'none';
-        textEl.style.fontSize = `${effCqw}cqw`;
+        textEl.style.fontSize = `${effPx}px`;
         textEl.className = 'slide-bg-text font-black text-white leading-tight tracking-wide';
       }
       if (subTextEl) {
         subTextEl.textContent = cleanSub;
+        subTextEl.style.fontFamily = fontStack;
         subTextEl.style.textTransform = isUp ? 'uppercase' : 'none';
-        subTextEl.style.fontSize = `${effCqw}cqw`;
+        subTextEl.style.fontSize = `${effPx}px`;
+        subTextEl.style.marginTop = cleanSub ? '21px' : '0px';
         if (cleanSub) {
-          subTextEl.className = 'slide-bg-text font-black text-white leading-tight tracking-wide mt-[1.1cqw]';
+          subTextEl.className = 'slide-bg-text font-black text-white leading-tight tracking-wide';
           subTextEl.classList.remove('hidden');
         } else {
           subTextEl.classList.add('hidden');
