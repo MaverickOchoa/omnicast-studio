@@ -14305,17 +14305,28 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       if (monPadBgText) {
         monPadBgText.textContent = isClear ? '[Pantalla Limpia]' : (slide ? (slide.subText ? `${slide.text} / ${slide.subText}` : slide.text) : '');
       }
-      if (cabinPadWs && cabinPadWs.readyState === WebSocket.OPEN && !isClear && slide) {
+      if (cabinPadWs && cabinPadWs.readyState === WebSocket.OPEN && item) {
+        const isImgItem = Boolean(item.isImage || (item.imageUrl && !item.videoUrl));
+        const isImgOnly = Boolean(isImgItem && (!slide || slide.badge === '🖼️ IMAGEN HD' || slide.text === item.title || !slide.text));
+        const activeCustomImg = item.imageUrl
+          ? item.imageUrl
+          : ((currentTheme === 'custom' && lyricsStyleConfig && lyricsStyleConfig.customMediaUrl && lyricsStyleConfig.customMediaType !== 'video') ? lyricsStyleConfig.customMediaUrl : '');
         try {
           cabinPadWs.send(JSON.stringify({
             type: 'slide_sync',
             churchId: getActiveChurchId(),
-            text: slide.text || '',
-            subText: slide.subText || '',
-            badge: slide.badge || (item.category === 'biblia' ? 'SAGRADAS ESCRITURAS' : 'ALABANZA'),
+            isClear: Boolean(isClear || (slide && slide.isClean)),
+            text: (isClear || isImgOnly || !slide) ? '' : (slide.text || ''),
+            subText: (isClear || isImgOnly || !slide) ? '' : (slide.subText || ''),
+            badge: (isClear || isImgOnly || item.category === 'biblia' || item.category === 'alabanza' || item.category === 'cancion') ? '' : ((slide && slide.badge) || ''),
             songTitle: item.title || '',
             author: item.author || '',
             isBible: item.category === 'biblia',
+            isImage: isImgItem,
+            isImageOnly: isImgOnly,
+            imageUrl: item.imageUrl || '',
+            customBgUrl: activeCustomImg,
+            fontSizeMultiplier: (lyricsStyleConfig && lyricsStyleConfig.fontScale) ? lyricsStyleConfig.fontScale : 1.25,
             isUppercase: Boolean(lyricsStyleConfig && lyricsStyleConfig.isUppercase)
           }));
         } catch (e) {}

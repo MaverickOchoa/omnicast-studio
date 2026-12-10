@@ -92,14 +92,16 @@
   <!-- ========================================================================= -->
   <!-- MAIN DRAWING VIEWPORT (CANVAS + LIVE SLIDE BACKGROUND LAYER)              -->
   <!-- ========================================================================= -->
-  <main class="flex-1 relative overflow-hidden flex items-center justify-center p-2 sm:p-4 bg-[#05070c]">
+  <main id="padMainArea" class="flex-1 relative overflow-hidden flex items-center justify-center p-2 sm:p-4 bg-[#05070c]">
 
-    <!-- Layer 0: Telestrator Stage Canvas Container (16:9 Aspect Ratio) -->
-    <div id="viewportContainer" class="relative w-full max-w-6xl aspect-[16/9] max-h-full rounded-2xl overflow-hidden border border-slate-800 shadow-2xl bg-[#090d16] flex items-center justify-center [container-type:size]">
+    <!-- Layer 0: Telestrator Stage Canvas Container (Strict 16:9 Aspect Ratio Matching HDMI 1080p) -->
+    <div id="viewportContainer" class="relative rounded-2xl overflow-hidden border border-slate-800 shadow-2xl bg-[#090d16] flex items-center justify-center [container-type:size]" style="aspect-ratio: 16 / 9;">
 
       <!-- Background: Live Slide Content (Active only in Telestrator Mode) -->
       <div id="slideBackgroundLayer" class="absolute inset-0 flex flex-col items-center justify-center p-[4cqw] text-center pointer-events-none transition-all duration-300">
-        <div class="w-[94%] max-w-6xl flex flex-col items-center justify-center text-center">
+        <!-- Projected Image Layer (1:1 match with projector.html object-contain / object-cover) -->
+        <img id="liveSlideImage" class="hidden absolute inset-0 w-full h-full object-contain bg-black z-0" alt="Imagen Proyectada">
+        <div id="liveSlideTextBox" class="relative z-10 w-[92%] flex flex-col items-center justify-center text-center">
           <!-- Badge -->
           <div id="liveSlideBadge" class="hidden mb-[1.5cqw] px-[2.2cqw] py-[0.5cqw] rounded-full text-[1.4cqw] font-mono font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30">
             VERSO 1
@@ -109,12 +111,12 @@
             Cargando versículo o diapositiva activa...
           </h2>
           <!-- Text 2 -->
-          <p id="liveSlideSubText" class="slide-bg-text text-[3.8cqw] font-black text-white leading-tight tracking-wide mt-[1.2cqw]">
+          <p id="liveSlideSubText" class="slide-bg-text text-[3.8cqw] font-black text-white leading-tight tracking-wide mt-[1.1cqw]">
             
           </p>
         </div>
         <!-- Scripture reference or song title (watermark in bottom right, identical to projector so it never shifts the center) -->
-        <div id="liveSlideReference" class="absolute bottom-3 right-4 text-xs font-semibold text-slate-400/60 font-mono">
+        <div id="liveSlideReference" class="absolute bottom-3 right-4 text-xs font-semibold text-slate-400/60 font-mono z-10">
         </div>
       </div>
 
@@ -331,15 +333,27 @@
       }
     }
 
-    // 4. Resize Canvas to Match Exact Internal Resolution
+    // 4. Resize Viewport (Strict 16:9 Matching HDMI 1080p) & Canvas Internal Resolution
     function resizeCanvas() {
+      const mainEl = document.getElementById('padMainArea');
+      if (mainEl && container) {
+        const mRect = mainEl.getBoundingClientRect();
+        const padPx = window.innerWidth >= 640 ? 32 : 16;
+        const availW = Math.max(240, mRect.width - padPx);
+        const availH = Math.max(135, mRect.height - padPx);
+        const targetW = Math.floor(Math.min(availW, availH * (16 / 9)));
+        const targetH = Math.floor(targetW * (9 / 16));
+        container.style.width = `${targetW}px`;
+        container.style.height = `${targetH}px`;
+      }
+
       const rect = container.getBoundingClientRect();
       const dpr = window.devicePixelRatio || 1;
       
-      canvas.width = rect.width * dpr;
-      canvas.height = rect.height * dpr;
+      canvas.width = Math.max(1, Math.round(rect.width * dpr));
+      canvas.height = Math.max(1, Math.round(rect.height * dpr));
       
-      ctx.scale(dpr, dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       redrawAllStrokes();
     }
     window.addEventListener('resize', resizeCanvas);
@@ -554,47 +568,84 @@
       }
     }
 
-    // 9. Update Live Slide Content Background (Ambas líneas con tipografía e interlineado idéntico)
+    // 9. Update Live Slide Content Background (Geometría y tipografía 1:1 idéntica a projector.html HDMI)
     function updateSlideBackground(data) {
       const badgeEl = document.getElementById('liveSlideBadge');
       const textEl = document.getElementById('liveSlideText');
       const subTextEl = document.getElementById('liveSlideSubText');
       const refEl = document.getElementById('liveSlideReference');
+      const imgEl = document.getElementById('liveSlideImage');
+      const textBox = document.getElementById('liveSlideTextBox');
+
+      // 1. Capa de imagen proyectada (1:1 con projector.html: object-contain para imagen HD o object-cover para fondo)
+      const activeImg = data.imageUrl || data.customBgUrl || '';
+      if (imgEl) {
+        if (activeImg) {
+          imgEl.className = data.isImageOnly
+            ? 'absolute inset-0 w-full h-full object-contain bg-black z-0'
+            : 'absolute inset-0 w-full h-full object-cover opacity-55 z-0';
+          if (imgEl.getAttribute('data-src') !== activeImg) {
+            imgEl.src = activeImg;
+            imgEl.setAttribute('data-src', activeImg);
+          }
+          imgEl.classList.remove('hidden');
+        } else {
+          imgEl.classList.add('hidden');
+          imgEl.removeAttribute('src');
+          imgEl.removeAttribute('data-src');
+        }
+      }
+
+      if (data.isClear || data.isImageOnly) {
+        if (textBox) textBox.classList.add('hidden');
+        if (refEl) refEl.textContent = data.songTitle || '';
+        return;
+      }
+      if (textBox) textBox.classList.remove('hidden');
 
       const txt = (data.text || '').trim();
-      const sub = (data.subText || '').trim();
-      const combinedLength = txt.length + sub.length;
-
+      const rawSub = (data.subText || '').trim();
+      const cleanSub = rawSub.replace(/\s*\([A-Za-z0-9\s\-\.]+\)\s*$/, '').trim();
       const isUp = typeof data.isUppercase === 'boolean' ? data.isUppercase : true;
+      const scaleMult = Number(data.fontSizeMultiplier || 1.25);
 
-      let fontClass = 'text-[3.6cqw]';
-      let marginClass = 'mt-[1.2cqw]';
-      if (combinedLength > 120) {
-        fontClass = 'text-[2.4cqw]';
-        marginClass = 'mt-[0.8cqw]';
-      } else if (combinedLength > 55) {
-        fontClass = 'text-[3.0cqw]';
-        marginClass = 'mt-[1.0cqw]';
+      // Cálculo de tamaño EXACTO al de projector.html para alineación milimétrica de trazos
+      const maxLineLen = Math.max(txt.length, cleanSub.length);
+      let effCqw;
+      if (maxLineLen <= 70) {
+        const idealSingleLineCqw = Math.min(5.0, Math.max(2.2, Math.floor((104 / Math.max(maxLineLen, 22)) * 10) / 10));
+        const userZoom = scaleMult / 1.25;
+        effCqw = Math.round(idealSingleLineCqw * userZoom * 10) / 10;
+      } else {
+        const combinedLength = txt.length + cleanSub.length;
+        let baseCqw = 3.4;
+        if (combinedLength > 200) baseCqw = 2.4;
+        else if (combinedLength > 140) baseCqw = 2.8;
+        effCqw = Math.round(baseCqw * scaleMult * 10) / 10;
       }
 
       if (textEl) {
         textEl.textContent = txt;
         textEl.style.textTransform = isUp ? 'uppercase' : 'none';
-        textEl.className = `slide-bg-text font-black text-white leading-tight tracking-wide ${fontClass}`;
+        textEl.style.fontSize = `${effCqw}cqw`;
+        textEl.className = 'slide-bg-text font-black text-white leading-tight tracking-wide';
       }
       if (subTextEl) {
-        subTextEl.textContent = sub;
+        subTextEl.textContent = cleanSub;
         subTextEl.style.textTransform = isUp ? 'uppercase' : 'none';
-        if (sub) {
-          subTextEl.className = `slide-bg-text font-black text-white leading-tight tracking-wide ${fontClass} ${marginClass}`;
+        subTextEl.style.fontSize = `${effCqw}cqw`;
+        if (cleanSub) {
+          subTextEl.className = 'slide-bg-text font-black text-white leading-tight tracking-wide mt-[1.1cqw]';
           subTextEl.classList.remove('hidden');
         } else {
           subTextEl.classList.add('hidden');
         }
       }
 
+      // Ocultar etiquetas CORO/VERSO/PUENTE/Citas exactamente igual que projector.html para no desplazar el centro vertical
+      const isSongSectionOrBible = /^(verso|coro|puente|pre-coro|estrofa|intro|outro|salmo|juan|mateo|lucas|marcos|hechos|romanos|g[eé]nesis|sagradas|alabanza|[1-3]?\s*[a-z]+)/i.test((data.badge || '').trim());
       if (badgeEl) {
-        if (data.badge) {
+        if (data.badge && !isSongSectionOrBible) {
           badgeEl.textContent = data.badge;
           badgeEl.className = 'mb-[1.5cqw] px-[2.2cqw] py-[0.5cqw] rounded-full text-[1.4cqw] font-mono font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30';
           badgeEl.classList.remove('hidden');
