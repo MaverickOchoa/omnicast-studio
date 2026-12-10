@@ -82,7 +82,7 @@
 
   <!-- Main Lyric / Scripture Wrapper (Center vs Lower Third Layout) -->
   <div id="lyricsWrapper" class="absolute inset-0 z-20 flex items-center justify-center p-[4cqw] transition-all duration-500 [container-type:size]">
-    <div id="lyricsBox" class="w-[94%] max-w-6xl text-center flex flex-col items-center justify-center transition-all duration-500">
+    <div id="lyricsBox" class="w-[92%] text-center flex flex-col items-center justify-center transition-all duration-500">
       
       <!-- Section / Verse Badge -->
       <div id="referenceBadge" class="hidden mb-[1.5cqw] px-[2.2cqw] py-[0.5cqw] rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-300 font-extrabold text-[1.4cqw] tracking-widest uppercase shadow-lg">
@@ -814,8 +814,8 @@
             const maxLineLen = Math.max(txt.length, cleanSubText.length);
             let effCqw;
             if (maxLineLen <= 70) {
-              // Ajuste inteligente para que cada línea quepa en 1 renglón visual (máximo 2 líneas en pantalla)
-              const idealSingleLineCqw = Math.min(5.2, Math.max(2.4, Math.floor((118 / Math.max(maxLineLen, 22)) * 10) / 10));
+              // Ajuste inteligente idéntico al de la Tableta (pad.html): 1 renglón visual por línea (2 líneas máx.)
+              const idealSingleLineCqw = Math.min(5.0, Math.max(2.2, Math.floor((104 / Math.max(maxLineLen, 22)) * 10) / 10));
               const userZoom = scaleMult / 1.25;
               effCqw = Math.round(idealSingleLineCqw * userZoom * 10) / 10;
             } else {
