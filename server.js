@@ -2071,6 +2071,20 @@ const requestHandler = (req, res) => {
     return;
   }
 
+  function isBunkerOwnedSongServer(item) {
+    if (!item) return false;
+    if (item.category === 'medios' || item.isVideo || item.isImage || item.imageUrl || item.category === 'biblia') return false;
+    if (item.origin === 'bunker') return true;
+    if (item.origin === 'church') return false;
+    if (item.isSystemGlobal === true) return true;
+    const id = String(item.id || '');
+    if (id.startsWith('song-hq-') || /^song-[1-9]\d?$/.test(id)) return true;
+    const sc = String(item.scope || '').toUpperCase();
+    if (sc.includes('NACIONAL') || sc.includes('OFICIAL') || sc.includes('GLOBAL') || sc.includes('RED') || sc.includes('🏢') || sc.includes('👑')) return true;
+    if (item.targetOrgId && !item.targetChurchId) return true;
+    return false;
+  }
+
   // Endpoint: Save / Sync Persistent Database (Songs, Lyrics, Videos, Organizations, Churches)
   if (parsedUrl === '/api/db/save' && req.method === 'POST') {
     const authUser = verifyAuthToken(req);
@@ -2086,8 +2100,37 @@ const requestHandler = (req, res) => {
         const body = Buffer.concat(chunks).toString('utf8');
         const data = JSON.parse(body || '{}');
         if (Array.isArray(data.libraryItems)) {
-          persistentDb.libraryItems = data.libraryItems;
-          studioState.libraryItems = data.libraryItems;
+          if (authUser.isSuperAdmin || authUser.isOrgAdmin) {
+            persistentDb.libraryItems = data.libraryItems;
+          } else {
+            const existingBunkerById = new Map();
+            (persistentDb.libraryItems || []).forEach(it => {
+              if (isBunkerOwnedSongServer(it)) existingBunkerById.set(it.id, it);
+            });
+            const seenBunkerIds = new Set();
+            const mergedItems = [];
+            data.libraryItems.forEach(it => {
+              if (!it) return;
+              if (existingBunkerById.has(it.id)) {
+                mergedItems.push(existingBunkerById.get(it.id));
+                seenBunkerIds.add(it.id);
+              } else if (isBunkerOwnedSongServer(it)) {
+                mergedItems.push(Object.assign({}, it, {
+                  origin: 'church',
+                  scope: '📍 SEDE LOCAL',
+                  isSystemGlobal: false,
+                  targetChurchId: authUser.churchId || authUser.id || it.targetChurchId || null
+                }));
+              } else {
+                mergedItems.push(it);
+              }
+            });
+            existingBunkerById.forEach((origItem, origId) => {
+              if (!seenBunkerIds.has(origId)) mergedItems.push(origItem);
+            });
+            persistentDb.libraryItems = mergedItems;
+          }
+          studioState.libraryItems = persistentDb.libraryItems;
         }
         if (Array.isArray(data.layer3Videos)) {
           persistentDb.layer3Videos = data.layer3Videos;
@@ -2165,6 +2208,11 @@ const requestHandler = (req, res) => {
         }
 
         const itemToDelete = persistentDb.libraryItems.find(i => i.id === targetId);
+        if (itemToDelete && isBunkerOwnedSongServer(itemToDelete) && !(authUser.isSuperAdmin || authUser.isOrgAdmin)) {
+          res.writeHead(403, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Las canciones oficiales del Búnker son de solo lectura y no pueden eliminarse desde una iglesia.' }));
+          return;
+        }
         if (itemToDelete && itemToDelete.videoUrl && itemToDelete.videoUrl.startsWith('/uploads/videos/') && data.deleteFile !== false) {
           try {
             const filename = decodeURIComponent(itemToDelete.videoUrl.replace('/uploads/videos/', ''));
