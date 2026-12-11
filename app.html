@@ -623,6 +623,9 @@
                     <i data-lucide="trash-2" class="w-3 h-3"></i>
                     <span>Borrar</span>
                   </button>
+                  <span id="activeSongBunkerLockBadge" class="hidden text-[9.5px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/35" title="Canción oficial subida desde el Búnker (solo lectura desde la iglesia)">
+                    🔒 Oficial Búnker
+                  </span>
                 </div>
                 <p id="activeSongAuthor" class="text-xs text-slate-400 truncate">Phil Wickham • Tonalidad: Bb</p>
               </div>
@@ -2329,7 +2332,9 @@ Te adoraré, te adoraré..."
               </div>
 
               <!-- Controls for Ingest View -->
-              <div id="bulkIngestActions" class="flex items-center gap-2">
+              <div id="bulkIngestActions" class="flex items-center gap-2 flex-wrap">
+                <span id="hqBulkDupSummaryBadge" class="hidden text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">⚠️ 0 repetidas</span>
+                <button type="button" id="btnHqUncheckDups" onclick="uncheckHqBulkDuplicates()" class="hidden text-[10px] font-bold text-amber-300 hover:underline">Omitir repetidas</button>
                 <button onclick="toggleBulkSelectAll(true)" class="text-[10px] text-sky-400 hover:underline">Seleccionar Todas</button>
                 <span class="text-slate-700">|</span>
                 <button onclick="toggleBulkSelectAll(false)" class="text-[10px] text-slate-400 hover:underline">Deseleccionar</button>
@@ -2338,7 +2343,12 @@ Te adoraré, te adoraré..."
               </div>
 
               <!-- Controls for Published View -->
-              <div id="bulkPublishedSearchWrapper" class="hidden flex items-center gap-1.5">
+              <div id="bulkPublishedSearchWrapper" class="hidden flex items-center gap-1.5 flex-wrap">
+                <button type="button" id="btnHqPublishedDupFilter" onclick="toggleHqPublishedDuplicatesFilter()"
+                        class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] font-bold text-slate-300 transition flex items-center gap-1"
+                        title="Detectar canciones repetidas en la librería del Búnker">
+                  <span>🔍 Repetidas</span>
+                </button>
                 <input type="text" id="hqPublishedSearchInput" oninput="renderHqPublishedSongsList()" placeholder="Buscar en librería..."
                        class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 w-44 font-mono">
               </div>
@@ -3081,6 +3091,11 @@ Te adoraré, te adoraré..."
           </div>
           <div class="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
             <span id="catalogSongsCountBadge" class="text-[11px] font-mono text-slate-400">0 canciones</span>
+            <button type="button" id="btnCatalogSongsDupFilter" onclick="toggleCatalogDuplicatesFilter()"
+                    class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-300 flex items-center gap-1 transition"
+                    title="Detectar canciones repetidas en el catálogo">
+              <span>🔍 Repetidas</span>
+            </button>
             <button onclick="openChurchBulkSongsModal()" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white text-xs font-bold flex items-center gap-1.5 shadow transition active:scale-95" title="Sube 1 archivo con 100+ canciones, una carpeta o varios archivos .TXT / .DOCX / .ZIP a la vez">
               <i data-lucide="layers" class="w-3.5 h-3.5"></i>
               <span>📚 Importar Masivo (100+)</span>
@@ -3447,7 +3462,7 @@ Te adoraré, te adoraré..."
         <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
           <div>
             <label class="text-[10px] font-bold text-slate-400 uppercase block mb-1">Título de la Canción / Pasaje *</label>
-            <input type="text" id="newSongTitle" placeholder="Ej: Rey de Reyes" 
+            <input type="text" id="newSongTitle" placeholder="Ej: Rey de Reyes" oninput="checkNewSongDuplicateLive()"
                    class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500 transition font-semibold">
           </div>
           <div>
@@ -3468,6 +3483,14 @@ Te adoraré, te adoraré..."
               <option value="LOCAL">📍 Sede Local (Campus Guadalajara Norte)</option>
               <option value="GLOBAL">👑 Oficial Nacional (Todas las Sedes)</option>
             </select>
+          </div>
+        </div>
+
+        <!-- Live Duplicate Warning Banner -->
+        <div id="newSongDuplicateAlert" class="hidden rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-sm shrink-0">⚠️</span>
+            <span id="newSongDuplicateAlertText" class="leading-snug">Posible canción repetida detectada.</span>
           </div>
         </div>
 
@@ -3648,14 +3671,16 @@ Te adoraré, te adoraré..."
         <!-- Right Panel: Live Detected Songs Preview -->
         <div class="w-full lg:w-7/12 flex flex-col bg-slate-950/60 border border-slate-800 rounded-xl p-3 min-h-0 overflow-hidden">
           <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-800 shrink-0 flex-wrap">
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
               <span class="text-xs font-bold text-white uppercase tracking-wider">Canciones Detectadas</span>
               <span id="churchBulkDetectedBadge" class="text-xs font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-black">0</span>
+              <span id="churchBulkDupBadge" class="hidden text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold">⚠️ 0 repetidas</span>
               <span id="churchBulkChordsBadge" class="hidden text-[10px] font-mono px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 font-bold">🎸 0 con acordes</span>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
               <input type="text" id="churchBulkSearchInput" oninput="renderChurchBulkPreview()" placeholder="Filtrar lista..."
                      class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-[11px] text-slate-200 placeholder-slate-500 w-32 sm:w-44 focus:outline-none focus:border-amber-500">
+              <button type="button" id="btnChurchUncheckDups" onclick="uncheckChurchBulkDuplicates()" class="hidden text-[10px] text-amber-300 hover:underline font-bold">Omitir repetidas</button>
               <button type="button" onclick="toggleAllChurchBulkSongs(true)" class="text-[10px] text-sky-400 hover:underline font-bold">Todas</button>
               <button type="button" onclick="toggleAllChurchBulkSongs(false)" class="text-[10px] text-slate-400 hover:underline">Ninguna</button>
             </div>
@@ -11930,21 +11955,266 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       return false;
     }
 
+    // =========================================================================
+    // ORIGEN DE CANCIONES (BÚNKER VS IGLESIA) + DETECTOR UNIVERSAL DE REPETIDAS
+    // =========================================================================
+    let editingFromBunker = false;
+    let catalogOnlyDuplicates = false;
+    let hqPublishedOnlyDuplicates = false;
+
+    function isSongItem(item) {
+      if (!item) return false;
+      return !(item.category === 'medios' || Boolean(item.isVideo) || Boolean(item.isImage) || Boolean(item.imageUrl) || item.category === 'biblia');
+    }
+
+    function isBunkerOwnedSong(item) {
+      if (!isSongItem(item)) return false;
+      if (item.origin === 'bunker') return true;
+      if (item.origin === 'church') return false;
+      if (item.isSystemGlobal === true) return true;
+      const id = String(item.id || '');
+      if (id.startsWith('song-hq-') || /^song-[1-9]\d?$/.test(id)) return true;
+      const sc = String(item.scope || '').toUpperCase();
+      if (sc.includes('NACIONAL') || sc.includes('OFICIAL') || sc.includes('GLOBAL') || sc.includes('RED') || sc.includes('🏢') || sc.includes('👑')) return true;
+      if (item.targetOrgId && !item.targetChurchId) return true;
+      return false;
+    }
+
+    function canEditSongInChurchView(item) {
+      if (!item) return false;
+      if (!isSongItem(item)) return true;
+      return !isBunkerOwnedSong(item);
+    }
+
+    function normalizeSongTitle(rawTitle) {
+      if (!rawTitle) return '';
+      let s = String(rawTitle)
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+      s = s.replace(/^\s*(?:n[o°º]?\.?\s*|#)?\d{1,4}\s*[-.:)]\s*/i, '');
+      s = s.replace(/\s*(?:\(|\[)?(?:n[o°º]?\.?\s*|#)\s*\d{1,4}(?:\)|\])?\s*$/i, '');
+      s = s.replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+      return s;
+    }
+
+    function normalizeSongBaseTitle(rawTitle) {
+      if (!rawTitle) return '';
+      const withoutParens = String(rawTitle).replace(/\s*[\(\[][^\)\]]{2,80}[\)\]]\s*/g, ' ');
+      return normalizeSongTitle(withoutParens);
+    }
+
+    function getSongLyricsFingerprint(songOrRawText) {
+      let txt = '';
+      if (typeof songOrRawText === 'string') {
+        txt = songOrRawText;
+      } else if (songOrRawText) {
+        if (songOrRawText.rawLyrics && String(songOrRawText.rawLyrics).trim()) {
+          txt = String(songOrRawText.rawLyrics);
+        } else if (Array.isArray(songOrRawText.slides)) {
+          txt = songOrRawText.slides
+            .filter(s => s && !s.isClean)
+            .map(s => `${s.text || ''} ${s.subText || ''}`)
+            .join('\n');
+        }
+      }
+      if (!txt) return '';
+      const cleanedLines = txt.split(/\r?\n/).map(line => {
+        const t = line.trim();
+        if (!t) return '';
+        if (/^\{[^}]+\}$/.test(t)) return '';
+        if (/^\[(?:verso|coro|puente|pre-?coro|estrofa|intro|outro|final|interludio|tag|instrumental|title|author|key|tempo|t[ií]tulo|autor|tono)[^\]]*\]$/i.test(t)) return '';
+        if (/^(?:t[ií]tulo|title|autor|author|artista|artist|tono|key|tempo|bpm|capo)\s*:/i.test(t)) return '';
+        // Quitar acordes entre corchetes [G], [Am7], [C/E]
+        let noChords = t.replace(/\[[A-Ga-g][#b]?(?:m|maj|min|dim|aug|sus|add|M)?\d*(?:\/[A-Ga-g][#b]?)?\]/g, '');
+        if (typeof isPureChordLine === 'function' && isPureChordLine(noChords)) return '';
+        return noChords.trim();
+      }).filter(Boolean).join(' ');
+
+      const norm = cleanedLines
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return norm.length >= 35 ? norm.slice(0, 140) : '';
+    }
+
+    function findDuplicateSongMatch(candidate, existingSongs, excludeId = null) {
+      if (!candidate || !Array.isArray(existingSongs) || existingSongs.length === 0) return null;
+      const candTitle = normalizeSongTitle(candidate.title || '');
+      const candBase = normalizeSongBaseTitle(candidate.title || '');
+      const candFp = getSongLyricsFingerprint(candidate);
+
+      for (let i = 0; i < existingSongs.length; i++) {
+        const ex = existingSongs[i];
+        if (!ex || !isSongItem(ex)) continue;
+        if (excludeId && ex.id === excludeId) continue;
+
+        const exTitle = normalizeSongTitle(ex.title || '');
+        if (candTitle && exTitle && candTitle === exTitle) {
+          return { match: ex, reason: 'title', label: 'Mismo título' };
+        }
+        const exBase = normalizeSongBaseTitle(ex.title || '');
+        if (candBase && exBase && candBase.length >= 6 && candBase === exBase) {
+          return { match: ex, reason: 'title_similar', label: 'Título similar' };
+        }
+        if (candFp && candFp.length >= 40) {
+          const exFp = ex._cachedFp !== undefined ? ex._cachedFp : (ex._cachedFp = getSongLyricsFingerprint(ex));
+          if (exFp && exFp.length >= 40) {
+            const cPrefix = candFp.slice(0, 80);
+            const ePrefix = exFp.slice(0, 80);
+            if (cPrefix === ePrefix || (cPrefix.length >= 45 && exFp.includes(cPrefix)) || (ePrefix.length >= 45 && candFp.includes(ePrefix))) {
+              return { match: ex, reason: 'lyrics', label: 'Misma letra' };
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    function annotateBatchDuplicates(batchSongs, existingSongs, autoUncheck = true) {
+      if (!Array.isArray(batchSongs)) return { total: 0, dupCount: 0, bunkerDupCount: 0, catalogDupCount: 0, batchDupCount: 0 };
+      const existingList = (existingSongs || []).filter(isSongItem);
+      existingList.forEach(s => { s._cachedFp = getSongLyricsFingerprint(s); });
+
+      const seenBatch = [];
+      let dupCount = 0;
+      let bunkerDupCount = 0;
+      let catalogDupCount = 0;
+      let batchDupCount = 0;
+
+      batchSongs.forEach((song, idx) => {
+        let dupInfo = null;
+        const exHit = findDuplicateSongMatch(song, existingList, null);
+        if (exHit) {
+          const isBnk = isBunkerOwnedSong(exHit.match);
+          dupInfo = {
+            type: isBnk ? 'bunker' : 'catalog',
+            matchedTitle: exHit.match.title || '',
+            matchedScope: exHit.match.scope || (isBnk ? 'Oficial Búnker' : 'Sede Local'),
+            reasonLabel: exHit.label
+          };
+          if (isBnk) bunkerDupCount++;
+          else catalogDupCount++;
+        } else {
+          // Revisar repetida dentro del mismo lote
+          const batchHit = findDuplicateSongMatch(song, seenBatch, null);
+          if (batchHit) {
+            dupInfo = {
+              type: 'batch',
+              matchedTitle: batchHit.match.title || '',
+              matchedIndex: batchHit.match._batchIdx,
+              reasonLabel: batchHit.label
+            };
+            batchDupCount++;
+          }
+        }
+
+        song._dupInfo = dupInfo;
+        if (dupInfo) {
+          dupCount++;
+          if (autoUncheck && !song._userTouched) {
+            song.selected = false;
+          }
+        } else if (autoUncheck && !song._userTouched && typeof song.selected === 'undefined') {
+          song.selected = true;
+        }
+
+        seenBatch.push({
+          title: song.title || '',
+          rawLyrics: song.rawLyrics || '',
+          slides: song.slides || [],
+          category: 'alabanza',
+          _batchIdx: idx + 1,
+          _cachedFp: getSongLyricsFingerprint(song)
+        });
+      });
+
+      existingList.forEach(s => { delete s._cachedFp; });
+      return { total: batchSongs.length, dupCount, bunkerDupCount, catalogDupCount, batchDupCount };
+    }
+
+    function findCatalogDuplicateMap(songsList) {
+      const list = (songsList || []).filter(isSongItem);
+      const dupMap = new Map(); // id -> { groupKey, matches: [title...], reason }
+      const fpCache = list.map(s => ({
+        item: s,
+        normTitle: normalizeSongTitle(s.title || ''),
+        baseTitle: normalizeSongBaseTitle(s.title || ''),
+        fp: getSongLyricsFingerprint(s)
+      }));
+
+      for (let i = 0; i < fpCache.length; i++) {
+        for (let j = i + 1; j < fpCache.length; j++) {
+          const a = fpCache[i];
+          const b = fpCache[j];
+          let reason = '';
+          if (a.normTitle && b.normTitle && a.normTitle === b.normTitle) {
+            reason = 'Mismo título';
+          } else if (a.baseTitle && b.baseTitle && a.baseTitle.length >= 6 && a.baseTitle === b.baseTitle) {
+            reason = 'Título similar';
+          } else if (a.fp && b.fp && a.fp.length >= 40 && b.fp.length >= 40) {
+            const ap = a.fp.slice(0, 80);
+            const bp = b.fp.slice(0, 80);
+            if (ap === bp || (ap.length >= 45 && b.fp.includes(ap)) || (bp.length >= 45 && a.fp.includes(bp))) {
+              reason = 'Misma letra';
+            }
+          }
+          if (reason) {
+            if (!dupMap.has(a.item.id)) dupMap.set(a.item.id, { matches: [], reason });
+            if (!dupMap.has(b.item.id)) dupMap.set(b.item.id, { matches: [], reason });
+            dupMap.get(a.item.id).matches.push(b.item.title || 'Sin título');
+            dupMap.get(b.item.id).matches.push(a.item.title || 'Sin título');
+          }
+        }
+      }
+      return dupMap;
+    }
+
+    function toggleCatalogDuplicatesFilter() {
+      catalogOnlyDuplicates = !catalogOnlyDuplicates;
+      renderCatalogSongs();
+    }
+
+    function toggleHqPublishedDuplicatesFilter() {
+      hqPublishedOnlyDuplicates = !hqPublishedOnlyDuplicates;
+      renderHqPublishedSongsList();
+    }
+
     function renderCatalogSongs() {
       const grid = document.getElementById('catalogSongsGrid');
       const badge = document.getElementById('catalogSongsCountBadge');
+      const dupBtn = document.getElementById('btnCatalogSongsDupFilter');
       if (!grid) return;
       grid.innerHTML = '';
 
       const searchIn = document.getElementById('catalogSongsSearchInput');
       const q = (searchIn ? searchIn.value : '').toLowerCase().trim();
 
-      const songs = libraryItems.filter(item => {
-        if (item.category === 'medios' || Boolean(item.isVideo) || Boolean(item.isImage) || Boolean(item.imageUrl) || item.category === 'biblia') return false;
-
-        // Aislamiento multi-inquilino estricto (cero fuga de cantos de otras instituciones)
+      const allVisibleSongs = libraryItems.filter(item => {
+        if (!isSongItem(item)) return false;
         if (!isItemVisibleForCurrentTenant(item)) return false;
+        return true;
+      });
 
+      const dupMap = findCatalogDuplicateMap(allVisibleSongs);
+      const dupTotalCount = dupMap.size;
+
+      if (dupBtn) {
+        if (catalogOnlyDuplicates) {
+          dupBtn.className = 'px-2.5 py-1.5 rounded-lg bg-amber-500/25 border border-amber-400 text-[11px] font-bold text-amber-200 flex items-center gap-1 transition shadow';
+          dupBtn.innerHTML = `<span>⚠️ Solo repetidas (${dupTotalCount})</span>`;
+        } else if (dupTotalCount > 0) {
+          dupBtn.className = 'px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-[11px] font-bold text-amber-300 flex items-center gap-1 transition';
+          dupBtn.innerHTML = `<span>⚠️ Repetidas (${dupTotalCount})</span>`;
+        } else {
+          dupBtn.className = 'px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-bold text-emerald-400/90 flex items-center gap-1 transition';
+          dupBtn.innerHTML = `<span>✓ 0 Repetidas</span>`;
+        }
+      }
+
+      let songs = allVisibleSongs.filter(item => {
+        if (catalogOnlyDuplicates && !dupMap.has(item.id)) return false;
         if (!q) return true;
         const matchTitle = item.title && item.title.toLowerCase().includes(q);
         const matchAuthor = item.author && item.author.toLowerCase().includes(q);
@@ -11952,10 +12222,21 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         return matchTitle || matchAuthor || matchLyrics;
       });
 
+      if (catalogOnlyDuplicates) {
+        songs = songs.slice().sort((a, b) => normalizeSongBaseTitle(a.title).localeCompare(normalizeSongBaseTitle(b.title)));
+      }
+
       if (badge) badge.textContent = `${songs.length} canciones`;
 
       if (songs.length === 0) {
-        grid.innerHTML = `
+        grid.innerHTML = catalogOnlyDuplicates ? `
+          <div class="col-span-full py-12 text-center text-slate-400 flex flex-col items-center gap-2">
+            <span class="text-2xl">✅</span>
+            <span class="text-xs font-bold text-emerald-300">¡No se detectaron canciones repetidas en el catálogo!</span>
+            <button onclick="toggleCatalogDuplicatesFilter()" class="mt-2 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition">
+              Ver todas las canciones
+            </button>
+          </div>` : `
           <div class="col-span-full py-12 text-center text-slate-500 flex flex-col items-center gap-2">
             <i data-lucide="music" class="w-8 h-8 opacity-40"></i>
             <span class="text-xs">No se encontraron canciones en el catálogo</span>
@@ -11973,34 +12254,58 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       }
 
       songs.forEach(item => {
+        const libIdx = libraryItems.indexOf(item);
         const inService = serviceItemIds.includes(item.id);
+        const isBunker = isBunkerOwnedSong(item);
+        const dupInfo = dupMap.get(item.id) || null;
         const slideCount = item.slides ? item.slides.length : 0;
-        const displayScope = (item.scope && item.scope.length > 20)
-          ? (item.targetOrgId ? '🏢 RED INSTITUCIONAL' : item.scope.substring(0, 18) + '...')
-          : (item.scope || 'REPERTORIO');
+        const displayScope = isBunker
+          ? '🔒 OFICIAL BÚNKER'
+          : ((item.scope && item.scope.length > 20) ? item.scope.substring(0, 18) + '...' : (item.scope || '📍 SEDE LOCAL'));
         const card = document.createElement('div');
-        card.className = `p-3 rounded-xl border flex flex-col justify-between gap-3 transition ${
-          inService ? 'bg-slate-900/90 border-emerald-500/40 shadow-sm' : 'bg-slate-950/80 border-slate-800 hover:border-slate-700'
+        card.className = `p-3 rounded-xl border flex flex-col justify-between gap-2.5 transition ${
+          dupInfo ? 'bg-amber-950/20 border-amber-500/45 shadow-sm' :
+          (inService ? 'bg-slate-900/90 border-emerald-500/40 shadow-sm' : 'bg-slate-950/80 border-slate-800 hover:border-slate-700')
         }`;
         card.innerHTML = `
           <div class="flex items-start justify-between gap-2">
             <div class="flex items-start gap-2.5 min-w-0">
-              <span class="text-base select-none mt-0.5">🎵</span>
+              <span class="text-base select-none mt-0.5">${isBunker ? '👑' : '🎵'}</span>
               <div class="flex flex-col min-w-0">
                 <span class="text-xs font-bold text-white leading-snug line-clamp-1">${item.title}</span>
                 <span class="text-[10px] text-slate-400 mt-0.5 line-clamp-1">${item.author || 'Autor desconocido'} • ${slideCount} diapositivas</span>
               </div>
             </div>
-            <span title="${item.scope || ''}" class="text-[8.5px] font-mono px-1.5 py-0.5 rounded border bg-sky-500/10 text-sky-300 border-sky-500/20 shrink-0 whitespace-nowrap">
+            <span title="${isBunker ? 'Canción subida desde el Búnker (solo lectura)' : (item.scope || 'Subida desde la iglesia (editable)')}" class="text-[8.5px] font-mono px-1.5 py-0.5 rounded border shrink-0 whitespace-nowrap ${
+              isBunker ? 'bg-amber-500/15 text-amber-300 border-amber-500/35' : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
+            }">
               ${displayScope}
             </span>
           </div>
 
-          <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
-            <button onclick="addToService('${item.id}', true); closeMediaCatalogModal();" class="text-[10.5px] text-slate-400 hover:text-sky-300 flex items-center gap-1 transition" title="Seleccionar y proyectar de inmediato">
-              <i data-lucide="play" class="w-3 h-3 text-sky-400"></i>
-              <span>Proyectar</span>
-            </button>
+          ${dupInfo ? `
+            <div class="text-[10px] px-2 py-1 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-200 flex items-center gap-1.5">
+              <span>⚠️</span>
+              <span class="truncate">Repetida (${dupInfo.reason}) con: <strong>${dupInfo.matches[0]}</strong></span>
+            </div>
+          ` : ''}
+
+          <div class="flex items-center justify-between gap-1.5 pt-2 border-t border-slate-800/80 flex-wrap">
+            <div class="flex items-center gap-1.5">
+              <button onclick="addToService('${item.id}', true); closeMediaCatalogModal();" class="text-[10.5px] text-slate-400 hover:text-sky-300 flex items-center gap-1 transition" title="Seleccionar y proyectar de inmediato">
+                <i data-lucide="play" class="w-3 h-3 text-sky-400"></i>
+                <span>Proyectar</span>
+              </button>
+              ${!isBunker && libIdx >= 0 ? `
+                <button onclick="closeMediaCatalogModal(); openEditSongModal(${libIdx});" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-sky-900/60 text-sky-300 text-[10px] font-bold border border-slate-700 hover:border-sky-500/40 flex items-center gap-1 transition" title="Editar letra subida desde la iglesia">
+                  <i data-lucide="edit-3" class="w-3 h-3"></i>
+                  <span>Editar</span>
+                </button>
+                <button onclick="deleteLibraryItem('${item.id}', event);" class="p-1 rounded bg-slate-900 hover:bg-rose-950 text-slate-400 hover:text-rose-300 border border-slate-800 hover:border-rose-500/40 transition" title="Eliminar canción local">
+                  <i data-lucide="trash-2" class="w-3 h-3"></i>
+                </button>
+              ` : ''}
+            </div>
             <div class="flex items-center gap-1.5">
               ${inService ? `
                 <span class="text-[10px] font-bold text-emerald-400 flex items-center gap-1 mr-1">
@@ -13239,6 +13544,15 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
 
       const activeAuthorEl = document.getElementById('activeSongAuthor');
       if (activeAuthorEl) activeAuthorEl.textContent = `${item.author || ''} • ${item.scope || 'SEDE LOCAL'}`;
+
+      // Mostrar u ocultar botones Editar / Borrar según si la canción es del Búnker (solo lectura en la iglesia) o de la iglesia (editable)
+      const isBunkerLocked = isBunkerOwnedSong(item);
+      const btnEditCur = document.getElementById('btnEditCurrentItem');
+      const btnDelCur = document.getElementById('btnDeleteCurrentItem');
+      const lockBadge = document.getElementById('activeSongBunkerLockBadge');
+      if (btnEditCur) btnEditCur.classList.toggle('hidden', isBunkerLocked);
+      if (btnDelCur) btnDelCur.classList.toggle('hidden', isBunkerLocked);
+      if (lockBadge) lockBadge.classList.toggle('hidden', !isBunkerLocked);
 
       const slidesGrid = document.getElementById('slidesGrid');
       const grid = slidesGrid;
@@ -16569,6 +16883,7 @@ Pues resucitaste, Rey`
 
     function openNewSongModal() {
       editingSongIndex = null;
+      editingFromBunker = false;
       const headerTitle = document.getElementById('newSongModalHeaderTitle');
       if (headerTitle) headerTitle.textContent = 'Importador Rápido de Canciones & Letras';
       clearSongInput();
@@ -16585,17 +16900,27 @@ Pues resucitaste, Rey`
           churchLabel = currentAccount.name || 'Sede Local';
         }
         if (scopeSel.options[0]) scopeSel.options[0].textContent = `📍 Sede Local (${churchLabel})`;
+        const isBunkerAdmin = Boolean(currentAccount && (currentAccount.isSuperAdmin || currentAccount.isOrgAdmin) && !activeImpersonatedChurch);
+        if (scopeSel.options[1]) scopeSel.options[1].hidden = !isBunkerAdmin;
+        scopeSel.value = 'LOCAL';
+        scopeSel.disabled = !isBunkerAdmin;
       }
 
       const modal = document.getElementById('newSongModal');
       if (modal) modal.classList.remove('hidden');
       updateSongImportPreview();
+      checkNewSongDuplicateLive();
       lucide.createIcons();
     }
 
-    function openEditSongModal(idx) {
+    function openEditSongModal(idx, options = {}) {
       const item = libraryItems[idx];
       if (!item) return;
+      const fromBunker = Boolean(options && options.fromBunker);
+      if (!fromBunker && isBunkerOwnedSong(item)) {
+        showToast('🔒 Esta canción fue subida desde el Búnker y es de solo lectura en la iglesia.', '🔒');
+        return;
+      }
       if (item.isVideo || item.category === 'medios') {
         const newTitle = prompt('Editar título del video:', item.title);
         if (newTitle && newTitle.trim()) {
@@ -16613,8 +16938,9 @@ Pues resucitaste, Rey`
       }
 
       editingSongIndex = idx;
+      editingFromBunker = fromBunker;
       const headerTitle = document.getElementById('newSongModalHeaderTitle');
-      if (headerTitle) headerTitle.textContent = `Editar en Base de Datos: ${item.title}`;
+      if (headerTitle) headerTitle.textContent = fromBunker ? `Editar Oficial del Búnker: ${item.title}` : `Editar Letra de la Iglesia: ${item.title}`;
 
       const t = document.getElementById('newSongTitle');
       const a = document.getElementById('newSongAuthor');
@@ -16633,14 +16959,50 @@ Pues resucitaste, Rey`
           churchLabel = currentAccount.name || 'Sede Local';
         }
         if (s.options[0]) s.options[0].textContent = `📍 Sede Local (${churchLabel})`;
-        s.value = (item.scope && item.scope.includes('NACIONAL')) ? 'GLOBAL' : 'LOCAL';
+        if (s.options[1]) s.options[1].hidden = !fromBunker;
+        s.value = fromBunker ? 'GLOBAL' : 'LOCAL';
+        s.disabled = true;
       }
       if (l) l.value = item.rawLyrics || slidesToRawLyrics(item.slides || []);
 
       const modal = document.getElementById('newSongModal');
       if (modal) modal.classList.remove('hidden');
       updateSongImportPreview();
+      checkNewSongDuplicateLive();
       lucide.createIcons();
+    }
+
+    function checkNewSongDuplicateLive() {
+      const box = document.getElementById('newSongDuplicateAlert');
+      const txtEl = document.getElementById('newSongDuplicateAlertText');
+      if (!box || !txtEl) return;
+
+      const titleVal = (document.getElementById('newSongTitle')?.value || '').trim();
+      const lyricsVal = (document.getElementById('newSongLyrics')?.value || '').trim();
+      const catVal = document.getElementById('newSongCategory')?.value || 'alabanza';
+      if (catVal === 'biblia' || (!titleVal && lyricsVal.length < 35)) {
+        box.classList.add('hidden');
+        return;
+      }
+
+      const editingId = (editingSongIndex !== null && libraryItems[editingSongIndex]) ? libraryItems[editingSongIndex].id : null;
+      const candidateSongs = libraryItems.filter(it => {
+        if (!isSongItem(it)) return false;
+        if (editingFromBunker) {
+          const isOrg = currentAccount && currentAccount.isOrgAdmin;
+          return !isOrg || (currentAccount.orgId && it.targetOrgId === currentAccount.orgId);
+        }
+        return isItemVisibleForCurrentTenant(it);
+      });
+
+      const hit = findDuplicateSongMatch({ title: titleVal, rawLyrics: lyricsVal }, candidateSongs, editingId);
+      if (hit) {
+        const originTag = isBunkerOwnedSong(hit.match) ? '👑 Oficial Búnker' : (hit.match.scope || '📍 Sede Local');
+        txtEl.innerHTML = `<strong>Canción repetida detectada (${hit.label}):</strong> ya existe <strong>"${hit.match.title}"</strong> <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 ml-1">${originTag}</span>`;
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+      }
     }
 
     async function deleteLibraryItem(indexOrId, event) {
@@ -16650,6 +17012,11 @@ Pues resucitaste, Rey`
         : libraryItems.findIndex(i => i && i.id === indexOrId);
       const item = idx >= 0 ? libraryItems[idx] : null;
       if (!item) return;
+      const isBunkerContext = Boolean(currentAccount && (currentAccount.isSuperAdmin || currentAccount.isOrgAdmin) && !activeImpersonatedChurch && document.getElementById('viewBunker') && !document.getElementById('viewBunker').classList.contains('hidden'));
+      if (isBunkerOwnedSong(item) && !isBunkerContext) {
+        showToast('🔒 Las canciones oficiales del Búnker son de solo lectura y no se pueden borrar desde la iglesia.', '🔒');
+        return;
+      }
       if (libraryItems.length <= 1) {
         showToast('⚠️ Debe quedar al menos un elemento en la biblioteca', '⚠️');
         return;
@@ -17165,13 +17532,27 @@ Pues resucitaste, Rey`
     }
 
     function toggleAllChurchBulkSongs(val) {
-      churchBulkSongs.forEach(s => s.selected = val);
+      churchBulkSongs.forEach(s => {
+        s.selected = val;
+        s._userTouched = true;
+      });
+      renderChurchBulkPreview();
+    }
+
+    function uncheckChurchBulkDuplicates() {
+      churchBulkSongs.forEach(s => {
+        if (s._dupInfo) {
+          s.selected = false;
+          s._userTouched = true;
+        }
+      });
       renderChurchBulkPreview();
     }
 
     function toggleSingleChurchBulkSong(idx) {
       if (churchBulkSongs[idx]) {
         churchBulkSongs[idx].selected = !churchBulkSongs[idx].selected;
+        churchBulkSongs[idx]._userTouched = true;
         renderChurchBulkPreview();
       }
     }
@@ -17179,23 +17560,40 @@ Pues resucitaste, Rey`
     function updateChurchBulkSongTitle(idx, val) {
       if (churchBulkSongs[idx] && val.trim()) {
         churchBulkSongs[idx].title = val.trim();
+        renderChurchBulkPreview();
       }
     }
 
     function renderChurchBulkPreview() {
       const list = document.getElementById('churchBulkPreviewList');
       const badge = document.getElementById('churchBulkDetectedBadge');
+      const dupBadge = document.getElementById('churchBulkDupBadge');
+      const uncheckDupBtn = document.getElementById('btnChurchUncheckDups');
       const chordsBadge = document.getElementById('churchBulkChordsBadge');
       const saveBtn = document.getElementById('btnSaveChurchBulkSongs');
       const saveText = document.getElementById('btnSaveChurchBulkSongsText');
       const searchIn = document.getElementById('churchBulkSearchInput');
       if (!list) return;
 
+      const visibleExisting = libraryItems.filter(it => isSongItem(it) && isItemVisibleForCurrentTenant(it));
+      const dupStats = annotateBatchDuplicates(churchBulkSongs, visibleExisting, true);
+
       const total = churchBulkSongs.length;
       const selectedCount = churchBulkSongs.filter(s => s.selected).length;
       const chordsCount = churchBulkSongs.filter(s => /\[[A-Ga-g][#b]?(?:m|maj|min|dim|aug|sus|add|M)?\d*(?:\/[A-Ga-g][#b]?)?\]/.test(s.rawLyrics || '')).length;
 
       if (badge) badge.textContent = `${total}`;
+      if (dupBadge) {
+        if (dupStats.dupCount > 0) {
+          dupBadge.classList.remove('hidden');
+          dupBadge.textContent = `⚠️ ${dupStats.dupCount} repetida${dupStats.dupCount === 1 ? '' : 's'}`;
+        } else {
+          dupBadge.classList.add('hidden');
+        }
+      }
+      if (uncheckDupBtn) {
+        uncheckDupBtn.classList.toggle('hidden', dupStats.dupCount === 0);
+      }
       if (chordsBadge) {
         if (chordsCount > 0) {
           chordsBadge.classList.remove('hidden');
@@ -17226,8 +17624,22 @@ Pues resucitaste, Rey`
         if (q && !(song.title || '').toLowerCase().includes(q) && !(song.author || '').toLowerCase().includes(q)) return;
         const hasChords = /\[[A-Ga-g][#b]?(?:m|maj|min|dim|aug|sus|add|M)?\d*(?:\/[A-Ga-g][#b]?)?\]/.test(song.rawLyrics || '');
         const safeTitle = (song.title || '').replace(/"/g, '&quot;');
+        const d = song._dupInfo;
+        let dupPill = '';
+        if (d) {
+          if (d.type === 'bunker') {
+            dupPill = `<span title="Ya existe en Búnker (${d.reasonLabel}): ${String(d.matchedTitle).replace(/"/g, '&quot;')}" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 whitespace-nowrap">🔒 Ya en Búnker</span>`;
+          } else if (d.type === 'batch') {
+            dupPill = `<span title="Repetida con #${d.matchedIndex} en este lote (${d.reasonLabel})" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 whitespace-nowrap">⚠️ Repetida (#${d.matchedIndex})</span>`;
+          } else {
+            dupPill = `<span title="Ya existe en tu catálogo (${d.reasonLabel}): ${String(d.matchedTitle).replace(/"/g, '&quot;')}" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 whitespace-nowrap">⚠️ Ya en Catálogo</span>`;
+          }
+        }
         htmlParts.push(`
-          <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border ${song.selected ? 'bg-slate-900/90 border-slate-700/80' : 'bg-slate-950/40 border-slate-800/40 opacity-50'}">
+          <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border ${
+            d ? (song.selected ? 'bg-amber-950/25 border-amber-500/50' : 'bg-amber-950/10 border-amber-500/25 opacity-65')
+              : (song.selected ? 'bg-slate-900/90 border-slate-700/80' : 'bg-slate-950/40 border-slate-800/40 opacity-50')
+          }">
             <div class="flex items-center gap-2 min-w-0 flex-1">
               <input type="checkbox" ${song.selected ? 'checked' : ''} onchange="toggleSingleChurchBulkSong(${idx})" class="rounded bg-slate-950 border-slate-600 text-emerald-500 focus:ring-0 shrink-0">
               <span class="text-[10px] font-mono text-slate-500 w-6 shrink-0">#${idx + 1}</span>
@@ -17235,6 +17647,7 @@ Pues resucitaste, Rey`
                      class="bg-transparent text-xs font-bold text-white focus:bg-slate-950 focus:px-1.5 rounded border border-transparent focus:border-amber-500/60 focus:outline-none truncate flex-1 min-w-0">
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
+              ${dupPill}
               ${hasChords ? '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">🎸 Acordes</span>' : ''}
               <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700">${song.slideCount} slides</span>
             </div>
@@ -17257,7 +17670,8 @@ Pues resucitaste, Rey`
       if (saveText) saveText.textContent = `⏳ Guardando ${selected.length} canciones en el servidor...`;
 
       const scopeSel = document.getElementById('churchBulkScopeSelect');
-      const scopeVal = scopeSel ? scopeSel.value : 'LOCAL';
+      const isBunkerAdmin = Boolean(typeof currentAccount !== 'undefined' && currentAccount && (currentAccount.isSuperAdmin || currentAccount.isOrgAdmin) && !activeImpersonatedChurch);
+      const scopeVal = (scopeSel && isBunkerAdmin) ? scopeSel.value : 'LOCAL';
       const addToTodayCheck = document.getElementById('churchBulkAddToTodayCheck');
       const addToToday = addToTodayCheck ? addToTodayCheck.checked : false;
 
@@ -17284,6 +17698,7 @@ Pues resucitaste, Rey`
           category: 'alabanza',
           title: song.title || `Canción ${idx + 1}`,
           author: song.author || 'Autor Desconocido',
+          origin: (scopeVal === 'GLOBAL') ? 'bunker' : 'church',
           scope: scopeBadge,
           targetOrgId: currentOrgId,
           targetChurchId: targetChurchId,
@@ -17292,9 +17707,12 @@ Pues resucitaste, Rey`
           rawLyrics: song.rawLyrics || ''
         };
 
+        // Solo sobreescribir canción existente si pertenece a la misma sede local (nunca sobreescribir una del Búnker desde la iglesia)
+        const normNewTitle = normalizeSongTitle(cleanSong.title);
         const existingIdx = libraryItems.findIndex(i =>
-          i.category !== 'medios' && i.category !== 'biblia' &&
-          (i.title || '').toLowerCase() === cleanSong.title.toLowerCase() &&
+          isSongItem(i) &&
+          !isBunkerOwnedSong(i) &&
+          normalizeSongTitle(i.title || '') === normNewTitle &&
           ((!currentOrgId && !i.targetOrgId) || (currentOrgId && i.targetOrgId === currentOrgId)) &&
           ((!targetChurchId && !i.targetChurchId) || (targetChurchId && i.targetChurchId === targetChurchId))
         );
@@ -17337,6 +17755,9 @@ Pues resucitaste, Rey`
 
     function closeNewSongModal() {
       editingSongIndex = null;
+      editingFromBunker = false;
+      const dupBox = document.getElementById('newSongDuplicateAlert');
+      if (dupBox) dupBox.classList.add('hidden');
       const modal = document.getElementById('newSongModal');
       if (modal) modal.classList.add('hidden');
     }
@@ -17720,6 +18141,7 @@ Pues resucitaste, Rey`
         previewContainer.appendChild(card);
       });
       lucide.createIcons();
+      if (typeof checkNewSongDuplicateLive === 'function') checkNewSongDuplicateLive();
     }
 
     function saveNewSong(goToLive = false) {
@@ -17746,10 +18168,37 @@ Pues resucitaste, Rey`
         return;
       }
 
+      // Candado de seguridad: una iglesia nunca puede sobreescribir una canción del Búnker
+      if (editingSongIndex !== null && libraryItems[editingSongIndex] && !editingFromBunker && isBunkerOwnedSong(libraryItems[editingSongIndex])) {
+        showToast('🔒 Las canciones oficiales del Búnker son de solo lectura desde la iglesia.', '🔒');
+        closeNewSongModal();
+        return;
+      }
+
       const category = (inCategory && inCategory.value) ? inCategory.value : 'alabanza';
       const author = (inAuthor && inAuthor.value.trim()) ? inAuthor.value.trim() : (category === 'biblia' ? 'Reina Valera 1960' : 'Autor Desconocido');
-      const scopeVal = inScope ? inScope.value : 'LOCAL';
+      const isBunkerAdmin = Boolean(typeof currentAccount !== 'undefined' && currentAccount && (currentAccount.isSuperAdmin || currentAccount.isOrgAdmin) && !activeImpersonatedChurch);
+      const scopeVal = (inScope && (isBunkerAdmin || editingFromBunker)) ? inScope.value : 'LOCAL';
       const scopeBadge = category === 'biblia' ? 'BIBLIA' : (scopeVal === 'GLOBAL' ? '👑 OFICIAL NACIONAL' : '📍 SEDE LOCAL');
+
+      // Detector de canción repetida antes de guardar
+      if (category !== 'biblia') {
+        const editingId = (editingSongIndex !== null && libraryItems[editingSongIndex]) ? libraryItems[editingSongIndex].id : null;
+        const candidatePool = libraryItems.filter(it => {
+          if (!isSongItem(it)) return false;
+          if (editingFromBunker) {
+            const isOrg = currentAccount && currentAccount.isOrgAdmin;
+            return !isOrg || (currentAccount.orgId && it.targetOrgId === currentAccount.orgId);
+          }
+          return isItemVisibleForCurrentTenant(it);
+        });
+        const dupHit = findDuplicateSongMatch({ title, rawLyrics: lyrics, slides }, candidatePool, editingId);
+        if (dupHit) {
+          const originDesc = isBunkerOwnedSong(dupHit.match) ? 'Oficial del Búnker' : (dupHit.match.scope || 'Sede Local');
+          const ok = confirm(`⚠️ Canción repetida detectada (${dupHit.label}):\n\nYa existe "${dupHit.match.title}" (${originDesc}).\n\n¿Deseas guardarla de todos modos?`);
+          if (!ok) return;
+        }
+      }
 
       let targetIndex = 0;
       const currentOrgId = (typeof currentAccount !== 'undefined' && currentAccount && currentAccount.orgId) ? currentAccount.orgId : null;
@@ -17762,18 +18211,26 @@ Pues resucitaste, Rey`
         else if (!currentAccount.isOrgAdmin && !currentAccount.isSuperAdmin) currentChurchId = currentAccount.id;
       }
 
+      const wasFromBunker = editingFromBunker;
       if (editingSongIndex !== null && libraryItems[editingSongIndex]) {
         libraryItems[editingSongIndex].title = title;
         libraryItems[editingSongIndex].author = author;
         libraryItems[editingSongIndex].category = category;
-        libraryItems[editingSongIndex].scope = scopeBadge;
+        if (!wasFromBunker) {
+          libraryItems[editingSongIndex].scope = scopeBadge;
+          libraryItems[editingSongIndex].origin = (category === 'biblia') ? libraryItems[editingSongIndex].origin : 'church';
+        } else {
+          libraryItems[editingSongIndex].origin = 'bunker';
+        }
         libraryItems[editingSongIndex].slides = slides;
         libraryItems[editingSongIndex].rawLyrics = lyrics;
-        if (!libraryItems[editingSongIndex].targetOrgId && currentOrgId) {
-          libraryItems[editingSongIndex].targetOrgId = currentOrgId;
-        }
-        if (scopeVal === 'LOCAL' && currentChurchId) {
-          libraryItems[editingSongIndex].targetChurchId = currentChurchId;
+        if (!wasFromBunker) {
+          if (!libraryItems[editingSongIndex].targetOrgId && currentOrgId) {
+            libraryItems[editingSongIndex].targetOrgId = currentOrgId;
+          }
+          if (scopeVal === 'LOCAL' && currentChurchId) {
+            libraryItems[editingSongIndex].targetChurchId = currentChurchId;
+          }
         }
         targetIndex = editingSongIndex;
       } else {
@@ -17782,6 +18239,7 @@ Pues resucitaste, Rey`
           category: category,
           title: title,
           author: author,
+          origin: (category === 'biblia') ? undefined : (scopeVal === 'GLOBAL' ? 'bunker' : 'church'),
           scope: scopeBadge,
           targetOrgId: currentOrgId,
           targetChurchId: (scopeVal === 'LOCAL' ? currentChurchId : null),
@@ -17798,18 +18256,19 @@ Pues resucitaste, Rey`
       saveDatabaseToServer();
 
       const savedItem = libraryItems[targetIndex];
-      if (savedItem && !serviceItemIds.includes(savedItem.id)) {
+      if (!wasFromBunker && savedItem && !serviceItemIds.includes(savedItem.id)) {
         serviceItemIds.unshift(savedItem.id);
         saveServiceItems();
       }
 
-      renderSongsList();
+      renderSongsList(true);
       renderMediaCatalogModal();
       renderSlidesGrid();
+      if (typeof renderHqPublishedSongsList === 'function') renderHqPublishedSongsList();
 
       closeNewSongModal();
 
-      if (goToLive) {
+      if (goToLive && !wasFromBunker) {
         switchAtemTab('letras');
         selectItem(targetIndex);
         showToast(`⚡ "${title}" guardada en Base de Datos y proyectada en vivo`, '🎵');
@@ -25755,9 +26214,20 @@ Resucitaste en majestad`;
       const container = document.getElementById('bulkSongsContainer');
       const parsedBadge = document.getElementById('bulkParsedBadge');
       const slidesBadge = document.getElementById('bulkTotalSlidesBadge');
+      const dupSummaryBadge = document.getElementById('hqBulkDupSummaryBadge');
+      const btnHqUncheckDups = document.getElementById('btnHqUncheckDups');
       const publishBtn = document.getElementById('btnPublishBulk');
       const publishText = document.getElementById('btnPublishBulkText');
       if (!container) return;
+
+      // Detectar repetidas contra la librería del Búnker/Red y dentro del mismo lote
+      const isOrgSession = currentAccount && currentAccount.isOrgAdmin;
+      const hqExistingSongs = libraryItems.filter(it => {
+        if (!isSongItem(it)) return false;
+        if (isOrgSession) return Boolean(currentAccount.orgId && it.targetOrgId === currentAccount.orgId);
+        return true;
+      });
+      const dupStats = annotateBatchDuplicates(parsedBulkSongs, hqExistingSongs, true);
 
       const totalSongs = parsedBulkSongs.length;
       const totalSlides = parsedBulkSongs.reduce((acc, s) => acc + s.slideCount, 0);
@@ -25765,6 +26235,17 @@ Resucitaste en majestad`;
 
       if (parsedBadge) parsedBadge.textContent = `${totalSongs}`;
       if (slidesBadge) slidesBadge.textContent = `${totalSlides} Diapositivas`;
+      if (dupSummaryBadge) {
+        if (dupStats.dupCount > 0) {
+          dupSummaryBadge.classList.remove('hidden');
+          dupSummaryBadge.textContent = `⚠️ ${dupStats.dupCount} repetida${dupStats.dupCount === 1 ? '' : 's'}`;
+        } else {
+          dupSummaryBadge.classList.add('hidden');
+        }
+      }
+      if (btnHqUncheckDups) {
+        btnHqUncheckDups.classList.toggle('hidden', dupStats.dupCount === 0);
+      }
 
       if (publishBtn) {
         publishBtn.disabled = selectedCount === 0;
@@ -25809,13 +26290,27 @@ Resucitaste en majestad`;
       container.innerHTML = '';
       const frag = document.createDocumentFragment();
       parsedBulkSongs.forEach((song, idx) => {
+        const d = song._dupInfo;
         const card = document.createElement('div');
-        card.className = `p-3 rounded-xl border transition flex flex-col gap-2.5 ${song.selected ? 'bg-slate-900/90 border-amber-500/40 shadow-sm' : 'bg-slate-950/60 border-slate-800 opacity-60'}`;
+        card.className = `p-3 rounded-xl border transition flex flex-col gap-2.5 ${
+          d ? (song.selected ? 'bg-amber-950/30 border-amber-500/60 shadow-sm' : 'bg-amber-950/15 border-amber-500/30 opacity-70')
+            : (song.selected ? 'bg-slate-900/90 border-amber-500/40 shadow-sm' : 'bg-slate-950/60 border-slate-800 opacity-60')
+        }`;
         
         // Sections badge pills
         const sectionsHtml = song.sections.map(sec => `
           <span class="text-[9px] font-mono px-1.5 py-0.2 rounded bg-slate-800 text-amber-300 border border-slate-700 font-semibold">${sec}</span>
         `).join('');
+
+        // Duplicate warning pill
+        let dupPillHtml = '';
+        if (d) {
+          if (d.type === 'batch') {
+            dupPillHtml = `<span title="Repetida con #${d.matchedIndex} en este lote (${d.reasonLabel})" class="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 whitespace-nowrap">⚠️ Repetida en lote (#${d.matchedIndex})</span>`;
+          } else {
+            dupPillHtml = `<span title="Coincide por ${d.reasonLabel} con: ${String(d.matchedTitle).replace(/"/g, '&quot;')}" class="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 whitespace-nowrap">⚠️ Ya existe (${d.reasonLabel})</span>`;
+          }
+        }
 
         // First slide preview
         const firstSlide = song.slides[0] || { text: '', subText: '' };
@@ -25842,7 +26337,8 @@ Resucitaste en majestad`;
               </div>
             </div>
 
-            <div class="flex items-center gap-2 shrink-0">
+            <div class="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+              ${dupPillHtml}
               <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 font-bold">
                 ${song.slideCount} slides
               </span>
@@ -25890,13 +26386,27 @@ Resucitaste en majestad`;
     }
 
     function toggleBulkSelectAll(val) {
-      parsedBulkSongs.forEach(s => s.selected = val);
+      parsedBulkSongs.forEach(s => {
+        s.selected = val;
+        s._userTouched = true;
+      });
+      renderBulkSongsList();
+    }
+
+    function uncheckHqBulkDuplicates() {
+      parsedBulkSongs.forEach(s => {
+        if (s._dupInfo) {
+          s.selected = false;
+          s._userTouched = true;
+        }
+      });
       renderBulkSongsList();
     }
 
     function toggleBulkSongSelection(idx) {
       if (parsedBulkSongs[idx]) {
         parsedBulkSongs[idx].selected = !parsedBulkSongs[idx].selected;
+        parsedBulkSongs[idx]._userTouched = true;
         renderBulkSongsList();
       }
     }
@@ -25904,6 +26414,7 @@ Resucitaste en majestad`;
     function updateBulkSongTitle(idx, newTitle) {
       if (parsedBulkSongs[idx] && newTitle.trim()) {
         parsedBulkSongs[idx].title = newTitle.trim();
+        renderBulkSongsList();
       }
     }
 
@@ -26473,6 +26984,7 @@ Resucitaste en majestad`;
     function renderHqPublishedSongsList() {
       const container = document.getElementById('hqPublishedSongsContainer');
       const badge = document.getElementById('hqPublishedSongsBadge');
+      const dupFilterBtn = document.getElementById('btnHqPublishedDupFilter');
       if (!container) return;
 
       const isOrg = currentAccount && currentAccount.isOrgAdmin;
@@ -26480,22 +26992,52 @@ Resucitaste en majestad`;
       const searchIn = document.getElementById('hqPublishedSearchInput');
       const q = (searchIn ? searchIn.value : '').toLowerCase().trim();
 
-      const publishedSongs = libraryItems.filter(item => {
-        if (item.category === 'medios' || Boolean(item.isVideo) || item.category === 'biblia') return false;
+      const allScopeSongs = libraryItems.filter(item => {
+        if (!isSongItem(item)) return false;
         if (isOrg) {
           return Boolean(currentOrgId && item.targetOrgId === currentOrgId);
         }
         return true; // Super admin sees all
-      }).filter(item => {
+      });
+
+      const hqDupMap = findCatalogDuplicateMap(allScopeSongs);
+      const hqDupCount = hqDupMap.size;
+
+      if (dupFilterBtn) {
+        if (hqPublishedOnlyDuplicates) {
+          dupFilterBtn.className = 'px-2 py-1 rounded-lg bg-amber-500/25 border border-amber-400 text-[10px] font-bold text-amber-200 transition flex items-center gap-1';
+          dupFilterBtn.innerHTML = `<span>⚠️ Solo repetidas (${hqDupCount})</span>`;
+        } else if (hqDupCount > 0) {
+          dupFilterBtn.className = 'px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-[10px] font-bold text-amber-300 transition flex items-center gap-1';
+          dupFilterBtn.innerHTML = `<span>⚠️ Repetidas (${hqDupCount})</span>`;
+        } else {
+          dupFilterBtn.className = 'px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] font-bold text-emerald-400/90 transition flex items-center gap-1';
+          dupFilterBtn.innerHTML = `<span>✓ 0 Repetidas</span>`;
+        }
+      }
+
+      let publishedSongs = allScopeSongs.filter(item => {
+        if (hqPublishedOnlyDuplicates && !hqDupMap.has(item.id)) return false;
         if (!q) return true;
         return (item.title && item.title.toLowerCase().includes(q)) ||
                (item.author && item.author.toLowerCase().includes(q));
       });
 
+      if (hqPublishedOnlyDuplicates) {
+        publishedSongs = publishedSongs.slice().sort((a, b) => normalizeSongBaseTitle(a.title).localeCompare(normalizeSongBaseTitle(b.title)));
+      }
+
       if (badge) badge.textContent = `${publishedSongs.length}`;
 
       if (publishedSongs.length === 0) {
-        container.innerHTML = `
+        container.innerHTML = hqPublishedOnlyDuplicates ? `
+          <div class="h-full flex flex-col items-center justify-center text-center text-slate-400 p-8 gap-3">
+            <span class="text-2xl">✅</span>
+            <h4 class="text-xs font-bold text-emerald-300">¡No hay canciones repetidas en la librería del Búnker!</h4>
+            <button onclick="toggleHqPublishedDuplicatesFilter()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition">
+              Ver todas las canciones
+            </button>
+          </div>` : `
           <div class="h-full flex flex-col items-center justify-center text-center text-slate-500 p-8 gap-3">
             <div class="w-12 h-12 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center text-sky-400">
               <i data-lucide="music" class="w-6 h-6"></i>
@@ -26517,10 +27059,15 @@ Resucitaste en majestad`;
       }
 
       container.innerHTML = '';
-      publishedSongs.forEach((song, idx) => {
+      publishedSongs.forEach((song) => {
+        const libIdx = libraryItems.indexOf(song);
+        const dupInfo = hqDupMap.get(song.id) || null;
         const card = document.createElement('div');
-        card.className = 'p-3 rounded-xl border border-slate-800 bg-slate-900/60 hover:bg-slate-900/90 transition flex flex-col gap-2 shadow-sm';
+        card.className = `p-3 rounded-xl border transition flex flex-col gap-2 shadow-sm ${
+          dupInfo ? 'border-amber-500/50 bg-amber-950/20 hover:bg-amber-950/30' : 'border-slate-800 bg-slate-900/60 hover:bg-slate-900/90'
+        }`;
         const slideCount = song.slides ? song.slides.length : 0;
+        const firstRealSlide = (song.slides || []).find(s => s && !s.isClean && s.text) || (song.slides && song.slides[0]);
         
         card.innerHTML = `
           <div class="flex items-start justify-between gap-2">
@@ -26535,13 +27082,24 @@ Resucitaste en majestad`;
               <span class="text-[8.5px] font-mono px-1.5 py-0.5 rounded border bg-sky-500/10 text-sky-300 border-sky-500/20">
                 ${song.scope || (isOrg ? currentAccount.orgName : 'LIBRERÍA')}
               </span>
+              ${libIdx >= 0 ? `
+                <button onclick="openEditSongModal(${libIdx}, { fromBunker: true })" title="Editar canción oficial del Búnker" class="p-1 rounded hover:bg-sky-950/60 text-slate-400 hover:text-sky-300 transition">
+                  <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                </button>
+              ` : ''}
               <button onclick="deleteHqPublishedSong('${song.id}')" title="Eliminar de la red" class="p-1 rounded hover:bg-rose-950/60 text-slate-500 hover:text-rose-400 transition">
                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
               </button>
             </div>
           </div>
+          ${dupInfo ? `
+            <div class="text-[10px] px-2 py-1 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-200 flex items-center gap-1.5">
+              <span>⚠️</span>
+              <span class="truncate">Repetida (${dupInfo.reason}) con: <strong>${dupInfo.matches[0]}</strong></span>
+            </div>
+          ` : ''}
           <div class="text-[10.5px] text-slate-400 italic bg-slate-950/60 p-1.5 rounded border border-slate-800/60 truncate">
-            "${song.slides && song.slides[0] ? song.slides[0].text : ''}"
+            "${firstRealSlide ? firstRealSlide.text : ''}"
           </div>
         `;
         container.appendChild(card);
@@ -26621,6 +27179,7 @@ Resucitaste en majestad`;
           category: 'alabanza',
           title: songTitle,
           author: song.author || 'Oficial Nacional',
+          origin: 'bunker',
           scope: scopeLabel,
           targetOrgId: targetOrgId,
           targetChurchId: targetChurchId,
@@ -26629,8 +27188,9 @@ Resucitaste en majestad`;
           rawLyrics: song.rawLyrics || ''
         };
 
+        const normSongTitle = normalizeSongTitle(songTitle);
         const existingIdx = libraryItems.findIndex(i => 
-          i && (i.title || '').toLowerCase() === songTitle.toLowerCase() &&
+          i && isSongItem(i) && normalizeSongTitle(i.title || '') === normSongTitle &&
           ((!targetOrgId && !i.targetOrgId) || (targetOrgId && i.targetOrgId === targetOrgId)) &&
           ((!targetChurchId && !i.targetChurchId) || (targetChurchId && i.targetChurchId === targetChurchId))
         );
