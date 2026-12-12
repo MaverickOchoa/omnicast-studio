@@ -15284,22 +15284,76 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       const trimmed = url.trim();
       if (!trimmed) return null;
       if (!cachedCompositorImages[trimmed]) {
+        const entry = { img: null, ready: null, failed: false };
+        cachedCompositorImages[trimmed] = entry;
         const img = new Image();
+        entry.img = img;
         // CORS: Solo asignar anonymous si es una URL HTTP/HTTPS externa para no bloquear data:, blob: o archivos locales
         if ((trimmed.startsWith('http://') || trimmed.startsWith('https://')) && !trimmed.includes(window.location.host)) {
           img.crossOrigin = 'anonymous';
         }
         img.onload = () => {
-          if (typeof renderCompositor === 'function') renderCompositor(true);
+          // Decodificar fuera del hilo de render y reducir a máx. 1920x1080 UNA sola vez.
+          // Las fotos de 8 MB (ej. 4000x6000 px) congelaban el compositor al reescalarlas 30 veces por segundo.
+          const finalize = () => {
+            try {
+              entry.ready = buildDownscaledCompositorImage(img);
+            } catch (e) {
+              entry.ready = img;
+            }
+            if (typeof renderCompositor === 'function') renderCompositor(true);
+          };
+          if (typeof img.decode === 'function') {
+            img.decode().then(finalize).catch(finalize);
+          } else {
+            finalize();
+          }
         };
         img.onerror = (e) => {
+          entry.failed = true;
           console.warn('[OmniCast Compositor] No se pudo cargar imagen:', trimmed, e);
         };
         img.src = trimmed;
-        cachedCompositorImages[trimmed] = img;
       }
-      const img = cachedCompositorImages[trimmed];
-      return (img && img.complete && img.naturalWidth > 0) ? img : null;
+      const entry = cachedCompositorImages[trimmed];
+      return (entry && entry.ready) ? entry.ready : null;
+    }
+
+    // Reduce imágenes enormes a un lienzo ligero (máx. 1920x1080 preservando proporción) para dibujarlas sin trabar el streaming
+    function buildDownscaledCompositorImage(img) {
+      const iw = img.naturalWidth || img.width || 0;
+      const ih = img.naturalHeight || img.height || 0;
+      if (iw <= 0 || ih <= 0) return null;
+      const maxW = 1920;
+      const maxH = 1080;
+      const scale = Math.max(maxW / iw, maxH / ih); // cubrir 1920x1080 completo sin exceder lo necesario
+      if (scale >= 1) return img; // Imagen ya ligera: usar tal cual
+      const cw = Math.max(1, Math.round(iw * scale));
+      const ch = Math.max(1, Math.round(ih * scale));
+      const c = document.createElement('canvas');
+      c.width = cw;
+      c.height = ch;
+      const cctx = c.getContext('2d');
+      cctx.imageSmoothingEnabled = true;
+      cctx.imageSmoothingQuality = 'high';
+      cctx.drawImage(img, 0, 0, cw, ch);
+      // Compatibilidad con código que lee propiedades de <img>
+      c.naturalWidth = cw;
+      c.naturalHeight = ch;
+      c.complete = true;
+      return c;
+    }
+
+    // Dibuja un fondo tipo "object-cover" (igual que el Proyector HDMI y la Tableta)
+    function drawImageAspectCover(ctx, imgEl, canvasW, canvasH) {
+      const iw = imgEl && (imgEl.naturalWidth || imgEl.width) || 0;
+      const ih = imgEl && (imgEl.naturalHeight || imgEl.height) || 0;
+      if (iw <= 0 || ih <= 0) return false;
+      const scale = Math.max(canvasW / iw, canvasH / ih);
+      const dw = iw * scale;
+      const dh = ih * scale;
+      ctx.drawImage(imgEl, (canvasW - dw) / 2, (canvasH - dh) / 2, dw, dh);
+      return true;
     }
 
     async function handleLayer1ImageUpload(inputEl, type) {
@@ -22918,7 +22972,7 @@ Pues resucitaste, Rey`
                   const imgObj = (typeof getCachedCompositorImage === 'function') ? getCachedCompositorImage(activeMediaUrl) : null;
                   if (imgObj) {
                     try {
-                      ctx.drawImage(imgObj, 0, 0, w, h);
+                      drawImageAspectCover(ctx, imgObj, w, h);
                       const dimmer = (lyricsStyleConfig.overlayDimmer !== undefined ? lyricsStyleConfig.overlayDimmer : 40) / 100;
                       ctx.fillStyle = `rgba(0, 0, 0, ${dimmer})`;
                       ctx.fillRect(0, 0, w, h);
@@ -23248,7 +23302,7 @@ Pues resucitaste, Rey`
                 const bgImgObj = (typeof getCachedCompositorImage === 'function') ? getCachedCompositorImage(padCustomUrl) : null;
                 if (bgImgObj) {
                   try {
-                    ctx.drawImage(bgImgObj, 0, 0, w, h);
+                    drawImageAspectCover(ctx, bgImgObj, w, h);
                     const dimmer = (lyricsStyleConfig.overlayDimmer !== undefined ? lyricsStyleConfig.overlayDimmer : 40) / 100;
                     ctx.fillStyle = `rgba(0, 0, 0, ${dimmer})`;
                     ctx.fillRect(0, 0, w, h);
