@@ -14126,6 +14126,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       }
 
       if (sendServerSync) {
+        lastLocalSlideSyncTs = payload.timestamp;
         fetch('/api/sync', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -14241,6 +14242,52 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
 
     // Single Unified EventSource Connection for Remote, Stage and Mobile Cam Signals
     let studioMainEvtSource = null;
+    var lastLocalSlideSyncTs = 0;
+
+    // Sincroniza el estilo de Letras (tema, fondo personalizado, oscurecido, tipografía) entre computadoras:
+    // la PC de Streaming recibe el fondo que el operador de Letras eligió en otra PC.
+    function applyRemoteLyricsStyleFromPayload(payload) {
+      if (!payload || typeof payload !== 'object') return;
+      // Ignorar el eco viejo de un cambio que esta misma PC acaba de enviar
+      if (payload.timestamp && lastLocalSlideSyncTs) {
+        const lag = lastLocalSlideSyncTs - payload.timestamp;
+        if (lag > 0 && lag < 3000) return;
+      }
+      let changed = false;
+      let theme = payload.theme === 'emerald' ? 'custom' : payload.theme;
+      if (theme && themesPalette[theme] && theme !== currentTheme) {
+        currentTheme = theme;
+        lyricsStyleConfig.motionLoop = theme;
+        changed = true;
+      }
+      // customBgUrl en ítems de imagen es la propia imagen proyectada, no el fondo de letras
+      if (!payload.isImage && !payload.isVideo && payload.customBgUrl && payload.customBgUrl !== lyricsStyleConfig.customMediaUrl) {
+        lyricsStyleConfig.customMediaUrl = payload.customBgUrl;
+        lyricsStyleConfig.customMediaType = 'image';
+        lyricsStyleConfig.videoLoopUrl = '';
+        themesPalette.custom.css = `url("${payload.customBgUrl}") center / cover no-repeat`;
+        if (typeof getCachedCompositorImage === 'function') getCachedCompositorImage(payload.customBgUrl);
+        changed = true;
+      }
+      if (!payload.isImageOnly && typeof payload.overlayDarkness === 'number') {
+        const dim = Math.round(payload.overlayDarkness * 100);
+        if (dim !== lyricsStyleConfig.overlayDimmer) { lyricsStyleConfig.overlayDimmer = dim; changed = true; }
+      }
+      if (payload.fontFamily && payload.fontFamily !== lyricsStyleConfig.fontFamily) { lyricsStyleConfig.fontFamily = payload.fontFamily; changed = true; }
+      if (typeof payload.fontSizeMultiplier === 'number' && payload.fontSizeMultiplier !== lyricsStyleConfig.fontScale) { lyricsStyleConfig.fontScale = payload.fontSizeMultiplier; changed = true; }
+      if (typeof payload.isUppercase === 'boolean' && payload.isUppercase !== lyricsStyleConfig.isUppercase) { lyricsStyleConfig.isUppercase = payload.isUppercase; changed = true; }
+      if (!changed) return;
+      try {
+        saveLyricsStyleConfig();
+        if (typeof updateCustomStreamImageCache === 'function') updateCustomStreamImageCache();
+        if (typeof updateCustomLoopUI === 'function') updateCustomLoopUI();
+        document.querySelectorAll('.theme-pill').forEach(btn => btn.classList.remove('active-theme'));
+        const activeBtn = document.getElementById(`themeBtn-${currentTheme}`);
+        if (activeBtn) activeBtn.classList.add('active-theme');
+        if (typeof updateFontScaleUI === 'function') updateFontScaleUI();
+        if (typeof renderCompositor === 'function') renderCompositor(true);
+      } catch (e) {}
+    }
 
     function initStudioRemoteEvents(forceReconnect = false) {
       if (studioMainEvtSource && !forceReconnect) return;
@@ -14260,6 +14307,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         studioMainEvtSource.addEventListener('state', (e) => {
           try {
             const state = JSON.parse(e.data);
+            if (state && state.currentSlidePayload) applyRemoteLyricsStyleFromPayload(state.currentSlidePayload);
             if (typeof state.itemIndex === 'number' && typeof state.slideIndex === 'number') {
               const itemChanged = (state.itemIndex !== currentItemIndex);
               const slideChanged = (state.slideIndex !== currentSlideIndex);
@@ -14389,6 +14437,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         studioMainEvtSource.addEventListener('slide_payload', (e) => {
           try {
             const payload = JSON.parse(e.data);
+            applyRemoteLyricsStyleFromPayload(payload);
             if (payload && payload.videoLoopUrl && payload.videoLoopUrl !== lyricsStyleConfig.videoLoopUrl) {
               lyricsStyleConfig.videoLoopUrl = payload.videoLoopUrl;
               updateLyricsPreviewBox();
@@ -22966,7 +23015,7 @@ Pues resucitaste, Rey`
                 // Dibujar fondo de Letras en Streaming (Imagen personalizada o gradiente activo de tema)
                 let drawnCustomBg = false;
                 const activeMediaUrl = (lyricsStyleConfig.customMediaUrl || '').trim();
-                const isCustomImageActive = (currentTheme === 'custom' || lyricsStyleConfig.customMediaType === 'image') && activeMediaUrl && lyricsStyleConfig.customMediaType !== 'video';
+                const isCustomImageActive = (currentTheme === 'custom' || currentTheme === 'emerald') && activeMediaUrl && lyricsStyleConfig.customMediaType !== 'video';
                 
                 if (isCustomImageActive) {
                   const imgObj = (typeof getCachedCompositorImage === 'function') ? getCachedCompositorImage(activeMediaUrl) : null;
@@ -23297,7 +23346,7 @@ Pues resucitaste, Rey`
               // Dibujar fondo activo (imagen personalizada o gradiente de tema)
               let drawnPadCustomBg = false;
               const padCustomUrl = (lyricsStyleConfig && lyricsStyleConfig.customMediaUrl || '').trim();
-              const isPadCustomBg = (currentTheme === 'custom' || (lyricsStyleConfig && lyricsStyleConfig.customMediaType === 'image')) && padCustomUrl && (!lyricsStyleConfig || lyricsStyleConfig.customMediaType !== 'video');
+              const isPadCustomBg = (currentTheme === 'custom' || currentTheme === 'emerald') && padCustomUrl && (!lyricsStyleConfig || lyricsStyleConfig.customMediaType !== 'video');
               if (isPadCustomBg) {
                 const bgImgObj = (typeof getCachedCompositorImage === 'function') ? getCachedCompositorImage(padCustomUrl) : null;
                 if (bgImgObj) {
