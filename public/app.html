@@ -6672,9 +6672,9 @@ Te adoraré, te adoraré..."
         layerPower[2] = true;
         wirecastState.program[2] = 1;
         updateLayerPowerUI(2);
-        // 3. Videos OFF (never obstruct live worship)
+        // 3. Videos OFF (never obstruct live worship — aislado a Streaming, sin tocar Proyector)
         layerPower[3] = false;
-        stopVideoLayer(true);
+        stopVideoLayer(false);
         updateLayerPowerUI(3);
         // 4. Cámaras ON (shot 3: Músicos / Alabanza)
         layerPower[4] = true;
@@ -6695,9 +6695,9 @@ Te adoraré, te adoraré..."
         layerPower[2] = true;
         wirecastState.program[2] = 2;
         updateLayerPowerUI(2);
-        // 3. Videos OFF
+        // 3. Videos OFF (aislado a Streaming, sin tocar Proyector)
         layerPower[3] = false;
-        stopVideoLayer(true);
+        stopVideoLayer(false);
         updateLayerPowerUI(3);
         // 4. Cámaras ON (shot 1: Púlpito Principal)
         layerPower[4] = true;
@@ -6745,9 +6745,9 @@ Te adoraré, te adoraré..."
         layerPower[2] = true;
         wirecastState.program[2] = 3;
         updateLayerPowerUI(2);
-        // 3. Videos OFF
+        // 3. Videos OFF (aislado a Streaming, sin tocar Proyector)
         layerPower[3] = false;
-        stopVideoLayer(true);
+        stopVideoLayer(false);
         updateLayerPowerUI(3);
         // 4. Cámaras ON (shot 2: Altar Abierto)
         layerPower[4] = true;
@@ -6776,7 +6776,7 @@ Te adoraré, te adoraré..."
         layerPower[2] = false;
         layerPower[3] = false;
         layerPower[4] = false;
-        stopVideoLayer(true);
+        stopVideoLayer(false);
         // Keep Audio Capa 5 ON!
         for (let l = 1; l <= 4; l++) {
           updateLayerPowerUI(l);
@@ -6793,7 +6793,7 @@ Te adoraré, te adoraré..."
         layerPower[4] = preBlackoutLayersState[4];
         preBlackoutLayersState = null;
         if (!layerPower[3]) {
-          stopVideoLayer(true);
+          stopVideoLayer(false);
         }
         for (let l = 1; l <= 4; l++) {
           updateLayerPowerUI(l);
@@ -6948,7 +6948,7 @@ Te adoraré, te adoraré..."
       }
     }
 
-    function stopVideoLayer(sendExternalStop = true) {
+    function stopVideoLayer(sendExternalStop = false) {
       videoPlayback.program.isPlaying = false;
       videoPlayback.program.currentTime = 0;
 
@@ -7011,21 +7011,15 @@ Te adoraré, te adoraré..."
               });
             }
             videoPlayback.program.duration = customVid.duration || 120;
-            if (typeof sendProjectorVideoCommand === 'function') {
-              sendProjectorVideoCommand({ action: 'play', videoUrl: customVid.videoUrl, time: 0 });
-            }
           } else {
             if (l3Vid) { l3Vid.pause(); }
-            if (typeof sendProjectorVideoCommand === 'function') {
-              sendProjectorVideoCommand({ action: 'stop' });
-            }
           }
           if (typeof showToast === 'function') showToast('🎬 Capa 3 (Videos) ACTIVADA en Transmisión', 'info');
         } else {
           // ===================================================================
-          // CAPA 3 APAGADA: DESPEJAR TOTALMENTE EL VIDEO Y RESTAURAR CÁMARAS
+          // CAPA 3 APAGADA: DESPEJAR TOTALMENTE EL VIDEO EN STREAM Y RESTAURAR CÁMARAS (SIN TOCAR PROYECTOR)
           // ===================================================================
-          stopVideoLayer(true);
+          stopVideoLayer(false);
 
           // Asegurar que Capa 4 (Cámaras) esté encendida para mostrar la señal en vivo
           if (!layerPower[4]) {
@@ -7042,18 +7036,7 @@ Te adoraré, te adoraré..."
       }
 
       if (layerId === 2) {
-        const isPadOnProgram = Boolean(layerPower[2] && (wirecastState.program[2] === 7 || (shotConfig && shotConfig[2] && shotConfig[2].find(s => s.id === wirecastState.program[2] && s.type === 'telestrator'))));
-        if (padLiveStream !== isPadOnProgram) {
-          padLiveStream = isPadOnProgram;
-          updateCabinPadButtonsUI();
-          if (cabinPadWs && cabinPadWs.readyState === WebSocket.OPEN) {
-            cabinPadWs.send(JSON.stringify({
-              type: 'toggle_stream',
-              churchId: getActiveChurchId(),
-              enabled: padLiveStream
-            }));
-          }
-        }
+        syncPadStreamTally(true);
       }
 
       updateLayerPowerUI(layerId);
@@ -7454,7 +7437,6 @@ Te adoraré, te adoraré..."
       } else if (target === 'stream') {
         lyricsStyleConfig.streamLayout = mode;
         if (mode === 'fullScreen') {
-          isLiveTextCleared = false;
           if (typeof layerPower !== 'undefined' && !layerPower[2]) {
             layerPower[2] = true;
             if (typeof updateLayerPowerUI === 'function') updateLayerPowerUI(2);
@@ -7464,6 +7446,7 @@ Te adoraré, te adoraré..."
             if (typeof updateWirecastRackUI === 'function') updateWirecastRackUI();
           }
         }
+        syncPadStreamTally(true);
       }
       updateLyricsLayoutUI();
       updateLyricsPreviewBox();
@@ -7746,7 +7729,6 @@ Te adoraré, te adoraré..."
     function toggleStreamLayoutQuick() {
       lyricsStyleConfig.streamLayout = lyricsStyleConfig.streamLayout === 'lowerThird' ? 'fullScreen' : 'lowerThird';
       if (lyricsStyleConfig.streamLayout === 'fullScreen') {
-        isLiveTextCleared = false;
         if (typeof layerPower !== 'undefined' && !layerPower[2]) {
           layerPower[2] = true;
           if (typeof updateLayerPowerUI === 'function') updateLayerPowerUI(2);
@@ -7757,8 +7739,11 @@ Te adoraré, te adoraré..."
         }
       }
       updateQuickLayoutBadges();
-      broadcastSlide();
       saveLyricsStyleConfig();
+      // Aislamiento estricto: cambiar disposición de Streaming (Full Screen / Lower Third) NUNCA envía nada al Proyector HDMI
+      if (typeof updateMonitors === 'function') updateMonitors(isLiveTextCleared);
+      if (typeof renderCompositor === 'function') renderCompositor(true);
+      syncPadStreamTally(true);
       showNotification(
         lyricsStyleConfig.streamLayout === 'fullScreen'
           ? 'Transmisión (Capa 2): Letras en PANTALLA COMPLETA activadas'
@@ -14756,6 +14741,59 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
     let padMode = 'telestrator';
     let cabinPadWs = null;
     let cabinPadWsReconnectTimer = null;
+    const STUDIO_PAD_CLIENT_ID = 'st-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    let isLocalStreamTallyOwner = false;
+    let remoteStreamTallyOwnerId = null;
+
+    function canCurrentAccountControlSwitcher() {
+      if (typeof currentAccount !== 'undefined' && currentAccount && Array.isArray(currentAccount.allowedTabs)) {
+        return currentAccount.allowedTabs.includes('wirecast') || currentAccount.allowedTabs.includes('switcher');
+      }
+      return true;
+    }
+
+    function computeLocalPadOnStream() {
+      if (typeof layerPower === 'undefined' || !layerPower[2]) return false;
+      const prog2 = (typeof wirecastState !== 'undefined' && wirecastState.program) ? wirecastState.program[2] : 1;
+      const isShot7 = Boolean(prog2 === 7 || (typeof shotConfig !== 'undefined' && shotConfig[2] && shotConfig[2].find(s => s.id === prog2 && s.type === 'telestrator')));
+      if (isShot7) return true;
+
+      if (prog2 === 1 && padLiveProjector && typeof lyricsStyleConfig !== 'undefined' && lyricsStyleConfig.streamLayout === 'fullScreen') {
+        const prog4 = (wirecastState && wirecastState.program) ? wirecastState.program[4] : 1;
+        const shot4 = (typeof shotConfig !== 'undefined' && shotConfig[4]) ? shotConfig[4].find(s => s.id === prog4) : null;
+        const isL4Vid = Boolean(layerPower[4] && shot4 && (shot4.type === 'video' || (shot4.videoUrl && shot4.videoUrl.trim() !== '')) && typeof resolveEffectiveLayer4VideoUrl === 'function' && resolveEffectiveLayer4VideoUrl(shot4));
+        const isL3Vid = Boolean(layerPower[3] && typeof videoPlayback !== 'undefined' && videoPlayback.program && videoPlayback.program.isPlaying && document.getElementById('rack-row-3'));
+        if (!isL4Vid && !isL3Vid) return true;
+      }
+      return false;
+    }
+
+    function syncPadStreamTally(claimOwnership = false, forceSend = false) {
+      if (!canCurrentAccountControlSwitcher()) return;
+      const activeStreaming = (typeof isLiveStreaming !== 'undefined' && Boolean(isLiveStreaming));
+      const isSwitcherVisible = Boolean(document.getElementById('viewWirecast') && !document.getElementById('viewWirecast').classList.contains('hidden'));
+      if (claimOwnership || activeStreaming || (isSwitcherVisible && !remoteStreamTallyOwnerId)) {
+        isLocalStreamTallyOwner = true;
+        remoteStreamTallyOwnerId = null;
+      }
+      // Solo la computadora dueña activa del Switcher/Streaming emite toggle_stream (evita que una PC de Letras con localStorage viejo pelee con la PC de Switcher)
+      const effectiveOwner = activeStreaming || isLocalStreamTallyOwner;
+      if (!effectiveOwner) return;
+
+      const nextState = computeLocalPadOnStream();
+      if (forceSend || padLiveStream !== nextState) {
+        padLiveStream = nextState;
+        updateCabinPadButtonsUI();
+        if (cabinPadWs && cabinPadWs.readyState === WebSocket.OPEN) {
+          cabinPadWs.send(JSON.stringify({
+            type: 'toggle_stream',
+            churchId: getActiveChurchId(),
+            enabled: padLiveStream,
+            senderId: STUDIO_PAD_CLIENT_ID
+          }));
+        }
+      }
+    }
 
     function drawTelestratorOverlayToFrame(ctx, w, h) {
       if (!cabinPadStrokes || cabinPadStrokes.length === 0) return;
@@ -14906,6 +14944,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
           enabled: padLiveProjector
         }));
       }
+      syncPadStreamTally(false);
     }
 
     function togglePadLiveStream() {
@@ -14950,38 +14989,8 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
             clearTimeout(cabinPadWsReconnectTimer);
             cabinPadWsReconnectTimer = null;
           }
-          // Sincronizar estado actual de stream y sala con el servidor WebSocket
-          try {
-            const isPadOnProgram = Boolean(layerPower[2] && (wirecastState.program[2] === 7 || (shotConfig && shotConfig[2] && shotConfig[2].find(s => s.id === wirecastState.program[2] && s.type === 'telestrator'))));
-            padLiveStream = isPadOnProgram;
-            cabinPadWs.send(JSON.stringify({
-              type: 'toggle_stream',
-              churchId: getActiveChurchId(),
-              enabled: padLiveStream
-            }));
-            cabinPadWs.send(JSON.stringify({
-              type: 'toggle_projector',
-              churchId: getActiveChurchId(),
-              enabled: padLiveProjector
-            }));
-            if (typeof currentItemIndex === 'number' && currentItemIndex >= 0 && typeof currentSlideIndex === 'number' && currentSlideIndex >= 0 && typeof libraryItems !== 'undefined') {
-              const curIt = libraryItems[currentItemIndex];
-              const curSl = curIt ? (curIt.slides || [])[currentSlideIndex] : null;
-              if (curSl) {
-                cabinPadWs.send(JSON.stringify({
-                  type: 'slide_sync',
-                  churchId: getActiveChurchId(),
-                  text: curSl.text || '',
-                  subText: curSl.subText || '',
-                  badge: curSl.badge || (curIt.category === 'biblia' ? 'SAGRADAS ESCRITURAS' : 'ALABANZA'),
-                  songTitle: curIt.title || '',
-                  author: curIt.author || '',
-                  isBible: curIt.category === 'biblia',
-                  isUppercase: Boolean(lyricsStyleConfig && lyricsStyleConfig.isUppercase)
-                }));
-              }
-            }
-          } catch (e) {}
+          // No sobreescribir el estado de Sala, Stream ni Diapositiva al conectar/reconectar:
+          // el servidor envía 'init' con el estado real de la sala para evitar choques entre dos computadoras.
         };
 
         cabinPadWs.onmessage = (ev) => {
@@ -14991,17 +15000,19 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
               cabinPadStrokes = msg.strokes || [];
               cabinPadStrokesVersion++;
               padLiveProjector = Boolean(msg.liveProjector);
-              const isPadOnProgram = Boolean(layerPower[2] && (wirecastState.program[2] === 7 || (shotConfig && shotConfig[2] && shotConfig[2].find(s => s.id === wirecastState.program[2] && s.type === 'telestrator'))));
-              padLiveStream = isPadOnProgram;
+              if (msg.streamOwnerId && msg.streamOwnerId !== STUDIO_PAD_CLIENT_ID) {
+                remoteStreamTallyOwnerId = msg.streamOwnerId;
+                if (!(typeof isLiveStreaming !== 'undefined' && isLiveStreaming)) {
+                  isLocalStreamTallyOwner = false;
+                }
+              }
+              padLiveStream = Boolean(msg.liveStream);
               if (msg.mode) padMode = msg.mode;
               updateCabinPadButtonsUI();
               redrawCabinPadPreview();
-              if (cabinPadWs && cabinPadWs.readyState === WebSocket.OPEN && Boolean(msg.liveStream) !== padLiveStream) {
-                cabinPadWs.send(JSON.stringify({
-                  type: 'toggle_stream',
-                  churchId: getActiveChurchId(),
-                  enabled: padLiveStream
-                }));
+              // Solo si ESTA computadora está transmitiendo en vivo o ya es dueña activa del Switcher, sincronizar su estado real
+              if ((typeof isLiveStreaming !== 'undefined' && isLiveStreaming) || isLocalStreamTallyOwner) {
+                syncPadStreamTally(false, Boolean(msg.liveStream) !== computeLocalPadOnStream());
               }
             } else if (msg.type === 'stroke_start') {
               if (msg.stroke) cabinPadStrokes.push(msg.stroke);
@@ -15030,7 +15041,14 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
             } else if (msg.type === 'toggle_projector') {
               padLiveProjector = Boolean(msg.enabled);
               updateCabinPadButtonsUI();
+              syncPadStreamTally(false);
             } else if (msg.type === 'toggle_stream') {
+              if (msg.senderId && msg.senderId !== STUDIO_PAD_CLIENT_ID) {
+                remoteStreamTallyOwnerId = msg.senderId;
+                if (!(typeof isLiveStreaming !== 'undefined' && isLiveStreaming)) {
+                  isLocalStreamTallyOwner = false;
+                }
+              }
               padLiveStream = Boolean(msg.enabled);
               updateCabinPadButtonsUI();
             }
@@ -15499,40 +15517,12 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
     }
 
     function syncLayer1ToProjector() {
-      const isL1On = Boolean(layerPower[1]);
-      const activeProgShotId = (wirecastState && wirecastState.program) ? wirecastState.program[1] : 1;
-      const shotObj = (shotConfig && shotConfig[1]) ? shotConfig[1].find(s => s.id === activeProgShotId) : null;
-
-      const payload = {
-        type: 'LAYER1_UPDATE',
-        enabled: isL1On,
-        itemType: (shotObj && shotObj.type) || 'logo',
-        logoImageUrl: (shotObj && (shotObj.logoImageUrl || shotObj.imageUrl)) || '',
-        logoCorner: (shotObj && (shotObj.logoCorner || shotObj.corner)) || 'top-right',
-        logoScale: (shotObj && (shotObj.logoScale || shotObj.scale)) || 100,
-        logoOpacity: (shotObj && (shotObj.logoOpacity || shotObj.opacity)) || 85,
-        slateImageUrl: (shotObj && (shotObj.slateImageUrl || shotObj.imageUrl)) || '',
-        slateTitle: (shotObj && shotObj.slateTitle !== undefined) ? shotObj.slateTitle : (shotObj?.title || ''),
-        slateSubtitle: (shotObj && shotObj.slateSubtitle !== undefined) ? shotObj.slateSubtitle : (shotObj?.subtitle || ''),
-        slateShowText: (shotObj && typeof shotObj.slateShowText === 'boolean') ? shotObj.slateShowText : false,
-        churchId: getActiveChurchId()
-      };
-
+      // AISLAMIENTO ESTRICTO STREAMING -> PROYECTOR:
+      // La Capa 1 del Switcher (Logos, Portadas y Telones de Espera) es 100% exclusiva de Streaming.
+      // Nunca debe mostrarse ni enviarse al Proyector de Sala HDMI por ninguna razón.
       try {
-        if (typeof liveChannel !== 'undefined' && liveChannel.postMessage) {
-          liveChannel.postMessage(payload);
-        }
+        localStorage.removeItem('omnicast_layer1_state');
       } catch (e) {}
-
-      try {
-        localStorage.setItem('omnicast_layer1_state', JSON.stringify(payload));
-      } catch (e) {}
-
-      fetch('/api/layer1', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      }).catch(() => {});
     }
 
     function selectLogoCorner(corner) {
@@ -21745,16 +21735,7 @@ Pues resucitaste, Rey`
           lowerThirdConfig.activeSince = Date.now();
         }
         if (layer === 2) {
-          const isPadActive = Boolean(shotId === 7 || (shotConfig && shotConfig[2] && shotConfig[2].find(s => s.id === shotId && s.type === 'telestrator')));
-          padLiveStream = isPadActive && Boolean(layerPower[2]);
-          updateCabinPadButtonsUI();
-          if (cabinPadWs && cabinPadWs.readyState === WebSocket.OPEN) {
-            cabinPadWs.send(JSON.stringify({
-              type: 'toggle_stream',
-              churchId: getActiveChurchId(),
-              enabled: padLiveStream
-            }));
-          }
+          syncPadStreamTally(true);
         }
         updateWirecastRackUI();
         if (typeof renderCompositor === 'function') renderCompositor(true);
@@ -21946,19 +21927,8 @@ Pues resucitaste, Rey`
         wirecastState.preview[2] = outgoing2;
       }
 
-      // Sincronizar estado Tally de la Tableta Púlpito
-      const isPadOnProgram = Boolean(layerPower[2] && (wirecastState.program[2] === 7 || (shotConfig && shotConfig[2] && shotConfig[2].find(s => s.id === wirecastState.program[2] && s.type === 'telestrator'))));
-      if (padLiveStream !== isPadOnProgram) {
-        padLiveStream = isPadOnProgram;
-        updateCabinPadButtonsUI();
-        if (cabinPadWs && cabinPadWs.readyState === WebSocket.OPEN) {
-          cabinPadWs.send(JSON.stringify({
-            type: 'toggle_stream',
-            churchId: getActiveChurchId(),
-            enabled: padLiveStream
-          }));
-        }
-      }
+      // Sincronizar estado Tally de la Tableta Púlpito desde esta consola Switcher
+      syncPadStreamTally(true);
 
       // Al conmutar en el Switcher (CUT / AUTO), pausar cualquier video o imagen de la pestaña Letras
       // para que no cubra la señal de cámaras o videos del Switcher en Producción.
@@ -23419,29 +23389,8 @@ Pues resucitaste, Rey`
       // =======================================================================
       // TELESTRATOR & PREACHER TABLET TALLY SYNC CON CAPA 2 EN PROGRAM
       // =======================================================================
-      if (isProgram) {
-        const isShot7OnProgram = Boolean(layerPower[2] && (state[2] === 7 || (shotConfig && shotConfig[2] && shotConfig[2].find(s => s.id === state[2] && s.type === 'telestrator'))));
-        const isVideoBlockingFullScreen = Boolean(
-          (layerPower[4] && isVideoShot && (effectiveL4VideoUrl || isEmbedActive)) ||
-          (hasLayer3Rack && layerPower[3] && videoPlayback.program.isPlaying)
-        );
-        const isFullScreenPadOnProgram = Boolean(
-          layerPower[2] && state[2] === 1 && padLiveProjector &&
-          lyricsStyleConfig && lyricsStyleConfig.streamLayout === 'fullScreen' &&
-          !isVideoBlockingFullScreen
-        );
-        const isPadOnProgram = isShot7OnProgram || isFullScreenPadOnProgram;
-        if (padLiveStream !== isPadOnProgram) {
-          padLiveStream = isPadOnProgram;
-          updateCabinPadButtonsUI();
-          if (cabinPadWs && cabinPadWs.readyState === WebSocket.OPEN) {
-            cabinPadWs.send(JSON.stringify({
-              type: 'toggle_stream',
-              churchId: getActiveChurchId(),
-              enabled: padLiveStream
-            }));
-          }
-        }
+      if (isProgram && !(options && (options.isTransitionIncoming || options.skipProjectorSync))) {
+        syncPadStreamTally(false);
       }
 
       // =======================================================================
@@ -25753,6 +25702,7 @@ Pues resucitaste, Rey`
         document.getElementById('viewWirecast').classList.remove('hidden');
         document.getElementById('tabBtnWirecast').classList.add('active');
         document.getElementById('tabBtnWirecast').classList.remove('text-slate-400');
+        syncPadStreamTally(true, true);
       } else if (tabName === 'rundown') {
         if (viewRundown) viewRundown.classList.remove('hidden');
         const tabRundown = document.getElementById('tabBtnRundown');

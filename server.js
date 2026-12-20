@@ -4778,6 +4778,7 @@ padWss.on('connection', (ws, request) => {
       mode: state.mode,
       liveProjector: state.liveProjector,
       liveStream: state.liveStream,
+      streamOwnerId: state.streamOwnerId || null,
       lastSlide: state.lastSlide || null
     }));
   } catch (e) {}
@@ -4808,6 +4809,7 @@ padWss.on('connection', (ws, request) => {
         cState.liveProjector = Boolean(data.enabled);
       } else if (data.type === 'toggle_stream') {
         cState.liveStream = Boolean(data.enabled);
+        if (data.senderId) cState.streamOwnerId = data.senderId;
       } else if (data.type === 'slide_sync') {
         cState.lastSlide = data;
       }

@@ -944,104 +944,17 @@
     const projectorLogoImg = document.getElementById('projectorLogoImg');
 
     function updateProjectorLayer1(data) {
-      if (!data) return;
-      const isEnabled = Boolean(data.enabled);
-      const itemType = data.itemType || 'logo';
-
-      // 1. Portada / Telón de Espera
-      if (isEnabled && itemType === 'slate') {
-        if (projectorSlateLayer) {
-          projectorSlateLayer.classList.remove('hidden');
-          // Smooth fade in
-          requestAnimationFrame(() => {
-            projectorSlateLayer.classList.remove('opacity-0');
-            projectorSlateLayer.classList.add('opacity-100');
-          });
-
-          if (projectorSlateImg) {
-            if (data.slateImageUrl) {
-              projectorSlateImg.src = data.slateImageUrl;
-              projectorSlateImg.classList.remove('hidden');
-            } else {
-              projectorSlateImg.src = '';
-              projectorSlateImg.classList.add('hidden');
-            }
-          }
-
-          const showText = data.slateShowText === true;
-          if (projectorSlateTextContainer) {
-            if (showText && (data.slateTitle || data.slateSubtitle)) {
-              projectorSlateTextContainer.classList.remove('hidden');
-              if (projectorSlateTitle) {
-                projectorSlateTitle.textContent = data.slateTitle || '';
-                projectorSlateTitle.classList.toggle('hidden', !data.slateTitle);
-              }
-              if (projectorSlateSubtitle) {
-                projectorSlateSubtitle.textContent = data.slateSubtitle || '';
-                projectorSlateSubtitle.classList.toggle('hidden', !data.slateSubtitle);
-              }
-            } else {
-              projectorSlateTextContainer.classList.add('hidden');
-            }
-          }
-        }
-      } else {
-        if (projectorSlateLayer) {
-          projectorSlateLayer.classList.remove('opacity-100');
-          projectorSlateLayer.classList.add('opacity-0');
-          setTimeout(() => {
-            if (projectorSlateLayer && projectorSlateLayer.classList.contains('opacity-0')) {
-              projectorSlateLayer.classList.add('hidden');
-            }
-          }, 500);
-        }
+      // AISLAMIENTO ESTRICTO: La Capa 1 del Switcher (Logos, Portadas y Telones de Streaming)
+      // nunca debe mostrarse en el Proyector HDMI de Sala por ninguna razón.
+      if (projectorSlateLayer) {
+        projectorSlateLayer.classList.add('hidden', 'opacity-0');
+        projectorSlateLayer.classList.remove('opacity-100');
       }
-
-      // 2. Logo Bug / Marca de Agua
-      if (isEnabled && itemType === 'logo' && data.logoImageUrl) {
-        if (projectorLogoLayer && projectorLogoBox && projectorLogoImg) {
-          projectorLogoLayer.classList.remove('hidden');
-          projectorLogoImg.src = data.logoImageUrl;
-
-          const corner = data.logoCorner || 'top-right';
-          const scale = (data.logoScale || 100) / 100;
-          const opacity = Math.max(0.05, Math.min(1.0, (data.logoOpacity || 85) / 100));
-
-          projectorLogoImg.style.opacity = opacity;
-          projectorLogoImg.style.transform = `scale(${scale})`;
-          projectorLogoImg.style.transformOrigin = corner.replace('-', ' ');
-
-          // Position according to corner
-          projectorLogoBox.className = 'absolute transition-all duration-300';
-          if (corner === 'top-left') {
-            projectorLogoBox.style.top = '40px';
-            projectorLogoBox.style.left = '50px';
-            projectorLogoBox.style.bottom = 'auto';
-            projectorLogoBox.style.right = 'auto';
-          } else if (corner === 'bottom-left') {
-            projectorLogoBox.style.bottom = '40px';
-            projectorLogoBox.style.left = '50px';
-            projectorLogoBox.style.top = 'auto';
-            projectorLogoBox.style.right = 'auto';
-          } else if (corner === 'bottom-right') {
-            projectorLogoBox.style.bottom = '40px';
-            projectorLogoBox.style.right = '50px';
-            projectorLogoBox.style.top = 'auto';
-            projectorLogoBox.style.left = 'auto';
-          } else {
-            // top-right
-            projectorLogoBox.style.top = '40px';
-            projectorLogoBox.style.right = '50px';
-            projectorLogoBox.style.bottom = 'auto';
-            projectorLogoBox.style.left = 'auto';
-          }
-        }
-      } else {
-        if (projectorLogoLayer) {
-          projectorLogoLayer.classList.add('hidden');
-          if (projectorLogoImg) projectorLogoImg.src = '';
-        }
+      if (projectorLogoLayer) {
+        projectorLogoLayer.classList.add('hidden');
+        if (projectorLogoImg) projectorLogoImg.src = '';
       }
+      try { localStorage.removeItem('omnicast_layer1_state'); } catch (e) {}
     }
 
     channel.onmessage = (event) => {
