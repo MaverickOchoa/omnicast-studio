@@ -629,9 +629,13 @@
         }
       }
 
-      // Video Loop Handler
-      if (data.videoLoopUrl && data.videoLoopUrl !== activeVideoLoop) {
-        activeVideoLoop = data.videoLoopUrl;
+      // Video Loop Handler (soporta MP4 subidos y ligas de YouTube convertidas a MP4 proxy)
+      const ytLoopId = data.videoLoopUrl ? extractYouTubeId(data.videoLoopUrl) : null;
+      const effectiveLoopUrl = data.videoLoopUrl
+        ? (ytLoopId ? `/api/proxy/youtube-mp4?id=${encodeURIComponent(ytLoopId)}` : data.videoLoopUrl)
+        : '';
+      if (effectiveLoopUrl && effectiveLoopUrl !== activeVideoLoop) {
+        activeVideoLoop = effectiveLoopUrl;
         videoLoopPlayer.src = activeVideoLoop;
         videoLoopPlayer.muted = true;
         videoLoopPlayer.loop = true;
@@ -643,7 +647,7 @@
         videoLoopPlayer.oncanplay = () => {
           videoLoopPlayer.play().catch(() => {});
         };
-      } else if (!data.videoLoopUrl && activeVideoLoop) {
+      } else if (!effectiveLoopUrl && activeVideoLoop) {
         activeVideoLoop = '';
         videoLoopPlayer.pause();
         videoLoopPlayer.src = '';

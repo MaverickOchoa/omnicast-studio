@@ -746,6 +746,7 @@
             </div>
             <div id="monProyectorBg" class="absolute inset-0 bg-cover bg-center transition-all duration-700" 
                  style="background: linear-gradient(135deg, #09081a 0%, #1e103a 50%, #7c3aed 100%);">
+              <canvas id="monProyectorLoopCanvas" width="320" height="180" class="absolute inset-0 w-full h-full object-cover hidden"></canvas>
             </div>
             <div id="monProyectorDimmer" class="absolute inset-0 bg-black/40"></div>
             <span id="monProyectorText" class="relative z-10 text-white font-bold text-xs leading-snug drop-shadow-md">
@@ -3860,6 +3861,7 @@ Te adoraré, te adoraré..."
   <video id="previewMediaVideo" crossorigin="anonymous" muted playsinline preload="auto" style="position: fixed; bottom: 2px; right: 198px; width: 12px; height: 12px; opacity: 0.02; pointer-events: none; z-index: 1;"></video>
   <video id="wirecastProgramVideo" crossorigin="anonymous" playsinline preload="auto" style="position: fixed; bottom: 2px; right: 212px; width: 12px; height: 12px; opacity: 0.02; pointer-events: none; z-index: 1;"></video>
   <video id="wirecastPreviewVideo" crossorigin="anonymous" muted playsinline preload="auto" style="position: fixed; bottom: 2px; right: 226px; width: 12px; height: 12px; opacity: 0.02; pointer-events: none; z-index: 1;"></video>
+  <video id="lyricsLoopBgVideo" crossorigin="anonymous" muted loop playsinline preload="auto" style="position: fixed; bottom: 2px; right: 258px; width: 12px; height: 12px; opacity: 0.02; pointer-events: none; z-index: 1;"></video>
   <audio id="layer5AudioPlayer" crossorigin="anonymous" loop playsinline preload="auto" style="display: none;"></audio>
   <!-- Lienzo Maestro Desacoplado de Transmisión (Estilo Restream Studio: en raíz de body, permanentemente activo y en viewport para que el renderizado de GPU y WebWorker nunca se congelen al cambiar de pestaña) -->
   <canvas id="masterStreamCompositorCanvas" width="960" height="540" style="position: fixed; bottom: 2px; right: 240px; width: 16px; height: 9px; opacity: 0.02; pointer-events: none; z-index: 1;"></canvas>
@@ -5040,15 +5042,19 @@ Te adoraré, te adoraré..."
               </button>
             </div>
 
-            <!-- Video Loop Custom URL Input -->
-            <div class="pt-2 border-t border-slate-800 space-y-1.5">
+            <!-- Video Loop Custom URL & Uploaded Gallery Selector -->
+            <div class="pt-2 border-t border-slate-800 space-y-2">
               <label class="text-[11px] font-bold text-slate-300 flex items-center justify-between">
-                <span>Video Loop de Fondo (.mp4 / WebM):</span>
+                <span>🎬 Video Loop de Fondo (Videos Subidos / .MP4):</span>
                 <button type="button" onclick="clearVideoLoopUrl()" class="text-[10px] text-rose-400 hover:underline">Quitar video</button>
               </label>
+              <select id="selectUploadedVideoLoop" onchange="applyUploadedVideoLoopFromModal(this.value)"
+                      class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-sky-300 font-semibold outline-none focus:border-purple-500">
+                <option value="">-- Elegir un video subido de tu galería como fondo en bucle --</option>
+              </select>
               <div class="flex items-center gap-2">
-                <input type="text" id="lyricsVideoLoopInput" placeholder="URL directa de video o deja vacío para Motion Loop..." class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 outline-none focus:border-purple-500 font-mono">
-                <button type="button" onclick="testVideoLoopUrl()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">Probar</button>
+                <input type="text" id="lyricsVideoLoopInput" placeholder="O pega URL directa de video (.mp4 / YouTube)..." class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 outline-none focus:border-purple-500 font-mono">
+                <button type="button" onclick="testVideoLoopUrl()" class="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition">Aplicar Loop</button>
               </div>
             </div>
 
@@ -7406,6 +7412,8 @@ Te adoraré, te adoraré..."
       const inpVideo = document.getElementById('lyricsVideoLoopInput');
       if (inpVideo) inpVideo.value = lyricsStyleConfig.videoLoopUrl || '';
 
+      populateUploadedVideoLoopsSelect();
+
       const sliderDim = document.getElementById('sliderDimmer');
       if (sliderDim) sliderDim.value = lyricsStyleConfig.overlayDimmer;
       const lblDim = document.getElementById('labelDimmerVal');
@@ -7574,20 +7582,62 @@ Te adoraré, te adoraré..."
       updateLyricsPreviewBox();
     }
 
+    function populateUploadedVideoLoopsSelect() {
+      const sel = document.getElementById('selectUploadedVideoLoop');
+      if (!sel) return;
+      const curUrl = (lyricsStyleConfig.videoLoopUrl || (lyricsStyleConfig.customMediaType === 'video' ? lyricsStyleConfig.customMediaUrl : '') || '').trim();
+      sel.innerHTML = '<option value="">-- Elegir un video subido de tu galería como fondo en bucle --</option>';
+      const vids = (libraryItems || []).filter(it => {
+        if (!it) return false;
+        const isImg = Boolean(it.isImage || (it.imageUrl && !it.videoUrl));
+        const isVid = !isImg && (it.category === 'medios' || Boolean(it.isVideo) || Boolean(it.videoUrl));
+        return isVid && Boolean(it.videoUrl) && (typeof isItemVisibleForCurrentTenant !== 'function' || isItemVisibleForCurrentTenant(it));
+      });
+      vids.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.videoUrl;
+        opt.dataset.title = v.title || 'Video Loop';
+        opt.textContent = `🎬 ${v.title || 'Video'}${v.durationFormatted ? ' (' + v.durationFormatted + ')' : ''}`;
+        if (curUrl && v.videoUrl === curUrl) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    function applyUploadedVideoLoopFromModal(videoUrl) {
+      if (!videoUrl) return;
+      const sel = document.getElementById('selectUploadedVideoLoop');
+      const opt = sel && sel.selectedOptions && sel.selectedOptions[0];
+      const title = (opt && opt.dataset && opt.dataset.title) ? opt.dataset.title : 'Video Loop';
+      useVideoAsLyricsBackground(videoUrl, title);
+    }
+
     function testVideoLoopUrl() {
       const inp = document.getElementById('lyricsVideoLoopInput');
-      if (inp) {
-        lyricsStyleConfig.videoLoopUrl = inp.value.trim();
-        showNotification('🎬 Video loop asignado a la salida de pantalla', 'info');
-        updateLyricsPreviewBox();
+      if (inp && inp.value.trim()) {
+        useVideoAsLyricsBackground(inp.value.trim(), 'Video Loop');
+      } else {
+        showNotification('⚠️ Selecciona un video de tu galería o pega una URL válida', 'error');
       }
     }
 
     function clearVideoLoopUrl() {
       const inp = document.getElementById('lyricsVideoLoopInput');
       if (inp) inp.value = '';
+      const sel = document.getElementById('selectUploadedVideoLoop');
+      if (sel) sel.value = '';
       lyricsStyleConfig.videoLoopUrl = '';
-      showNotification('Fondo de video restablecido a Motion Loop procedural', 'info');
+      if (lyricsStyleConfig.customMediaType === 'video') {
+        lyricsStyleConfig.customMediaUrl = '';
+        lyricsStyleConfig.customMediaType = '';
+        lyricsStyleConfig.customMediaName = '';
+        setTheme('purple');
+      } else {
+        saveLyricsStyleConfig();
+        broadcastSlide();
+      }
+      showNotification('Fondo de video quitado; restablecido a Motion Loop', 'info');
+      updateCustomLoopUI();
+      updateMotionLoopCardsUI();
       updateLyricsPreviewBox();
     }
 
@@ -12489,6 +12539,8 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
           (item.scope && (item.scope.includes('NACIONAL') || item.scope.includes('OFICIAL') || item.scope.includes('RED') || item.scope.includes('GLOBAL') || item.scope.includes('MASTER') || item.scope.includes('🏢') || item.scope.includes('👑'))) ||
           item.targetOrgId
         );
+        const safeVidUrlArg = String(item.videoUrl || '').replace(/'/g, "\\'");
+        const safeVidTitleArg = String(item.title || 'Video Loop').replace(/'/g, "\\'");
         const card = document.createElement('div');
         card.className = `p-3 rounded-xl border flex flex-col justify-between gap-3 transition ${
           inService ? 'bg-slate-900/90 border-emerald-500/40 shadow-sm' : 'bg-slate-950/80 border-slate-800 hover:border-slate-700'
@@ -12507,11 +12559,19 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
             </span>
           </div>
 
-          <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
-            <button onclick="addToService('${item.id}', true); closeMediaCatalogModal();" class="text-[10.5px] text-slate-400 hover:text-sky-300 flex items-center gap-1 transition" title="Seleccionar y reproducir en Capa 3">
-              <i data-lucide="play" class="w-3 h-3 text-sky-400"></i>
-              <span>Lanzar Capa 3</span>
-            </button>
+          <div class="flex items-center justify-between gap-1.5 pt-2 border-t border-slate-800/80 flex-wrap">
+            <div class="flex items-center gap-1.5">
+              <button onclick="addToService('${item.id}', true); closeMediaCatalogModal();" class="text-[10.5px] text-slate-400 hover:text-sky-300 flex items-center gap-1 transition" title="Seleccionar y reproducir video completo">
+                <i data-lucide="play" class="w-3 h-3 text-sky-400"></i>
+                <span>Proyectar</span>
+              </button>
+              ${item.videoUrl ? `
+                <button type="button" onclick="useVideoAsLyricsBackground('${safeVidUrlArg}', '${safeVidTitleArg}'); closeMediaCatalogModal();" class="px-2 py-0.5 rounded bg-purple-950/60 hover:bg-purple-800/70 text-purple-200 text-[10px] font-bold border border-purple-500/40 flex items-center gap-1 transition active:scale-95" title="Usar este video en bucle silencioso detrás de las letras y versículos">
+                  <i data-lucide="repeat" class="w-3 h-3 text-purple-300"></i>
+                  <span>Fondo Loop</span>
+                </button>
+              ` : ''}
+            </div>
             <div class="flex items-center gap-1.5">
               ${inService ? `
                 <span class="text-[10px] font-bold text-emerald-400 flex items-center gap-1 mr-1">
@@ -13089,6 +13149,36 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       showToast(`🎨 "${title}" aplicada como fondo para Letras`, '✓');
     }
 
+    function useVideoAsLyricsBackground(videoUrl, title = 'Video Loop') {
+      if (!videoUrl) return;
+      const cleanUrl = String(videoUrl).trim();
+      if (!cleanUrl) return;
+      // Si había un video en primer plano proyectándose en Letras, detenerlo para que luzca como fondo detrás de los cantos/versículos
+      if (studioVideoIntendedPlay) {
+        studioVideoIntendedPlay = false;
+        const progVid = document.getElementById('programMediaVideo');
+        if (progVid && !progVid.paused) progVid.pause();
+        if (typeof sendProjectorVideoCommand === 'function') {
+          sendProjectorVideoCommand({ action: 'stop' });
+        }
+      }
+      lyricsStyleConfig.customMediaUrl = cleanUrl;
+      lyricsStyleConfig.customMediaType = 'video';
+      lyricsStyleConfig.customMediaName = title || 'Video Loop';
+      lyricsStyleConfig.videoLoopUrl = cleanUrl;
+      themesPalette.custom.css = 'linear-gradient(135deg, #090d16 0%, #1e1b4b 100%)';
+      const inpVideo = document.getElementById('lyricsVideoLoopInput');
+      if (inpVideo) inpVideo.value = cleanUrl;
+      populateUploadedVideoLoopsSelect();
+      setTheme('custom');
+      saveLyricsStyleConfig();
+      updateCustomLoopUI();
+      updateMotionLoopCardsUI();
+      updateLyricsPreviewBox();
+      if (typeof renderCompositor === 'function') renderCompositor(true);
+      showToast(`🎬 "${title}" aplicado como Fondo Video Loop para Letras`, '✓');
+    }
+
     function renderCatalogImages() {
       const grid = document.getElementById('catalogImagesGrid');
       const badge = document.getElementById('catalogImagesCountBadge');
@@ -13267,24 +13357,32 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       vidEl.muted = muted;
 
       const isNewSource = (vidEl.getAttribute('data-src') !== url && vidEl.getAttribute('data-raw-src') !== rawUrl);
+      const hasExplicitStart = (typeof options.startTime === 'number' && options.startTime >= 0);
       if (isNewSource) {
         vidEl.src = url;
         vidEl.setAttribute('data-src', url);
         vidEl.setAttribute('data-raw-src', rawUrl);
         vidEl._lastPlayAttemptTs = 0;
         vidEl.oncanplay = null;
-        if (typeof options.startTime === 'number' && options.startTime > 0) {
+        if (hasExplicitStart) {
           const targetT = options.startTime;
           vidEl.addEventListener('loadedmetadata', () => {
             try { vidEl.currentTime = targetT; } catch (e) {}
           }, { once: true });
         }
-      } else if (typeof options.startTime === 'number' && options.startTime > 0 && vidEl.readyState >= 1) {
-        try { vidEl.currentTime = options.startTime; } catch (e) {}
+      } else if (hasExplicitStart) {
+        if (vidEl.readyState >= 1) {
+          try { vidEl.currentTime = options.startTime; } catch (e) {}
+        } else {
+          const targetT = options.startTime;
+          vidEl.addEventListener('loadedmetadata', () => {
+            try { vidEl.currentTime = targetT; } catch (e) {}
+          }, { once: true });
+        }
       }
 
       const now = performance.now();
-      if (!isNewSource && vidEl._lastPlayAttemptTs && (now - vidEl._lastPlayAttemptTs < 750) && !vidEl.paused) {
+      if (!isNewSource && !hasExplicitStart && vidEl._lastPlayAttemptTs && (now - vidEl._lastPlayAttemptTs < 750) && !vidEl.paused) {
         return;
       }
       vidEl._lastPlayAttemptTs = now;
@@ -13711,7 +13809,14 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
               </button>
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" onclick="useVideoAsLyricsBackground('${String(item.videoUrl || '').replace(/'/g, "\\'")}', '${String(item.title || 'Video Loop').replace(/'/g, "\\'")}')"
+                      title="Usar este video en bucle silencioso como fondo detrás de Letras y Versículos"
+                      class="px-3 py-2 rounded-xl bg-purple-950/70 hover:bg-purple-800/80 text-purple-200 text-xs font-bold border border-purple-500/40 flex items-center gap-1.5 transition active:scale-95">
+                <i data-lucide="repeat" class="w-4 h-4 text-purple-300"></i>
+                <span>Usar como Fondo Loop</span>
+              </button>
+
               <!-- Silenciar / Audio -->
               <button id="cardBtnMute" onclick="toggleActiveVideoMute(event)" title="Silenciar / Activar audio"
                       class="w-10 h-10 rounded-xl ${activeVideoMuted ? 'bg-rose-950/60 text-rose-300 border border-rose-800' : 'bg-slate-800 text-emerald-300 border border-slate-700 hover:bg-slate-700'} flex items-center justify-center border transition active:scale-95">
@@ -14062,6 +14167,10 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
           ? lyricsStyleConfig.customMediaUrl 
           : (((currentTheme === 'custom' || currentTheme === 'emerald') && lyricsStyleConfig.customMediaType === 'image') ? (lyricsStyleConfig.customMediaUrl || '') : ''));
 
+      const activeVideoLoopBg = (!isImage && !isVideo && (currentTheme === 'custom' || currentTheme === 'emerald') && (lyricsStyleConfig.videoLoopUrl || (lyricsStyleConfig.customMediaType === 'video' ? lyricsStyleConfig.customMediaUrl : '')))
+        ? normalizePlayableVideoUrl(lyricsStyleConfig.videoLoopUrl || lyricsStyleConfig.customMediaUrl)
+        : '';
+
       const payload = {
         isClear: isClear,
         text: (isClear || isImageOnly) ? '' : slide.text,
@@ -14098,7 +14207,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         textShadow: lyricsStyleConfig.textShadow,
         overlayDarkness: isImageOnly ? 0 : ((lyricsStyleConfig.overlayDimmer || 40) / 100),
         backgroundBlur: isImageOnly ? 0 : (lyricsStyleConfig.backgroundBlur || 0),
-        videoLoopUrl: lyricsStyleConfig.videoLoopUrl || '',
+        videoLoopUrl: activeVideoLoopBg,
         customBgUrl: activeCustomBg,
         campusName: resolvedCampusName,
         timestamp: Date.now()
@@ -14245,14 +14354,33 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         lyricsStyleConfig.motionLoop = theme;
         changed = true;
       }
-      // customBgUrl en ítems de imagen es la propia imagen proyectada, no el fondo de letras
-      if (!payload.isImage && !payload.isVideo && payload.customBgUrl && payload.customBgUrl !== lyricsStyleConfig.customMediaUrl) {
-        lyricsStyleConfig.customMediaUrl = payload.customBgUrl;
-        lyricsStyleConfig.customMediaType = 'image';
-        lyricsStyleConfig.videoLoopUrl = '';
-        themesPalette.custom.css = `url("${payload.customBgUrl}") center / cover no-repeat`;
-        if (typeof getCachedCompositorImage === 'function') getCachedCompositorImage(payload.customBgUrl);
-        changed = true;
+      // customBgUrl / videoLoopUrl en ítems de imagen o video son el elemento proyectado, no el fondo de letras
+      if (!payload.isImage && !payload.isVideo) {
+        if (payload.videoLoopUrl) {
+          if (payload.videoLoopUrl !== lyricsStyleConfig.videoLoopUrl || lyricsStyleConfig.customMediaType !== 'video') {
+            lyricsStyleConfig.videoLoopUrl = payload.videoLoopUrl;
+            lyricsStyleConfig.customMediaUrl = payload.videoLoopUrl;
+            lyricsStyleConfig.customMediaType = 'video';
+            themesPalette.custom.css = 'linear-gradient(135deg, #090d16 0%, #1e1b4b 100%)';
+            changed = true;
+          }
+        } else {
+          if (lyricsStyleConfig.videoLoopUrl) {
+            lyricsStyleConfig.videoLoopUrl = '';
+            if (lyricsStyleConfig.customMediaType === 'video' && !payload.customBgUrl) {
+              lyricsStyleConfig.customMediaType = '';
+            }
+            changed = true;
+          }
+          if (payload.customBgUrl && (payload.customBgUrl !== lyricsStyleConfig.customMediaUrl || lyricsStyleConfig.customMediaType !== 'image')) {
+            lyricsStyleConfig.customMediaUrl = payload.customBgUrl;
+            lyricsStyleConfig.customMediaType = 'image';
+            lyricsStyleConfig.videoLoopUrl = '';
+            themesPalette.custom.css = `url("${payload.customBgUrl}") center / cover no-repeat`;
+            if (typeof getCachedCompositorImage === 'function') getCachedCompositorImage(payload.customBgUrl);
+            changed = true;
+          }
+        }
       }
       if (!payload.isImageOnly && typeof payload.overlayDarkness === 'number') {
         const dim = Math.round(payload.overlayDarkness * 100);
@@ -15421,6 +15549,50 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       const dh = ih * scale;
       ctx.drawImage(imgEl, (canvasW - dw) / 2, (canvasH - dh) / 2, dw, dh);
       return true;
+    }
+
+    function drawVideoAspectCover(ctx, vidEl, canvasW, canvasH) {
+      const vw = vidEl && vidEl.videoWidth || 0;
+      const vh = vidEl && vidEl.videoHeight || 0;
+      if (vw <= 0 || vh <= 0) return false;
+      const scale = Math.max(canvasW / vw, canvasH / vh);
+      const dw = vw * scale;
+      const dh = vh * scale;
+      ctx.drawImage(vidEl, (canvasW - dw) / 2, (canvasH - dh) / 2, dw, dh);
+      return true;
+    }
+
+    // Decodificador silencioso en bucle para Fondos de Video en Letras (Streaming Full Screen + Mini-Monitor)
+    function getReadyLyricsVideoLoopElement() {
+      const vid = document.getElementById('lyricsLoopBgVideo');
+      if (!vid) return null;
+      const isCustomTheme = (currentTheme === 'custom' || currentTheme === 'emerald');
+      const rawLoopUrl = isCustomTheme
+        ? ((lyricsStyleConfig.videoLoopUrl || (lyricsStyleConfig.customMediaType === 'video' ? lyricsStyleConfig.customMediaUrl : '') || '').trim())
+        : '';
+      const playableLoopUrl = rawLoopUrl ? normalizePlayableVideoUrl(rawLoopUrl) : '';
+      if (!playableLoopUrl) {
+        if (!vid.paused) vid.pause();
+        return null;
+      }
+      if (vid.getAttribute('data-src') !== playableLoopUrl) {
+        vid.src = playableLoopUrl;
+        vid.setAttribute('data-src', playableLoopUrl);
+        vid.muted = true;
+        vid.loop = true;
+        vid.play().catch(() => {});
+      } else {
+        vid.muted = true;
+        vid.loop = true;
+        if (vid.paused) {
+          const now = performance.now();
+          if (!vid._lastLoopPlayTs || (now - vid._lastLoopPlayTs > 1200)) {
+            vid._lastLoopPlayTs = now;
+            vid.play().catch(() => {});
+          }
+        }
+      }
+      return (vid.readyState >= 2 && vid.videoWidth > 0) ? vid : null;
     }
 
     async function handleLayer1ImageUpload(inputEl, type) {
@@ -21844,7 +22016,8 @@ Pues resucitaste, Rey`
           if (isVid && effUrl && !isEmbed) {
             playMediaVideoElement(wProg, effUrl, {
               loop: true,
-              muted: Boolean(activeVideoMuted)
+              muted: Boolean(activeVideoMuted),
+              startTime: 0
             });
           } else if (!wProg.paused) {
             wProg.pause();
@@ -21954,16 +22127,29 @@ Pues resucitaste, Rey`
         }
       }
 
+      const incoming4Changed = (outgoing4 !== wirecastState.program[4]);
       const wProg = document.getElementById('wirecastProgramVideo');
       if (wProg) {
         const effProgUrl = isProg4Vid ? resolveEffectiveLayer4VideoUrl(progShot4Obj) : '';
         const isEmbedProg = (isProg4Vid && effProgUrl) ? Boolean(getLayer4EmbedUrl(effProgUrl, Boolean(activeVideoMuted))) : false;
         if (isProg4Vid && effProgUrl && !isEmbedProg) {
-          playMediaVideoElement(wProg, effProgUrl, {
+          const justPrestartedAtZero = Boolean(
+            wProg._prestartedAtZeroTs &&
+            (performance.now() - wProg._prestartedAtZeroTs < 2500) &&
+            wProg._prestartedUrl === effProgUrl
+          );
+          wProg._prestartedAtZeroTs = 0;
+          const progOpts = {
             loop: true,
             muted: Boolean(activeVideoMuted)
-          });
+          };
+          // Al mandar un video de Preview a Producción (CUT), siempre arrancar desde 00:00
+          if (incoming4Changed && !justPrestartedAtZero) {
+            progOpts.startTime = 0;
+          }
+          playMediaVideoElement(wProg, effProgUrl, progOpts);
         } else if (!wProg.paused) {
+          wProg._prestartedAtZeroTs = 0;
           wProg.pause();
         }
       }
@@ -22071,15 +22257,26 @@ Pues resucitaste, Rey`
       const effOutgoingUrl = isOutgoingVid ? resolveEffectiveLayer4VideoUrl(outgoingShot4) : '';
       const isIncomingVid = Boolean(incomingShot4 && (incomingShot4.type === 'video' || (incomingShot4.videoUrl && incomingShot4.videoUrl.trim() !== '')));
       const effPrevUrl = isIncomingVid ? resolveEffectiveLayer4VideoUrl(incomingShot4) : '';
+      if (effPrevUrl && effPrevUrl !== effOutgoingUrl) {
+        const wPrevReset = document.getElementById('wirecastPreviewVideo');
+        if (wPrevReset && wPrevReset.readyState >= 1) {
+          try { wPrevReset.currentTime = 0; } catch (e) {}
+        }
+      }
       if (effPrevUrl && !effOutgoingUrl) {
         const wProg = document.getElementById('wirecastProgramVideo');
         const wPrev = document.getElementById('wirecastPreviewVideo');
+        // Reiniciar desde 00:00 al enviar de Preview a Producción mediante AUTO / MIX
+        if (wPrev && wPrev.readyState >= 1) {
+          try { wPrev.currentTime = 0; } catch (e) {}
+        }
         if (wProg) {
-          const syncTime = (wPrev && wPrev.getAttribute('data-src') === effPrevUrl && wPrev.readyState >= 1) ? (wPrev.currentTime || 0) : 0;
+          wProg._prestartedAtZeroTs = performance.now();
+          wProg._prestartedUrl = effPrevUrl;
           playMediaVideoElement(wProg, effPrevUrl, {
             loop: true,
             muted: Boolean(activeVideoMuted),
-            startTime: syncTime
+            startTime: 0
           });
         }
       }
@@ -22982,12 +23179,21 @@ Pues resucitaste, Rey`
                 fGrad.addColorStop(0.5, fullBgStops[1]);
                 fGrad.addColorStop(1, fullBgStops[2]);
 
-                // Dibujar fondo de Letras en Streaming (Imagen personalizada o gradiente activo de tema)
+                // Dibujar fondo de Letras en Streaming (Video Loop, Imagen personalizada o gradiente activo de tema)
                 let drawnCustomBg = false;
                 const activeMediaUrl = (lyricsStyleConfig.customMediaUrl || '').trim();
-                const isCustomImageActive = (currentTheme === 'custom' || currentTheme === 'emerald') && activeMediaUrl && lyricsStyleConfig.customMediaType !== 'video';
-                
-                if (isCustomImageActive) {
+                const loopBgVid = (typeof getReadyLyricsVideoLoopElement === 'function') ? getReadyLyricsVideoLoopElement() : null;
+                const isCustomImageActive = !loopBgVid && (currentTheme === 'custom' || currentTheme === 'emerald') && activeMediaUrl && lyricsStyleConfig.customMediaType !== 'video';
+
+                if (loopBgVid) {
+                  try {
+                    drawVideoAspectCover(ctx, loopBgVid, w, h);
+                    const dimmer = (lyricsStyleConfig.overlayDimmer !== undefined ? lyricsStyleConfig.overlayDimmer : 40) / 100;
+                    ctx.fillStyle = `rgba(0, 0, 0, ${dimmer})`;
+                    ctx.fillRect(0, 0, w, h);
+                    drawnCustomBg = true;
+                  } catch (e) {}
+                } else if (isCustomImageActive) {
                   const imgObj = (typeof getCachedCompositorImage === 'function') ? getCachedCompositorImage(activeMediaUrl) : null;
                   if (imgObj) {
                     try {
@@ -23313,11 +23519,20 @@ Pues resucitaste, Rey`
                 try { drawImageAspectContain(ctx, padImgObj, w, h, '#000000'); } catch (e) {}
               }
             } else if (slide && !isLiveTextCleared) {
-              // Dibujar fondo activo (imagen personalizada o gradiente de tema)
+              // Dibujar fondo activo (Video Loop, imagen personalizada o gradiente de tema)
               let drawnPadCustomBg = false;
+              const padLoopBgVid = (typeof getReadyLyricsVideoLoopElement === 'function') ? getReadyLyricsVideoLoopElement() : null;
               const padCustomUrl = (lyricsStyleConfig && lyricsStyleConfig.customMediaUrl || '').trim();
-              const isPadCustomBg = (currentTheme === 'custom' || currentTheme === 'emerald') && padCustomUrl && (!lyricsStyleConfig || lyricsStyleConfig.customMediaType !== 'video');
-              if (isPadCustomBg) {
+              const isPadCustomBg = !padLoopBgVid && (currentTheme === 'custom' || currentTheme === 'emerald') && padCustomUrl && (!lyricsStyleConfig || lyricsStyleConfig.customMediaType !== 'video');
+              if (padLoopBgVid) {
+                try {
+                  drawVideoAspectCover(ctx, padLoopBgVid, w, h);
+                  const dimmer = (lyricsStyleConfig.overlayDimmer !== undefined ? lyricsStyleConfig.overlayDimmer : 40) / 100;
+                  ctx.fillStyle = `rgba(0, 0, 0, ${dimmer})`;
+                  ctx.fillRect(0, 0, w, h);
+                  drawnPadCustomBg = true;
+                } catch (e) {}
+              } else if (isPadCustomBg) {
                 const bgImgObj = (typeof getCachedCompositorImage === 'function') ? getCachedCompositorImage(padCustomUrl) : null;
                 if (bgImgObj) {
                   try {
@@ -23684,7 +23899,7 @@ Pues resucitaste, Rey`
           }
         }
 
-        // Mirror masterProgramCanvas to Letras Stream Monitor if Letras tab is visible
+        // Mirror masterProgramCanvas to Letras Stream Monitor (& Video Loop Bg to Projector Mini-Monitor) if Letras tab is visible
         const isLetrasTabVisible = document.getElementById('viewLetras') && !document.getElementById('viewLetras').classList.contains('hidden');
         if (isLetrasTabVisible && !document.hidden) {
           const msCanvas = document.getElementById('monStreamVideoCanvas');
@@ -23693,6 +23908,19 @@ Pues resucitaste, Rey`
             const msCtx = msCanvas.getContext('2d');
             if (msCtx) {
               msCtx.drawImage(masterProgramCanvas, 0, 0, msCanvas.width, msCanvas.height);
+            }
+          }
+          const mpLoopCanvas = document.getElementById('monProyectorLoopCanvas');
+          if (mpLoopCanvas) {
+            const curItem = (typeof libraryItems !== 'undefined' && currentItemIndex >= 0) ? libraryItems[currentItemIndex] : null;
+            const isCurImgOrVid = Boolean(curItem && (curItem.isImage || curItem.imageUrl || curItem.isVideo || curItem.videoUrl || curItem.category === 'medios'));
+            const loopVid = (!isCurImgOrVid && typeof getReadyLyricsVideoLoopElement === 'function') ? getReadyLyricsVideoLoopElement() : null;
+            if (loopVid) {
+              if (mpLoopCanvas.classList.contains('hidden')) mpLoopCanvas.classList.remove('hidden');
+              const mpLoopCtx = mpLoopCanvas.getContext('2d');
+              if (mpLoopCtx) drawVideoAspectCover(mpLoopCtx, loopVid, mpLoopCanvas.width, mpLoopCanvas.height);
+            } else if (!mpLoopCanvas.classList.contains('hidden')) {
+              mpLoopCanvas.classList.add('hidden');
             }
           }
         }
