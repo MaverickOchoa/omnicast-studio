@@ -362,9 +362,12 @@ function savePersistentDatabase() {
 loadPersistentDatabase();
 
 // =========================================================================
-// REINA-VALERA 1960 OFFICIAL CANONICAL BIBLE ENGINE (66 BOOKS)
+// =========================================================================
+// REINA-VALERA 1960 & REINA-VALERA 1909 (ANTIGUA) CANONICAL BIBLE ENGINE (66 BOOKS)
 // =========================================================================
 let bibleRvr1960 = null;
+let bibleRva1909 = null;
+
 const BIBLE_CANDIDATES = [
   path.join(__dirname, 'assets', 'bible_rvr1960.json'),
   path.join(DATA_DIR, 'bible_rvr1960.json'),
@@ -378,6 +381,29 @@ try {
   }
 } catch (e) {
   console.warn('[OmniCast Bible] Warning loading bible_rvr1960.json:', e.message);
+}
+
+const BIBLE_1909_CANDIDATES = [
+  path.join(__dirname, 'assets', 'bible_rva1909.json'),
+  path.join(DATA_DIR, 'bible_rva1909.json'),
+  path.join(BUNDLED_DATA_DIR, 'bible_rva1909.json')
+];
+const BIBLE_1909_FILE = BIBLE_1909_CANDIDATES.find(p => fs.existsSync(p)) || BIBLE_1909_CANDIDATES[0];
+try {
+  if (fs.existsSync(BIBLE_1909_FILE)) {
+    bibleRva1909 = JSON.parse(fs.readFileSync(BIBLE_1909_FILE, 'utf8'));
+    console.log(`  📜 Base Bíblica RVA1909 (Antigua) cargada (${path.basename(path.dirname(BIBLE_1909_FILE))}): ${Object.keys(bibleRva1909).length} libros listos`);
+  }
+} catch (e) {
+  console.warn('[OmniCast Bible] Warning loading bible_rva1909.json:', e.message);
+}
+
+function resolveServerBibleDataset(rawVer) {
+  const v = String(rawVer || 'rvr1960').toLowerCase().trim();
+  if (v === 'rva1909' || v === 'rv1909' || v === '1909' || v.includes('antigua')) {
+    return { key: 'rva1909', label: 'Reina-Valera 1909', db: bibleRva1909 || bibleRvr1960 };
+  }
+  return { key: 'rvr1960', label: 'Reina-Valera 1960', db: bibleRvr1960 };
 }
 
 const BIBLE_BOOK_ALIASES = {
@@ -484,6 +510,83 @@ function parseBibleCitation(query) {
   }
   return { bookKey, chapter, startVerse, endVerse };
 }
+
+// Auto-reparación en arranque: actualiza capítulos/versículos guardados previamente como "Reina-Valera 1909"
+// que tenían texto de 1960 para que contengan el texto auténtico de la Versión Antigua 1909 (y limpia '/n' residuales).
+(function repairSavedBibleItemsOnBoot() {
+  try {
+    if (!persistentDb || !Array.isArray(persistentDb.libraryItems)) return;
+    let changed = false;
+    persistentDb.libraryItems.forEach(item => {
+      if (!item || item.category !== 'biblia' || !Array.isArray(item.slides)) return;
+
+      // 1. Limpiar posibles '/n' literales en cualquier pasaje guardado
+      item.slides.forEach(sl => {
+        if (sl && typeof sl.text === 'string' && sl.text.includes('/n')) {
+          sl.text = sl.text.replace(/\s*\/n\s*/g, ' ').replace(/\s+/g, ' ').trim();
+          changed = true;
+        }
+      });
+
+      // 2. Si el elemento es Reina-Valera 1909, regenerar sus versículos desde bibleRva1909 real
+      if (bibleRva1909 && String(item.author || '').includes('1909')) {
+        const rawTitle = String(item.title || '')
+          .replace(/\s*\([^)]*\)\s*/g, ' ')
+          .replace(/\bcompleto\b/ig, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        const isFullChap = /\bcompleto\b/i.test(String(item.title || '')) || !rawTitle.includes(':');
+        const parsed = parseBibleCitation(rawTitle);
+        if (parsed && parsed.bookKey && bibleRva1909[parsed.bookKey]) {
+          const chapArr = bibleRva1909[parsed.bookKey][parsed.chapter - 1];
+          const bookName = BIBLE_CANONICAL_NAMES[parsed.bookKey] || parsed.bookKey;
+          if (Array.isArray(chapArr) && chapArr.length > 0) {
+            if (isFullChap) {
+              const newSlides = [
+                { text: '', subText: '', badge: '', isClean: true, label: '⬛ Pantalla Limpia' },
+                ...chapArr.map((vTxt, idx) => ({
+                  text: `"${vTxt}"`,
+                  subText: `${bookName} ${parsed.chapter}:${idx + 1}`,
+                  badge: ''
+                }))
+              ];
+              if (JSON.stringify(item.slides) !== JSON.stringify(newSlides)) {
+                item.slides = newSlides;
+                changed = true;
+              }
+            } else {
+              const s = Math.max(1, parsed.startVerse);
+              const e = Math.min(chapArr.length, parsed.endVerse);
+              const slice = chapArr.slice(s - 1, e);
+              if (slice.length > 0) {
+                const hasBlankFirst = Boolean(item.slides[0] && item.slides[0].isClean);
+                const rebuilt = slice.map((vTxt, idx) => ({
+                  text: `"${vTxt}"`,
+                  subText: `${bookName} ${parsed.chapter}:${s + idx}`,
+                  badge: ''
+                }));
+                const finalSlides = hasBlankFirst
+                  ? [{ text: '', subText: '', badge: '', isClean: true, label: '⬛ Pantalla Limpia' }, ...rebuilt]
+                  : rebuilt;
+                if (JSON.stringify(item.slides) !== JSON.stringify(finalSlides)) {
+                  item.slides = finalSlides;
+                  changed = true;
+                }
+              }
+            }
+          }
+        }
+      }
+    });
+    if (changed) {
+      studioState.libraryItems = persistentDb.libraryItems;
+      savePersistentDatabase();
+      console.log('  📜 Pasajes guardados de Reina-Valera 1909 reparados automáticamente con texto auténtico Versión Antigua.');
+    }
+  } catch (e) {
+    console.warn('[OmniCast Bible Repair] Warning:', e.message);
+  }
+})();
 
 // Global Studio State per Church / Branch (Multi-Sede Signal & Room Isolation)
 const churchStates = new Map();
@@ -1637,20 +1740,28 @@ const requestHandler = (req, res) => {
   // CANONICAL BIBLE RVR1960 API ENDPOINTS
   // =========================================================================
 
-  // Endpoint: Raw Bible JSON dataset
+  // Endpoint: Raw Bible JSON datasets (RVR1960 & RVA1909 Antigua)
   if ((parsedUrl === '/data/bible_rvr1960.json' || parsedUrl === '/bible_rvr1960.json') && req.method === 'GET') {
     if (fs.existsSync(BIBLE_FILE)) {
-      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=86400' });
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' });
       fs.createReadStream(BIBLE_FILE).pipe(res);
       return;
     }
   }
+  if ((parsedUrl === '/data/bible_rva1909.json' || parsedUrl === '/bible_rva1909.json') && req.method === 'GET') {
+    if (fs.existsSync(BIBLE_1909_FILE)) {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' });
+      fs.createReadStream(BIBLE_1909_FILE).pipe(res);
+      return;
+    }
+  }
 
-  // Endpoint: Get Complete Bible Chapter
+  // Endpoint: Get Complete Bible Chapter (supports version=rvr1960 | rva1909)
   if (parsedUrl === '/api/bible/chapter' && req.method === 'GET') {
     const fullUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     const rawBook = (fullUrl.searchParams.get('book') || 'juan').toLowerCase().trim();
     const chapterNum = parseInt(fullUrl.searchParams.get('chapter') || '1', 10);
+    const { key: verKey, label: verLabel, db: targetBibleDb } = resolveServerBibleDataset(fullUrl.searchParams.get('version'));
     
     let bookKey = BIBLE_BOOK_ALIASES[rawBook] || BIBLE_BOOK_ALIASES[rawBook.replace(/\s+/g, '')];
     if (!bookKey) {
@@ -1660,20 +1771,22 @@ const requestHandler = (req, res) => {
 
     const bookName = BIBLE_CANONICAL_NAMES[bookKey] || bookKey;
     let verses = [];
-    if (bibleRvr1960 && bibleRvr1960[bookKey]) {
-      const chapIdx = Math.max(0, Math.min(bibleRvr1960[bookKey].length - 1, chapterNum - 1));
-      verses = bibleRvr1960[bookKey][chapIdx] || [];
+    if (targetBibleDb && targetBibleDb[bookKey]) {
+      const chapIdx = Math.max(0, Math.min(targetBibleDb[bookKey].length - 1, chapterNum - 1));
+      verses = targetBibleDb[bookKey][chapIdx] || [];
     }
 
     const payload = JSON.stringify({
       success: true,
+      version: verKey,
+      versionLabel: verLabel,
       bookKey,
       bookName,
       chapter: chapterNum,
-      totalChapters: (bibleRvr1960 && bibleRvr1960[bookKey]) ? bibleRvr1960[bookKey].length : 0,
+      totalChapters: (targetBibleDb && targetBibleDb[bookKey]) ? targetBibleDb[bookKey].length : 0,
       verses: verses.map((text, idx) => ({ num: idx + 1, text }))
     });
-    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=86400' });
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' });
     res.end(payload);
     return;
   }
@@ -1682,15 +1795,16 @@ const requestHandler = (req, res) => {
   if (parsedUrl === '/api/bible/verse' && req.method === 'GET') {
     const fullUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     const query = fullUrl.searchParams.get('query') || fullUrl.searchParams.get('q') || 'Juan 3:16';
+    const { key: verKey, label: verLabel, db: targetBibleDb } = resolveServerBibleDataset(fullUrl.searchParams.get('version'));
     
     const parsed = parseBibleCitation(query);
-    if (!parsed || !bibleRvr1960 || !bibleRvr1960[parsed.bookKey]) {
+    if (!parsed || !targetBibleDb || !targetBibleDb[parsed.bookKey]) {
       res.writeHead(404, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ success: false, error: 'Pasaje no encontrado', query }));
       return;
     }
 
-    const chapArr = bibleRvr1960[parsed.bookKey][parsed.chapter - 1];
+    const chapArr = targetBibleDb[parsed.bookKey][parsed.chapter - 1];
     if (!chapArr) {
       res.writeHead(404, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ success: false, error: `El capítulo ${parsed.chapter} no existe en ${parsed.bookKey}`, query }));
@@ -1706,10 +1820,12 @@ const requestHandler = (req, res) => {
     const text = selectedVerses.join(' ');
     const payload = JSON.stringify({
       success: true,
+      version: verKey,
+      versionLabel: verLabel,
       citation: refStr,
       title: refStr.toUpperCase(),
       text,
-      subText: `${refStr} (Reina-Valera 1960)`,
+      subText: `${refStr} (${verLabel})`,
       badge: refStr.toUpperCase(),
       bookKey: parsed.bookKey,
       chapter: parsed.chapter,
@@ -1717,7 +1833,7 @@ const requestHandler = (req, res) => {
       endVerse: end,
       verses: selectedVerses.map((t, i) => ({ num: start + i, text: t }))
     });
-    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=86400' });
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600' });
     res.end(payload);
     return;
   }
