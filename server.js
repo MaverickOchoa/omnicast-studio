@@ -579,7 +579,6 @@ function parseBibleCitation(query) {
       }
     });
     if (changed) {
-      studioState.libraryItems = persistentDb.libraryItems;
       savePersistentDatabase();
       console.log('  📜 Pasajes guardados de Reina-Valera 1909 reparados automáticamente con texto auténtico Versión Antigua.');
     }
