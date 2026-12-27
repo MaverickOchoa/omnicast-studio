@@ -406,6 +406,253 @@ function resolveServerBibleDataset(rawVer) {
   return { key: 'rvr1960', label: 'Reina-Valera 1960', db: bibleRvr1960 };
 }
 
+// =========================================================================
+// STRONG'S CONCORDANCE & LEXICON ENGINE (14,197 HEBREW & GREEK ENTRIES ES)
+// =========================================================================
+const STRONG_DICT_CANDIDATES = [
+  path.join(__dirname, 'assets', 'strong_dictionary_es.json'),
+  path.join(__dirname, 'public', 'strong_dictionary_es.json'),
+  path.join(DATA_DIR, 'strong_dictionary_es.json')
+];
+const STRONG_DICT_FILE = STRONG_DICT_CANDIDATES.find(p => fs.existsSync(p)) || STRONG_DICT_CANDIDATES[0];
+let strongDictMap = null;
+let strongSearchIndex = null;
+
+const STRONG_FEATURED_IDS = [
+  'H7965', 'H2617', 'G5485', 'G26', 'G3056', 'G1411',
+  'G1849', 'H430', 'H3068', 'H7307', 'H1285', 'G4102',
+  'G1515', 'G4991', 'G3341', 'G1577', 'G2842', 'G3875',
+  'G4487', 'H3519', 'G1391', 'H1984', 'H7812', 'G5055'
+];
+
+function normalizeStrongSearchToken(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[ʼʻ'’`\-]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function buildStrongPhoneticKey(normStr) {
+  return String(normStr || '')
+    .replace(/ch/g, 'j')
+    .replace(/kh/g, 'j')
+    .replace(/^h(?=[aeiou])/, 'j')
+    .replace(/ph/g, 'f')
+    .replace(/th/g, 't')
+    .replace(/sh/g, 's')
+    .replace(/y/g, 'i')
+    .replace(/ou/g, 'u')
+    .replace(/ow/g, 'o')
+    .replace(/uw/g, 'u')
+    .replace(/(.)\1+/g, '$1');
+}
+
+function ensureStrongDictionaryLoaded() {
+  if (strongDictMap && strongSearchIndex) return true;
+  try {
+    if (!fs.existsSync(STRONG_DICT_FILE)) return false;
+    strongDictMap = JSON.parse(fs.readFileSync(STRONG_DICT_FILE, 'utf8'));
+    const idx = [];
+    for (const [id, rec] of Object.entries(strongDictMap)) {
+      const lang = id.charAt(0) === 'H' ? 'H' : 'G';
+      const num = parseInt(id.slice(1), 10) || 0;
+      const pron = rec.p || '';
+      const translit = rec.x || '';
+      const def = rec.d || '';
+      const words = Array.isArray(rec.w) ? rec.w : [];
+      const normPron = normalizeStrongSearchToken(pron);
+      const normTrans = normalizeStrongSearchToken(translit);
+      const upsilonPron = normPron.replace(/y/g, 'u');
+      const upsilonTrans = normTrans.replace(/y/g, 'u');
+      const phonPron = buildStrongPhoneticKey(normPron);
+      const phonTrans = buildStrongPhoneticKey(normTrans);
+      const normWords = words.map(w => normalizeStrongSearchToken(w)).filter(Boolean);
+      const normDef = normalizeStrongSearchToken(def);
+      idx.push({
+        id,
+        lang,
+        num,
+        lemma: rec.l || '',
+        pron,
+        translit,
+        def,
+        words,
+        count: Number(rec.c || 0),
+        ref: rec.r || '',
+        normPron,
+        normTrans,
+        upsilonPron,
+        upsilonTrans,
+        phonPron,
+        phonTrans,
+        normWords,
+        normDef
+      });
+    }
+    strongSearchIndex = idx;
+    console.log(`  📜 Léxico Strong ES cargado bajo demanda: ${idx.length} códigos listos`);
+    return true;
+  } catch (e) {
+    console.warn('[OmniCast Strong] Error loading strong_dictionary_es.json:', e.message);
+    return false;
+  }
+}
+
+function serializeStrongEntry(item) {
+  return {
+    id: item.id,
+    lang: item.lang,
+    langLabel: item.lang === 'H' ? 'Hebreo (AT)' : 'Griego (NT)',
+    num: item.num,
+    lemma: item.lemma,
+    pron: item.pron,
+    translit: item.translit,
+    def: item.def,
+    words: item.words,
+    count: item.count,
+    ref: item.ref
+  };
+}
+
+function searchStrongDictionary(rawQuery, langFilter = 'all', limit = 30) {
+  if (!ensureStrongDictionaryLoaded()) return [];
+  const lf = String(langFilter || 'all').toUpperCase();
+  const maxItems = Math.max(1, Math.min(80, parseInt(limit, 10) || 30));
+  const qTrim = String(rawQuery || '').trim();
+
+  if (!qTrim) {
+    const out = [];
+    for (const fid of STRONG_FEATURED_IDS) {
+      if (lf === 'H' && !fid.startsWith('H')) continue;
+      if (lf === 'G' && !fid.startsWith('G')) continue;
+      const rec = strongDictMap[fid];
+      if (!rec) continue;
+      const found = strongSearchIndex.find(x => x.id === fid);
+      if (found) out.push(serializeStrongEntry(found));
+      if (out.length >= maxItems) break;
+    }
+    return out;
+  }
+
+  // 1. Check direct Strong code e.g. H7965, G5485, g0026, or bare number 7965
+  const codeMatch = qTrim.match(/^([hHgG])[\s\-]*0*(\d{1,4})$/);
+  const numOnlyMatch = qTrim.match(/^0*(\d{1,4})$/);
+  const scored = [];
+
+  if (codeMatch) {
+    const exactPrefix = codeMatch[1].toUpperCase();
+    const targetNum = parseInt(codeMatch[2], 10);
+    const exactId = `${exactPrefix}${targetNum}`;
+    for (const item of strongSearchIndex) {
+      if (lf === 'H' && item.lang !== 'H') continue;
+      if (lf === 'G' && item.lang !== 'G') continue;
+      if (item.id === exactId) {
+        scored.push({ item, score: 100000 });
+      } else if (item.lang === exactPrefix && String(item.num).startsWith(String(targetNum))) {
+        scored.push({ item, score: 40000 - item.num + Math.min(500, item.count) });
+      }
+    }
+    scored.sort((a, b) => b.score - a.score);
+    return scored.slice(0, maxItems).map(s => serializeStrongEntry(s.item));
+  }
+
+  if (numOnlyMatch) {
+    const targetNum = parseInt(numOnlyMatch[1], 10);
+    for (const item of strongSearchIndex) {
+      if (lf === 'H' && item.lang !== 'H') continue;
+      if (lf === 'G' && item.lang !== 'G') continue;
+      if (item.num === targetNum) {
+        scored.push({ item, score: 90000 + Math.min(5000, item.count) });
+      } else if (String(item.num).startsWith(String(targetNum)) && String(targetNum).length >= 3) {
+        scored.push({ item, score: 30000 - item.num + Math.min(500, item.count) });
+      }
+    }
+    scored.sort((a, b) => b.score - a.score);
+    return scored.slice(0, maxItems).map(s => serializeStrongEntry(s.item));
+  }
+
+  const qNorm = normalizeStrongSearchToken(qTrim);
+  const qPhon = buildStrongPhoneticKey(qNorm);
+  const qTokens = qNorm.split(/\s+/).filter(Boolean);
+  const wordBoundaryRe = qNorm.length >= 2 ? new RegExp(`(?:^|[^a-z0-9])${qNorm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|[^a-z0-9])`) : null;
+
+  for (const item of strongSearchIndex) {
+    if (lf === 'H' && item.lang !== 'H') continue;
+    if (lf === 'G' && item.lang !== 'G') continue;
+
+    let score = 0;
+    const freqBoost = Math.min(2500, Math.round(Math.log1p(item.count) * 320));
+
+    // Original Hebrew/Greek script direct match
+    if (item.lemma && item.lemma.includes(qTrim)) {
+      score = Math.max(score, 95000 + freqBoost);
+    }
+
+    // Exact or phonetic transliteration / pronunciation match
+    if (qNorm && (item.normPron === qNorm || item.normTrans === qNorm || item.upsilonPron === qNorm || item.upsilonTrans === qNorm)) {
+      score = Math.max(score, 85000 + freqBoost);
+    } else if (qPhon.length >= 3 && (item.phonPron === qPhon || item.phonTrans === qPhon)) {
+      score = Math.max(score, 80000 + freqBoost);
+    } else if (qNorm.length >= 3 && (item.normPron.startsWith(qNorm) || item.normTrans.startsWith(qNorm) || item.upsilonPron.startsWith(qNorm) || item.upsilonTrans.startsWith(qNorm))) {
+      score = Math.max(score, 62000 + freqBoost);
+    } else if (qPhon.length >= 4 && (item.phonPron.startsWith(qPhon) || item.phonTrans.startsWith(qPhon))) {
+      score = Math.max(score, 58000 + freqBoost);
+    }
+
+    // Spanish mapped Reina-Valera / Vine primary words
+    if (qNorm) {
+      const exactWordIdx = item.normWords.indexOf(qNorm);
+      if (exactWordIdx === 0) {
+        score = Math.max(score, 76000 + freqBoost);
+      } else if (exactWordIdx > 0) {
+        score = Math.max(score, 70000 - (exactWordIdx * 800) + freqBoost);
+      } else if (qNorm.length >= 4 && item.normWords.some(w => w.startsWith(qNorm))) {
+        score = Math.max(score, 52000 + freqBoost);
+      }
+    }
+
+    // Spanish definition match
+    if (qNorm && item.normDef) {
+      if (item.normDef.startsWith(qNorm + ',') || item.normDef.startsWith(qNorm + ' ') || item.normDef === qNorm) {
+        score = Math.max(score, 74000 + freqBoost);
+      } else if (wordBoundaryRe && wordBoundaryRe.test(item.normDef)) {
+        score = Math.max(score, 48000 + freqBoost);
+      } else if (qTokens.length > 1 && qTokens.every(tok => tok.length >= 2 && item.normDef.includes(tok))) {
+        score = Math.max(score, 44000 + freqBoost);
+      } else if (qNorm.length >= 4 && item.normDef.includes(qNorm)) {
+        score = Math.max(score, 32000 + freqBoost);
+      }
+    }
+
+    if (score > 0) {
+      scored.push({ item, score });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score || b.item.count - a.item.count);
+  return scored.slice(0, maxItems).map(s => serializeStrongEntry(s.item));
+}
+
+function buildStrongVisualCardLines(strongObj) {
+  const sid = String((strongObj && strongObj.id) || '').toUpperCase().trim();
+  const lemma = String((strongObj && strongObj.lemma) || '').trim();
+  const pron = String((strongObj && strongObj.pron) || '').trim();
+  let def = String((strongObj && strongObj.def) || '').trim();
+  // Remove trailing ASCII parens so projector/pad Bible-version stripper never strips anything
+  def = def.replace(/\s*\([A-Za-z0-9\s\-\.]+\)\s*$/, '').trim();
+  if (def.length > 115) {
+    def = def.slice(0, 112).replace(/\s+\S*$/, '').replace(/[,;:\.]+$/, '') + '...';
+  }
+  const headParts = [];
+  if (lemma) headParts.push(lemma);
+  if (pron) headParts.push(`(${pron})`);
+  const leftHead = headParts.join(' ');
+  const line1 = leftHead ? `${leftHead} • STRONG ${sid}` : `STRONG ${sid}`;
+  return { text: line1, subText: def };
+}
+
 const BIBLE_BOOK_ALIASES = {
   'gen': 'genesis', 'genesis': 'genesis', 'génesis': 'genesis',
   'exo': 'exodo', 'exodo': 'exodo', 'éxodo': 'exodo',
@@ -1753,6 +2000,58 @@ const requestHandler = (req, res) => {
       fs.createReadStream(BIBLE_1909_FILE).pipe(res);
       return;
     }
+  }
+
+  // =========================================================================
+  // STRONG'S CONCORDANCE & LEXICON API ENDPOINTS (HEBREW & GREEK IN SPANISH)
+  // =========================================================================
+  if ((parsedUrl === '/data/strong_dictionary_es.json' || parsedUrl === '/strong_dictionary_es.json') && req.method === 'GET') {
+    if (fs.existsSync(STRONG_DICT_FILE)) {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
+      fs.createReadStream(STRONG_DICT_FILE).pipe(res);
+      return;
+    }
+  }
+
+  if (parsedUrl === '/api/strong/search' && req.method === 'GET') {
+    const fullUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    const q = fullUrl.searchParams.get('q') || '';
+    const lang = fullUrl.searchParams.get('lang') || 'all';
+    const limit = parseInt(fullUrl.searchParams.get('limit') || '30', 10);
+    const results = searchStrongDictionary(q, lang, limit);
+    const payload = JSON.stringify({
+      success: true,
+      query: q,
+      lang,
+      count: results.length,
+      results
+    });
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Access-Control-Allow-Origin': '*'
+    });
+    res.end(payload);
+    return;
+  }
+
+  if (parsedUrl === '/api/strong/entry' && req.method === 'GET') {
+    const fullUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    const rawId = String(fullUrl.searchParams.get('id') || '').trim().toUpperCase();
+    const m = rawId.match(/^([HG])0*(\d{1,4})$/);
+    const normId = m ? `${m[1]}${parseInt(m[2], 10)}` : rawId;
+    ensureStrongDictionaryLoaded();
+    const found = strongSearchIndex ? strongSearchIndex.find(x => x.id === normId) : null;
+    if (!found) {
+      res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ success: false, error: 'Código Strong no encontrado' }));
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Access-Control-Allow-Origin': '*'
+    });
+    res.end(JSON.stringify({ success: true, entry: serializeStrongEntry(found) }));
+    return;
   }
 
   // Endpoint: Get Complete Bible Chapter (supports version=rvr1960 | rva1909)
@@ -4927,6 +5226,70 @@ padWss.on('connection', (ws, request) => {
         if (data.senderId) cState.streamOwnerId = data.senderId;
       } else if (data.type === 'slide_sync') {
         cState.lastSlide = data;
+      } else if (data.type === 'project_strong' && data.strong) {
+        const lines = buildStrongVisualCardLines(data.strong);
+        const st = getChurchState(cId);
+        const prev = st.currentSlidePayload || {};
+        const prevPad = cState.lastSlide || {};
+        if (data.clearStrokes !== false) {
+          cState.strokes = [];
+        }
+        const songTitle = `Strong ${String(data.strong.id || '').toUpperCase()} • ${data.strong.pron || ''}`.trim();
+        const slidePayload = {
+          text: lines.text,
+          subText: lines.subText,
+          badge: '',
+          isClear: false,
+          isImageOnly: false,
+          imageUrl: '',
+          songTitle: songTitle,
+          author: data.strong.lang === 'H' ? 'Léxico Hebreo Strong' : 'Léxico Griego Strong',
+          category: 'biblia',
+          isStrongCard: true,
+          strongId: data.strong.id || '',
+          layoutMode: prev.layoutMode || 'fullScreen',
+          theme: prev.theme || st.theme || 'purple',
+          customBgUrl: prev.customBgUrl || prevPad.customBgUrl || '',
+          videoLoopUrl: prev.videoLoopUrl || '',
+          bgDimmer: typeof prev.bgDimmer === 'number' ? prev.bgDimmer : 55,
+          fontFamily: prev.fontFamily || prevPad.fontFamily || 'Inter',
+          fontSizeMultiplier: Number(prev.fontSizeMultiplier || prevPad.fontSizeMultiplier || 1.25),
+          isUppercase: typeof prev.isUppercase === 'boolean' ? prev.isUppercase : true,
+          churchId: cId,
+          timestamp: Date.now()
+        };
+        st.isBlackout = false;
+        st.currentSlidePayload = slidePayload;
+        const padSyncMsg = {
+          type: 'slide_sync',
+          churchId: cId,
+          text: slidePayload.text,
+          subText: slidePayload.subText,
+          badge: '',
+          songTitle: slidePayload.songTitle,
+          author: slidePayload.author,
+          isClear: false,
+          isImageOnly: false,
+          imageUrl: '',
+          customBgUrl: slidePayload.customBgUrl,
+          fontFamily: slidePayload.fontFamily,
+          fontSizeMultiplier: slidePayload.fontSizeMultiplier,
+          isUppercase: slidePayload.isUppercase
+        };
+        cState.lastSlide = padSyncMsg;
+        broadcastSSE('slide_payload', slidePayload, cId);
+        if (room) {
+          const syncJson = JSON.stringify(padSyncMsg);
+          const clearJson = data.clearStrokes !== false ? JSON.stringify({ type: 'clear', churchId: cId }) : null;
+          for (const client of room) {
+            if (client.readyState === WebSocket.OPEN) {
+              try {
+                if (clearJson) client.send(clearJson);
+                client.send(syncJson);
+              } catch (e) {}
+            }
+          }
+        }
       }
 
       if (room) {

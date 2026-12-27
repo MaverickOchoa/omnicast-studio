@@ -38,6 +38,16 @@
     .slide-bg-text {
       text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9), 0 0 25px rgba(0, 0, 0, 0.8);
     }
+    .pad-strong-scroll {
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+    .pad-strong-input {
+      touch-action: manipulation;
+      user-select: text;
+      -webkit-user-select: text;
+    }
   </style>
 </head>
 <body class="h-full flex flex-col bg-[#07090e] text-white">
@@ -130,6 +140,61 @@
       <canvas id="paintCanvas" class="absolute inset-0 w-full h-full cursor-crosshair z-20"></canvas>
     </div>
 
+    <!-- Floating Pulpit Strong Lexicon Drawer (Private on Tablet until "Mostrar en Pantalla" is tapped) -->
+    <div id="padStrongDrawer" class="hidden absolute inset-y-2 right-2 left-2 sm:left-auto sm:w-[460px] md:w-[520px] z-40 rounded-2xl border border-indigo-500/45 bg-slate-950/95 backdrop-blur-xl shadow-2xl flex flex-col overflow-hidden">
+      <!-- Drawer Header -->
+      <div class="px-3.5 py-2.5 border-b border-slate-800 bg-gradient-to-r from-indigo-950/80 via-slate-900 to-slate-950 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">📜</span>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <h3 class="text-xs sm:text-sm font-black text-white tracking-wide">Concordancia Strong</h3>
+              <span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">SOLO TABLETA</span>
+            </div>
+            <p class="text-[10px] text-slate-400">Consulta privada en púlpito o envía la ficha a pantalla para subrayarla</p>
+          </div>
+        </div>
+        <button type="button" onclick="togglePadStrongDrawer(false)"
+                class="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white transition active:scale-95">
+          ✕
+        </button>
+      </div>
+
+      <!-- Search + Language Filter -->
+      <div class="p-3 border-b border-slate-800/80 space-y-2 shrink-0 bg-slate-900/50">
+        <div class="flex items-center gap-1.5">
+          <input id="padStrongSearchInput" type="text"
+                 oninput="schedulePadStrongSearch()"
+                 onkeydown="if(event.key==='Enter'){ executePadStrongSearch(); this.blur(); }"
+                 placeholder="Código (G5485, H7965), shalom, cháris o español (gracia, paz)..."
+                 class="pad-strong-input flex-1 bg-slate-950 border border-slate-700 focus:border-indigo-400 rounded-xl px-3 py-2 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none">
+          <button type="button" onclick="clearPadStrongSearch()"
+                  class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition active:scale-95">
+            Limpiar
+          </button>
+        </div>
+        <div class="flex items-center justify-between gap-1.5">
+          <div class="flex items-center bg-slate-950 border border-slate-800 rounded-xl p-0.5 gap-1">
+            <button type="button" id="padStrongLang_all" onclick="setPadStrongLang('all')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition">Todos</button>
+            <button type="button" id="padStrongLang_H" onclick="setPadStrongLang('H')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-amber-300 transition">Hebreo</button>
+            <button type="button" id="padStrongLang_G" onclick="setPadStrongLang('G')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-sky-300 transition">Griego</button>
+          </div>
+          <div class="flex items-center gap-1 overflow-x-auto text-[10px] font-mono">
+            <button type="button" onclick="quickPadStrong('H7965')" class="px-2 py-1 rounded-lg bg-slate-950 text-amber-300 border border-slate-800 shrink-0">Shalóm</button>
+            <button type="button" onclick="quickPadStrong('H2617')" class="px-2 py-1 rounded-lg bg-slate-950 text-amber-300 border border-slate-800 shrink-0">Jésed</button>
+            <button type="button" onclick="quickPadStrong('G5485')" class="px-2 py-1 rounded-lg bg-slate-950 text-sky-300 border border-slate-800 shrink-0">Cháris</button>
+            <button type="button" onclick="quickPadStrong('G26')" class="px-2 py-1 rounded-lg bg-slate-950 text-sky-300 border border-slate-800 shrink-0">Agápe</button>
+            <button type="button" onclick="quickPadStrong('G1411')" class="px-2 py-1 rounded-lg bg-slate-950 text-sky-300 border border-slate-800 shrink-0">Dýnamis</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scrollable Results -->
+      <div id="padStrongResultsList" class="pad-strong-scroll flex-1 overflow-y-auto p-3 space-y-2.5">
+        <div class="text-center text-slate-500 text-xs py-8">Cargando léxico Strong...</div>
+      </div>
+    </div>
+
   </main>
 
   <!-- ========================================================================= -->
@@ -158,6 +223,13 @@
               class="p-2.5 sm:px-3 sm:py-2 rounded-xl border border-slate-800 bg-slate-900/80 text-slate-400 hover:text-white transition active:scale-95 flex items-center gap-2">
         <i data-lucide="eraser" class="w-5 h-5"></i>
         <span class="text-xs font-bold hidden md:inline">Borrador</span>
+      </button>
+
+      <button id="btnPadStrong" onclick="togglePadStrongDrawer()"
+              title="Consultar Concordancia Strong (Hebreo / Griego)"
+              class="p-2.5 sm:px-3 sm:py-2 rounded-xl border border-indigo-500/40 bg-indigo-500/15 text-indigo-300 hover:bg-indigo-500/25 hover:text-white transition active:scale-95 flex items-center gap-1.5">
+        <span class="text-sm leading-none">📜</span>
+        <span class="text-xs font-bold">Strong</span>
       </button>
     </div>
 
@@ -577,7 +649,13 @@
     }
 
     // 9. Update Live Slide Content Background (Geometría y tipografía 1:1 idéntica a projector.html HDMI)
+    let lastKnownSlideStyle = { customBgUrl: '', fontFamily: 'Inter', fontSizeMultiplier: 1.25, isUppercase: true };
+
     function updateSlideBackground(data) {
+      if (typeof data.customBgUrl === 'string') lastKnownSlideStyle.customBgUrl = data.customBgUrl;
+      if (data.fontFamily) lastKnownSlideStyle.fontFamily = data.fontFamily;
+      if (data.fontSizeMultiplier) lastKnownSlideStyle.fontSizeMultiplier = data.fontSizeMultiplier;
+      if (typeof data.isUppercase === 'boolean') lastKnownSlideStyle.isUppercase = data.isUppercase;
       const badgeEl = document.getElementById('liveSlideBadge');
       const textEl = document.getElementById('liveSlideText');
       const subTextEl = document.getElementById('liveSlideSubText');
@@ -734,6 +812,166 @@
     }
 
     // Initialize
+    // 13. Pulpit Strong Concordance Lookup & Live Projection
+    let padStrongLang = 'all';
+    let padStrongTimer = null;
+    let padStrongResults = [];
+
+    function escapePadHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function togglePadStrongDrawer(forceState) {
+      const drawer = document.getElementById('padStrongDrawer');
+      const btn = document.getElementById('btnPadStrong');
+      if (!drawer) return;
+      const shouldOpen = typeof forceState === 'boolean' ? forceState : drawer.classList.contains('hidden');
+      if (shouldOpen) {
+        drawer.classList.remove('hidden');
+        if (btn) btn.classList.add('ring-2', 'ring-indigo-400');
+        executePadStrongSearch();
+      } else {
+        drawer.classList.add('hidden');
+        if (btn) btn.classList.remove('ring-2', 'ring-indigo-400');
+      }
+    }
+
+    function clearPadStrongSearch() {
+      const inp = document.getElementById('padStrongSearchInput');
+      if (inp) {
+        inp.value = '';
+        inp.focus();
+      }
+      executePadStrongSearch();
+    }
+
+    function setPadStrongLang(lang) {
+      padStrongLang = lang || 'all';
+      ['all', 'H', 'G'].forEach(k => {
+        const b = document.getElementById(`padStrongLang_${k}`);
+        if (!b) return;
+        if (k === padStrongLang) {
+          b.className = k === 'H'
+            ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500 text-slate-950 transition'
+            : (k === 'G'
+              ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-500 text-slate-950 transition'
+              : 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition');
+        } else {
+          b.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition';
+        }
+      });
+      executePadStrongSearch();
+    }
+
+    function quickPadStrong(q) {
+      const inp = document.getElementById('padStrongSearchInput');
+      if (inp) inp.value = q;
+      if ((q.startsWith('H') || q.startsWith('G')) && padStrongLang !== 'all' && padStrongLang !== q.charAt(0)) {
+        setPadStrongLang('all');
+        return;
+      }
+      executePadStrongSearch();
+    }
+
+    function schedulePadStrongSearch() {
+      if (padStrongTimer) clearTimeout(padStrongTimer);
+      padStrongTimer = setTimeout(executePadStrongSearch, 150);
+    }
+
+    async function executePadStrongSearch() {
+      const inp = document.getElementById('padStrongSearchInput');
+      const listEl = document.getElementById('padStrongResultsList');
+      if (!listEl) return;
+      const q = inp ? inp.value.trim() : '';
+
+      try {
+        const res = await fetch(`/api/strong/search?q=${encodeURIComponent(q)}&lang=${encodeURIComponent(padStrongLang)}&limit=28`);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        padStrongResults = Array.isArray(data.results) ? data.results : [];
+
+        if (padStrongResults.length === 0) {
+          listEl.innerHTML = `<div class="text-center text-slate-400 text-xs py-8">Sin resultados para "${escapePadHtml(q)}". Prueba con código (H7965, G5485), pronunciación o palabra en español.</div>`;
+          return;
+        }
+
+        listEl.innerHTML = padStrongResults.map((entry, idx) => {
+          const isHeb = entry.id && entry.id.startsWith('H');
+          const badgeStyle = isHeb
+            ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+            : 'bg-sky-500/20 text-sky-300 border-sky-500/40';
+          const langTxt = isHeb ? 'HEBREO' : 'GRIEGO';
+          const rvInfo = entry.count > 0
+            ? `<span class="text-[10px] font-mono text-emerald-400">${entry.count}x en Biblia${entry.ref ? ' • ' + escapePadHtml(entry.ref) : ''}</span>`
+            : '';
+
+          return `
+            <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xl font-black text-white">${escapePadHtml(entry.lemma || entry.id)}</span>
+                    <span class="text-sm font-extrabold text-indigo-300">Pronunciación: ${escapePadHtml(entry.pron || entry.translit || '')}</span>
+                  </div>
+                  <div class="flex items-center gap-2 mt-1 flex-wrap">
+                    <span class="text-[10px] font-mono font-black px-2 py-0.5 rounded border ${badgeStyle}">${langTxt} ${escapePadHtml(entry.id)}</span>
+                    ${rvInfo}
+                  </div>
+                </div>
+                <button type="button" onclick="projectStrongFromPad(${idx})"
+                        class="px-3 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs shadow-md transition active:scale-95 shrink-0">
+                  📺 Mostrar en Pantalla
+                </button>
+              </div>
+              <p class="text-sm text-slate-100 font-medium leading-snug">${escapePadHtml(entry.def || '')}</p>
+            </div>`;
+        }).join('');
+      } catch (e) {
+        listEl.innerHTML = `<div class="text-center text-rose-400 text-xs py-8">Error consultando Strong.</div>`;
+      }
+    }
+
+    function projectStrongFromPad(idx) {
+      const entry = padStrongResults[idx];
+      if (!entry) return;
+      if (currentMode !== 'telestrator') {
+        setCanvasMode('telestrator', true);
+      }
+      allStrokes = [];
+      clearLocalCanvas();
+
+      // Actualización local inmediata en el lienzo 1920x1080 de la Tableta
+      let defClean = String(entry.def || '').replace(/\s*\([A-Za-z0-9\s\-\.]+\)\s*$/, '').trim();
+      if (defClean.length > 115) {
+        defClean = defClean.slice(0, 112).replace(/\s+\S*$/, '').replace(/[,;:\.]+$/, '') + '...';
+      }
+      const head = [entry.lemma, entry.pron ? `(${entry.pron})` : ''].filter(Boolean).join(' ');
+      const line1 = head ? `${head} • STRONG ${entry.id}` : `STRONG ${entry.id}`;
+
+      updateSlideBackground({
+        ...lastKnownSlideStyle,
+        text: line1,
+        subText: defClean,
+        badge: '',
+        songTitle: `Strong ${entry.id} • ${entry.pron || ''}`,
+        isClear: false,
+        isImageOnly: false
+      });
+
+      sendWs({
+        type: 'project_strong',
+        churchId: churchId,
+        clearStrokes: true,
+        strong: entry
+      });
+
+      togglePadStrongDrawer(false);
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       lucide.createIcons();
       resizeCanvas();
