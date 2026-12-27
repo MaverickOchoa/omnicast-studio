@@ -121,6 +121,43 @@
       cursor: ns-resize;
     }
 
+    /* True Broadcast dBFS VU Meters (Fixed dB color thresholds, zero gradient stretching)
+       0%..60%  (-60 to -12 dBFS): Pure Green (#10b981)
+       60%..80% (-12 to  -3 dBFS): Pure Yellow/Amber (#facc15)
+       80%..100% (-3 to   0 dBFS): Pure Red (#ef4444) */
+    .vu-bar-vertical {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(
+        to top,
+        #10b981 0%,
+        #10b981 59.5%,
+        #facc15 60.5%,
+        #facc15 79.5%,
+        #ef4444 80.5%,
+        #ef4444 100%
+      );
+      clip-path: inset(100% 0 0 0);
+      -webkit-clip-path: inset(100% 0 0 0);
+      transition: clip-path 55ms linear, -webkit-clip-path 55ms linear;
+    }
+    .vu-bar-horizontal {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(
+        to right,
+        #10b981 0%,
+        #10b981 59.5%,
+        #facc15 60.5%,
+        #facc15 79.5%,
+        #ef4444 80.5%,
+        #ef4444 100%
+      );
+      clip-path: inset(0 100% 0 0);
+      -webkit-clip-path: inset(0 100% 0 0);
+      transition: clip-path 55ms linear, -webkit-clip-path 55ms linear;
+    }
+
     /* Service Recap & CCLI Audit Print Layout */
     @media print {
       body * {
@@ -1018,11 +1055,11 @@
               <div class="flex-1 flex items-stretch gap-1 my-1 w-full justify-center">
                 <!-- L Channel -->
                 <div class="w-2.5 h-full bg-slate-900 rounded-sm overflow-hidden flex flex-col justify-end p-0.5 border border-slate-800/80">
-                  <div id="vuLeft" class="w-full bg-gradient-to-t from-emerald-500 via-amber-400 to-rose-500 transition-all duration-75 rounded-sm" style="height: 0%;"></div>
+                  <div id="vuLeft" class="vu-bar-vertical rounded-sm"></div>
                 </div>
                 <!-- R Channel -->
                 <div class="w-2.5 h-full bg-slate-900 rounded-sm overflow-hidden flex flex-col justify-end p-0.5 border border-slate-800/80">
-                  <div id="vuRight" class="w-full bg-gradient-to-t from-emerald-500 via-amber-400 to-rose-500 transition-all duration-75 rounded-sm" style="height: 0%;"></div>
+                  <div id="vuRight" class="vu-bar-vertical rounded-sm"></div>
                 </div>
               </div>
               <span id="audioLabelMute" class="text-[8px] font-mono text-slate-500 font-bold">SIN IN</span>
@@ -1659,6 +1696,12 @@
             </select>
           </div>
 
+          <!-- Raw Music vs Voice Filter Toggle -->
+          <button onclick="toggleRawMusicAudioMode()" id="btnRawMusicMode" title="Modo Música Pura USB desactiva al 100% la supresión de ruido de voz y compresores automáticos para no ahogar instrumentos" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-xs font-bold text-emerald-300 flex items-center gap-1.5 transition active:scale-95">
+            <span>🎸</span>
+            <span id="rawMusicModeBtnLabel">Música Pura USB (RAW): ON</span>
+          </button>
+
           <!-- Lip-Sync Delay -->
           <div class="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg text-xs">
             <span class="text-slate-400 font-semibold flex items-center gap-1">
@@ -1688,71 +1731,71 @@
         </div>
       </div>
 
-      <!-- Architecture Helper Notice -->
-      <div id="fairlightModeNoticeFOH" class="px-3.5 py-1.5 rounded-xl bg-emerald-950/25 border border-emerald-500/30 text-[11px] text-slate-200 flex items-center justify-between shrink-0 shadow-sm">
+      <!-- Architecture Helper Notice & Live USB Hardware Signal Diagnostic -->
+      <div id="fairlightModeNoticeFOH" class="px-3.5 py-2 rounded-xl bg-emerald-950/25 border border-emerald-500/30 text-[11px] text-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-2 shrink-0 shadow-sm">
         <div class="flex items-center gap-2">
           <i data-lucide="activity" class="w-4 h-4 text-emerald-400 shrink-0"></i>
-          <span>
-            <b>Motor Audio DSP 48kHz Activo:</b> Todas las barras miden señal real (0% cuando no hay entrada activa). <b>CH 1</b> (Mic USB + EQ/Comp), <b>CH 2</b> (Mic Aux), <b>CH 3</b> (Pad/Música Estéreo), <b>CH 4</b> (Videos Capa 3/4 con Auto-Ducking) → <b>Master Limiter &amp; RTMP</b>.
+          <span id="fairlightHardwareDiagText">
+            <b>Modo Música Pura USB (RAW Estéreo):</b> Filtros de voz/Zoom apagados (<b>0% supresión de instrumentos</b>), EQ plana <b>0 dB</b> y grabación/stream a <b>256 kbps Estéreo</b>. <i>Tip Windows: en Configuración → Sonido → Entrada USB verifica que "Mejoras de audio" esté Desactivado.</i>
           </span>
         </div>
-        <span class="text-[10px] font-mono text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20 shrink-0 hidden md:inline">
-          DSP REAL 48kHz
+        <span id="fairlightUsbSignalBadge" class="text-[10px] font-mono text-emerald-300 bg-emerald-500/10 px-2.5 py-0.5 rounded border border-emerald-500/25 shrink-0">
+          RAW ESTÉREO 256kbps
         </span>
       </div>
 
       <!-- Main Mixing Desk Strips -->
       <div class="flex-1 min-h-0 bg-[#0d131f] border border-slate-800 rounded-xl p-2.5 md:p-3 flex gap-3 overflow-x-auto overflow-y-auto justify-start lg:justify-center items-stretch shadow-inner">
 
-        <!-- CH 1: 🎙️ Pastor (Mic Principal) -->
+        <!-- CH 1: 🎚️ Consola de Sala USB / Entrada Principal -->
         <div class="w-48 bg-slate-950/80 border border-slate-800 rounded-xl p-3 flex flex-col justify-between shrink-0 shadow-lg">
           <!-- Strip Header -->
           <div class="flex flex-col gap-1 border-b border-slate-800 pb-2">
             <div class="flex items-center justify-between">
-              <span class="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">CH 1 • MIC</span>
-              <span id="ch1GainVal" class="text-[9px] font-mono text-slate-400">+0 dB</span>
+              <span class="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">CH 1-2 • USB FOH</span>
+              <span id="ch1GainVal" class="text-[9px] font-mono text-slate-400">0.0 dB</span>
             </div>
-            <span class="text-xs font-bold text-white truncate">Pastor Principal</span>
-            <span class="text-[10px] text-slate-400">Púlpito / Lavalier</span>
+            <span class="text-xs font-bold text-white truncate">Consola de Sala (USB)</span>
+            <span class="text-[10px] text-slate-400">Alabanza + Predicación</span>
           </div>
 
-          <!-- 3-Band Parametric EQ -->
+          <!-- 3-Band Parametric EQ (Flat 0dB by default for USB Mixer) -->
           <div class="py-2 border-b border-slate-800/80 flex flex-col gap-1.5">
             <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
-              <i data-lucide="activity" class="w-3 h-3 text-sky-400"></i> EQ 3-Bandas
+              <i data-lucide="activity" class="w-3 h-3 text-sky-400"></i> EQ 3-Bandas (Plana)
             </span>
             <div class="grid grid-cols-3 gap-1 text-[9px] text-center font-mono">
               <div class="flex flex-col items-center">
                 <span class="text-slate-500">HI 8k</span>
-                <input type="range" id="ch1EqHi" min="-12" max="12" step="1" value="2" oninput="updateCh1Eq()" class="w-12 accent-sky-400 cursor-pointer">
-                <span id="ch1EqHiVal" class="text-sky-300 font-bold">+2dB</span>
+                <input type="range" id="ch1EqHi" min="-12" max="12" step="1" value="0" oninput="updateCh1Eq()" class="w-12 accent-sky-400 cursor-pointer">
+                <span id="ch1EqHiVal" class="text-sky-300 font-bold">0dB</span>
               </div>
               <div class="flex flex-col items-center">
                 <span class="text-slate-500">MID 2k</span>
-                <input type="range" id="ch1EqMid" min="-12" max="12" step="1" value="3" oninput="updateCh1Eq()" class="w-12 accent-amber-400 cursor-pointer">
-                <span id="ch1EqMidVal" class="text-amber-300 font-bold">+3dB</span>
+                <input type="range" id="ch1EqMid" min="-12" max="12" step="1" value="0" oninput="updateCh1Eq()" class="w-12 accent-amber-400 cursor-pointer">
+                <span id="ch1EqMidVal" class="text-amber-300 font-bold">0dB</span>
               </div>
               <div class="flex flex-col items-center">
                 <span class="text-slate-500">LOW 80</span>
-                <input type="range" id="ch1EqLo" min="-12" max="12" step="1" value="-2" oninput="updateCh1Eq()" class="w-12 accent-rose-400 cursor-pointer">
-                <span id="ch1EqLoVal" class="text-rose-300 font-bold">-2dB</span>
+                <input type="range" id="ch1EqLo" min="-12" max="12" step="1" value="0" oninput="updateCh1Eq()" class="w-12 accent-rose-400 cursor-pointer">
+                <span id="ch1EqLoVal" class="text-rose-300 font-bold">0dB</span>
               </div>
             </div>
           </div>
 
-          <!-- Compressor / Leveler -->
+          <!-- Compressor / Leveler (OFF by default so music is never squashed) -->
           <div class="py-2 border-b border-slate-800/80 flex flex-col gap-1">
             <div class="flex items-center justify-between text-[9px] font-bold">
               <span class="text-slate-400 uppercase flex items-center gap-1">
-                <i data-lucide="cpu" class="w-3 h-3 text-amber-400"></i> COMP VOICE
+                <i data-lucide="cpu" class="w-3 h-3 text-amber-400"></i> COMP VOZ
               </span>
-              <button onclick="toggleCh1Comp()" id="ch1CompToggleBtn" class="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[9px] font-mono font-bold">
-                ON
+              <button onclick="toggleCh1Comp()" id="ch1CompToggleBtn" class="px-1.5 py-0.2 rounded bg-slate-800 text-slate-500 border border-slate-700 text-[9px] font-mono font-bold">
+                OFF
               </button>
             </div>
             <div class="flex items-center justify-between text-[9px] font-mono text-slate-400">
-              <span>Threshold: -18dB</span>
-              <span class="text-amber-300">Ratio 3:1</span>
+              <span>Solo para voz</span>
+              <span class="text-slate-500">Bypass Música</span>
             </div>
             <!-- GR (Gain Reduction) meter bar -->
             <div class="h-1.5 w-full bg-slate-900 rounded-full overflow-hidden flex justify-end">
@@ -1764,29 +1807,29 @@
           <div class="py-2 flex items-center justify-center gap-3 h-44">
             <!-- VU Meter -->
             <div class="h-36 w-3.5 bg-slate-900 rounded-full flex flex-col justify-end p-0.5 overflow-hidden border border-slate-800 relative">
-              <div id="ch1VuMeter" class="w-full bg-gradient-to-t from-emerald-500 via-amber-400 to-rose-500 rounded-full transition-all duration-75" style="height: 0%;"></div>
+              <div id="ch1VuMeter" class="vu-bar-vertical rounded-full"></div>
             </div>
 
-            <!-- dB Scale Labels -->
+            <!-- dB Scale Labels (Exact alignment: -12dB Yellow, -3dB Red) -->
             <div class="flex flex-col justify-between h-36 text-[8px] font-mono text-slate-500 select-none py-1">
-              <span>+6</span>
-              <span>0</span>
-              <span>-6</span>
-              <span>-12</span>
+              <span class="text-rose-400 font-bold">0</span>
+              <span class="text-rose-300">-3</span>
+              <span class="text-amber-300">-12</span>
               <span>-24</span>
+              <span>-36</span>
               <span>-∞</span>
             </div>
 
             <!-- Vertical Fader -->
             <div class="flex flex-col items-center justify-center h-36">
-              <input type="range" orient="vertical" id="ch1Fader" min="0" max="100" value="78" oninput="handleChFader(1, this.value)" class="fader-slider accent-amber-500">
+              <input type="range" orient="vertical" id="ch1Fader" min="0" max="100" value="82" oninput="handleChFader(1, this.value)" class="fader-slider accent-emerald-500">
             </div>
           </div>
 
           <!-- Strip Bottom: dB Display & Mute/Solo -->
           <div class="flex flex-col gap-1.5 pt-2 border-t border-slate-800">
             <div class="text-center">
-              <span id="ch1DbText" class="text-[11px] font-mono font-bold text-amber-300">-1.2 dB</span>
+              <span id="ch1DbText" class="text-[11px] font-mono font-bold text-emerald-300">0.0 dB</span>
             </div>
             <div class="grid grid-cols-2 gap-1.5">
               <button onclick="toggleAudioSolo(1)" id="ch1SoloBtn" class="py-1 rounded bg-slate-900 hover:bg-slate-800 text-slate-400 text-[10px] font-bold border border-slate-800 transition">
@@ -1837,14 +1880,14 @@
 
           <div class="py-2 flex items-center justify-center gap-3 h-44">
             <div class="h-36 w-3.5 bg-slate-900 rounded-full flex flex-col justify-end p-0.5 overflow-hidden border border-slate-800 relative">
-              <div id="ch2VuMeter" class="w-full bg-gradient-to-t from-emerald-500 via-amber-400 to-rose-500 rounded-full transition-all duration-75" style="height: 0%;"></div>
+              <div id="ch2VuMeter" class="vu-bar-vertical rounded-full"></div>
             </div>
             <div class="flex flex-col justify-between h-36 text-[8px] font-mono text-slate-500 select-none py-1">
-              <span>+6</span>
-              <span>0</span>
-              <span>-6</span>
-              <span>-12</span>
+              <span class="text-rose-400 font-bold">0</span>
+              <span class="text-rose-300">-3</span>
+              <span class="text-amber-300">-12</span>
               <span>-24</span>
+              <span>-36</span>
               <span>-∞</span>
             </div>
             <div class="flex flex-col items-center justify-center h-36">
@@ -1896,18 +1939,18 @@
           <div class="py-2 flex items-center justify-center gap-2 h-44">
             <!-- Left Meter -->
             <div class="h-36 w-3 bg-slate-900 rounded-full flex flex-col justify-end p-0.5 overflow-hidden border border-slate-800 relative">
-              <div id="ch3VuMeterL" class="w-full bg-gradient-to-t from-emerald-500 via-amber-400 to-rose-500 rounded-full transition-all duration-75" style="height: 0%;"></div>
+              <div id="ch3VuMeterL" class="vu-bar-vertical rounded-full"></div>
             </div>
             <!-- Right Meter -->
             <div class="h-36 w-3 bg-slate-900 rounded-full flex flex-col justify-end p-0.5 overflow-hidden border border-slate-800 relative">
-              <div id="ch3VuMeterR" class="w-full bg-gradient-to-t from-emerald-500 via-amber-400 to-rose-500 rounded-full transition-all duration-75" style="height: 0%;"></div>
+              <div id="ch3VuMeterR" class="vu-bar-vertical rounded-full"></div>
             </div>
             <div class="flex flex-col justify-between h-36 text-[8px] font-mono text-slate-500 select-none py-1">
-              <span>+6</span>
-              <span>0</span>
-              <span>-6</span>
-              <span>-12</span>
+              <span class="text-rose-400 font-bold">0</span>
+              <span class="text-rose-300">-3</span>
+              <span class="text-amber-300">-12</span>
               <span>-24</span>
+              <span>-36</span>
               <span>-∞</span>
             </div>
             <div class="flex flex-col items-center justify-center h-36">
@@ -1959,14 +2002,14 @@
 
           <div class="py-2 flex items-center justify-center gap-3 h-44">
             <div class="h-36 w-3.5 bg-slate-900 rounded-full flex flex-col justify-end p-0.5 overflow-hidden border border-slate-800 relative">
-              <div id="ch4VuMeter" class="w-full bg-gradient-to-t from-emerald-500 via-amber-400 to-rose-500 rounded-full transition-all duration-75" style="height: 0%;"></div>
+              <div id="ch4VuMeter" class="vu-bar-vertical rounded-full"></div>
             </div>
             <div class="flex flex-col justify-between h-36 text-[8px] font-mono text-slate-500 select-none py-1">
-              <span>+6</span>
-              <span>0</span>
-              <span>-6</span>
-              <span>-12</span>
+              <span class="text-rose-400 font-bold">0</span>
+              <span class="text-rose-300">-3</span>
+              <span class="text-amber-300">-12</span>
               <span>-24</span>
+              <span>-36</span>
               <span>-∞</span>
             </div>
             <div class="flex flex-col items-center justify-center h-36">
@@ -2017,30 +2060,30 @@
             <div class="flex flex-col items-center gap-1">
               <span class="text-[8px] font-mono text-slate-400">L</span>
               <div class="h-32 w-3 bg-slate-900 rounded-full flex flex-col justify-end p-0.5 overflow-hidden border border-slate-800 relative">
-                <div id="masterVuMeterL" class="w-full bg-gradient-to-t from-emerald-500 via-amber-400 to-rose-500 rounded-full transition-all duration-75" style="height: 0%;"></div>
+                <div id="masterVuMeterL" class="vu-bar-vertical rounded-full"></div>
               </div>
             </div>
             <!-- Right Master Meter -->
             <div class="flex flex-col items-center gap-1">
               <span class="text-[8px] font-mono text-slate-400">R</span>
               <div class="h-32 w-3 bg-slate-900 rounded-full flex flex-col justify-end p-0.5 overflow-hidden border border-slate-800 relative">
-                <div id="masterVuMeterR" class="w-full bg-gradient-to-t from-emerald-500 via-amber-400 to-rose-500 rounded-full transition-all duration-75" style="height: 0%;"></div>
+                <div id="masterVuMeterR" class="vu-bar-vertical rounded-full"></div>
               </div>
             </div>
 
             <!-- Graduation -->
             <div class="flex flex-col justify-between h-32 text-[8px] font-mono text-slate-500 select-none py-1">
               <span class="text-rose-400 font-bold">0</span>
-              <span>-3</span>
-              <span>-6</span>
-              <span>-12</span>
+              <span class="text-rose-300">-3</span>
+              <span class="text-amber-300">-12</span>
               <span>-24</span>
+              <span>-36</span>
               <span>-∞</span>
             </div>
 
             <!-- Master Fader -->
             <div class="flex flex-col items-center justify-center h-32">
-              <input type="range" orient="vertical" id="masterAudioFader" min="0" max="100" value="82" oninput="handleMasterFader(this.value)" class="fader-slider-master accent-rose-500">
+              <input type="range" orient="vertical" id="masterAudioFader" min="0" max="100" value="85" oninput="handleMasterFader(this.value)" class="fader-slider-master accent-rose-500">
             </div>
           </div>
 
@@ -4816,7 +4859,7 @@ Te adoraré, te adoraré..."
                   <div class="flex items-center gap-1">
                     <span class="text-[9px] font-mono text-slate-400">VU TEST:</span>
                     <div class="w-16 h-3 bg-slate-950 rounded overflow-hidden flex items-center px-0.5 border border-slate-800">
-                      <div id="hwModalAudioMeter" class="h-1.5 bg-emerald-400 rounded-sm transition-all" style="width: 0%;"></div>
+                      <div id="hwModalAudioMeter" class="h-1.5 vu-bar-horizontal rounded-sm"></div>
                     </div>
                   </div>
                 </div>
@@ -4834,7 +4877,7 @@ Te adoraré, te adoraré..."
                   <div class="flex items-center gap-1">
                     <span class="text-[9px] font-mono text-slate-400">VU CH2:</span>
                     <div class="w-16 h-3 bg-slate-950 rounded overflow-hidden flex items-center px-0.5 border border-slate-800">
-                      <div id="hwModalAudioMeterCh2" class="h-1.5 bg-sky-400 rounded-sm transition-all" style="width: 0%;"></div>
+                      <div id="hwModalAudioMeterCh2" class="h-1.5 vu-bar-horizontal rounded-sm"></div>
                     </div>
                   </div>
                 </div>
@@ -19846,17 +19889,47 @@ Pues resucitaste, Rey`
     // FAIRLIGHT DIGITAL AUDIO CONSOLE (REAL WEBAUDIO 44.1kHz DSP & DYNAMICS ENGINE)
     // -------------------------------------------------------------------------
     const fairlightState = {
+      mode: 'foh',
+      rawMusicMode: true, // Predeterminado: Captura USB RAW Estéreo sin filtros de voz ni compresión que ahogue instrumentos
       channels: {
-        1: { name: 'Pastor Principal', fader: 78, db: -1.2, mute: false, solo: false, comp: true, eqHi: 2, eqMid: 3, eqLo: -2 },
-        2: { name: 'Voz Alabanza', fader: 70, db: -3.0, mute: false, solo: false, eqHi: 1, eqMid: 1, eqLo: -1 },
+        1: { name: 'Consola de Sala (USB)', fader: 82, db: 0.0, mute: false, solo: false, comp: false, eqHi: 0, eqMid: 0, eqLo: 0 },
+        2: { name: 'Voz Alabanza', fader: 70, db: -3.0, mute: false, solo: false, eqHi: 0, eqMid: 0, eqLo: 0 },
         3: { name: 'Banda Stereo', fader: 72, db: -2.4, mute: false, solo: false, pan: 0 },
         4: { name: 'Videos / Medios', fader: 82, db: 0.0, mute: false, solo: false, ducking: false }
       },
-      master: { fader: 82, db: -2.4, mute: false, limiter: true },
+      master: { fader: 85, db: 0.0, mute: false, limiter: false },
       delayMs: 0,
       testTone: false,
       monitorMic: false
     };
+
+    function setVerticalVuLevel(el, pct) {
+      if (!el) return;
+      const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+      const topInset = (100 - clamped).toFixed(1);
+      const clip = `inset(${topInset}% 0 0 0)`;
+      el.style.clipPath = clip;
+      el.style.webkitClipPath = clip;
+    }
+
+    function setHorizontalVuLevel(el, pct) {
+      if (!el) return;
+      const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+      const rightInset = (100 - clamped).toFixed(1);
+      const clip = `inset(0 ${rightInset}% 0 0)`;
+      el.style.clipPath = clip;
+      el.style.webkitClipPath = clip;
+    }
+
+    function dbToBroadcastVuPct(db) {
+      if (!isFinite(db) || db <= -60) return 0;
+      if (db >= 0) return 100;
+      if (db <= -36) return ((db + 60) / 24) * 20;           // -60..-36 dBFS -> 0..20%  (Verde)
+      if (db <= -24) return 20 + ((db + 36) / 12) * 20;      // -36..-24 dBFS -> 20..40% (Verde)
+      if (db <= -12) return 40 + ((db + 24) / 12) * 20;      // -24..-12 dBFS -> 40..60% (Verde)
+      if (db <= -3)  return 60 + ((db + 12) / 9) * 20;       // -12.. -3 dBFS -> 60..80% (Amarillo)
+      return 80 + ((db + 3) / 3) * 20;                       //  -3..  0 dBFS -> 80..100% (Rojo)
+    }
 
     class OmniCastAudioEngine {
       constructor() {
@@ -19953,14 +20026,21 @@ Pues resucitaste, Rey`
         n.masterLimiter.attack.value = 0.002;
         n.masterLimiter.release.value = 0.08;
 
+        // Bypass limpio Wet/Dry para que en Modo Música Pura USB el DynamicsCompressor de Chromium
+        // jamás aplique auto-makeup gain ni bombeo sobre la batería e instrumentos
+        n.masterLimWetGain = c.createGain();
+        n.masterLimDryGain = c.createGain();
+        n.masterLimWetGain.gain.value = fairlightState.master.limiter ? 1 : 0;
+        n.masterLimDryGain.gain.value = fairlightState.master.limiter ? 0 : 1;
+
         n.masterFaderGain = c.createGain();
         n.masterFaderGain.gain.value = this.faderToGain(fairlightState.master.fader, 85);
 
         n.masterSplitter = c.createChannelSplitter(2);
         n.masterAnalyserL = c.createAnalyser();
         n.masterAnalyserR = c.createAnalyser();
-        n.masterAnalyserL.fftSize = 256;
-        n.masterAnalyserR.fftSize = 256;
+        n.masterAnalyserL.fftSize = 1024;
+        n.masterAnalyserR.fftSize = 1024;
 
         n.streamSendGain = c.createGain();
         n.streamSendGain.gain.value = (typeof isStreamAudioMuted !== 'undefined' && isStreamAudioMuted) ? 0 : 1;
@@ -19968,7 +20048,10 @@ Pues resucitaste, Rey`
 
         n.mixBusGain.connect(n.masterDelay);
         n.masterDelay.connect(n.masterLimiter);
-        n.masterLimiter.connect(n.masterFaderGain);
+        n.masterLimiter.connect(n.masterLimWetGain);
+        n.masterLimWetGain.connect(n.masterFaderGain);
+        n.masterDelay.connect(n.masterLimDryGain);
+        n.masterLimDryGain.connect(n.masterFaderGain);
         n.masterFaderGain.connect(n.masterSplitter);
         n.masterSplitter.connect(n.masterAnalyserL, 0);
         n.masterSplitter.connect(n.masterAnalyserR, 1);
@@ -20002,7 +20085,7 @@ Pues resucitaste, Rey`
         n.ch1CompDryGain = c.createGain();
         n.ch1PostGain = c.createGain();
         n.ch1Analyser = c.createAnalyser();
-        n.ch1Analyser.fftSize = 256;
+        n.ch1Analyser.fftSize = 1024;
         n.ch1MonitorGain = c.createGain();
         n.ch1MonitorGain.gain.value = 0; // Evita acople de micrófono en bocinas
 
@@ -20027,22 +20110,22 @@ Pues resucitaste, Rey`
         n.ch2InputGain = c.createGain();
         n.ch2Hpf = c.createBiquadFilter();
         n.ch2Hpf.type = 'highpass';
-        n.ch2Hpf.frequency.value = 100;
+        n.ch2Hpf.frequency.value = fairlightState.rawMusicMode !== false ? 20 : 100;
         n.ch2EqLo = c.createBiquadFilter();
         n.ch2EqLo.type = 'lowshelf';
         n.ch2EqLo.frequency.value = 120;
-        n.ch2EqLo.gain.value = -1;
+        n.ch2EqLo.gain.value = fairlightState.rawMusicMode !== false ? 0 : -1;
         n.ch2EqMid = c.createBiquadFilter();
         n.ch2EqMid.type = 'peaking';
         n.ch2EqMid.frequency.value = 2500;
-        n.ch2EqMid.gain.value = 1;
+        n.ch2EqMid.gain.value = fairlightState.rawMusicMode !== false ? 0 : 1;
         n.ch2EqHi = c.createBiquadFilter();
         n.ch2EqHi.type = 'highshelf';
         n.ch2EqHi.frequency.value = 8000;
-        n.ch2EqHi.gain.value = 1;
+        n.ch2EqHi.gain.value = fairlightState.rawMusicMode !== false ? 0 : 1;
         n.ch2PostGain = c.createGain();
         n.ch2Analyser = c.createAnalyser();
-        n.ch2Analyser.fftSize = 256;
+        n.ch2Analyser.fftSize = 1024;
         n.ch2MonitorGain = c.createGain();
         n.ch2MonitorGain.gain.value = 0;
 
@@ -20149,6 +20232,20 @@ Pues resucitaste, Rey`
         // Comp CH 1 (wet/dry bypass)
         this._setParam(n.ch1CompWetGain.gain, chs[1].comp ? 1 : 0);
         this._setParam(n.ch1CompDryGain.gain, chs[1].comp ? 0 : 1);
+
+        // CH 2 Musical Raw vs Voice Contour
+        const isRawMusic = fairlightState.rawMusicMode !== false;
+        if (n.ch2Hpf) this._setParam(n.ch2Hpf.frequency, isRawMusic ? 20 : 100);
+        if (n.ch2EqLo) this._setParam(n.ch2EqLo.gain, isRawMusic ? 0 : -1);
+        if (n.ch2EqMid) this._setParam(n.ch2EqMid.gain, isRawMusic ? 0 : 1);
+        if (n.ch2EqHi) this._setParam(n.ch2EqHi.gain, isRawMusic ? 0 : 1);
+
+        // Master Limiter bypass (en Modo Música Pura USB pasa 100% lineal sin compresión)
+        const useMasterLim = Boolean(fairlightState.master && fairlightState.master.limiter) && !isRawMusic;
+        if (n.masterLimWetGain && n.masterLimDryGain) {
+          this._setParam(n.masterLimWetGain.gain, useMasterLim ? 1 : 0);
+          this._setParam(n.masterLimDryGain.gain, useMasterLim ? 0 : 1);
+        }
 
         // Canal 1..4 fader/mute/solo
         const isVideoPlayingOnAir = this.hasActiveProgramVideo() && !activeVideoMuted;
@@ -20501,10 +20598,13 @@ Pues resucitaste, Rey`
 
       _measureAnalyser(analyser) {
         if (!analyser || !this.ctx || this.ctx.state !== 'running') {
-          return { pct: 0, rms: 0, peak: 0 };
+          return { pct: 0, rms: 0, peak: 0, db: -Infinity };
         }
         if (!this._tmpBuf || this._tmpBuf.length !== analyser.fftSize) {
           this._tmpBuf = new Float32Array(analyser.fftSize);
+        }
+        if (!this._meterSmoothedDb) {
+          this._meterSmoothedDb = new WeakMap();
         }
         analyser.getFloatTimeDomainData(this._tmpBuf);
         let sumSq = 0;
@@ -20516,12 +20616,21 @@ Pues resucitaste, Rey`
           sumSq += s * s;
         }
         const rms = Math.sqrt(sumSq / this._tmpBuf.length);
-        if (rms < 0.0001 && peak < 0.00015) {
-          return { pct: 0, rms: 0, peak: 0 };
+        const rawPeakDb = peak > 0.00015 ? (20 * Math.log10(peak)) : -72;
+        const prevState = this._meterSmoothedDb.get(analyser) || { db: -72, t: performance.now() };
+        const now = performance.now();
+        const dtSec = Math.min(0.25, Math.max(0.001, (now - prevState.t) / 1000));
+        // Balística broadcast real: ataque instantáneo al pico y caída suave de 24 dB/seg
+        let displayDb = rawPeakDb >= prevState.db ? rawPeakDb : Math.max(rawPeakDb, prevState.db - (24 * dtSec));
+        if (displayDb <= -60 && peak <= 0.00015) {
+          displayDb = -72;
         }
-        const db = 20 * Math.log10(Math.max(1e-5, rms));
-        const pct = Math.max(0, Math.min(100, ((db + 60) / 60) * 100));
-        return { pct, rms, peak };
+        this._meterSmoothedDb.set(analyser, { db: displayDb, t: now });
+        if (displayDb <= -60) {
+          return { pct: 0, rms, peak, db: -Infinity };
+        }
+        const pct = dbToBroadcastVuPct(displayDb);
+        return { pct, rms, peak, db: displayDb };
       }
 
       hasActiveProgramVideo() {
@@ -20638,13 +20747,123 @@ Pues resucitaste, Rey`
       omniAudio.syncDspParameters();
     }
 
+    function syncCh1ControlsUI() {
+      const ch1 = fairlightState.channels[1];
+      const hi = document.getElementById('ch1EqHi');
+      const mid = document.getElementById('ch1EqMid');
+      const lo = document.getElementById('ch1EqLo');
+      if (hi) { hi.value = ch1.eqHi; const el = document.getElementById('ch1EqHiVal'); if (el) el.textContent = `${ch1.eqHi > 0 ? '+' : ''}${ch1.eqHi}dB`; }
+      if (mid) { mid.value = ch1.eqMid; const el = document.getElementById('ch1EqMidVal'); if (el) el.textContent = `${ch1.eqMid > 0 ? '+' : ''}${ch1.eqMid}dB`; }
+      if (lo) { lo.value = ch1.eqLo; const el = document.getElementById('ch1EqLoVal'); if (el) el.textContent = `${ch1.eqLo > 0 ? '+' : ''}${ch1.eqLo}dB`; }
+      const compBtn = document.getElementById('ch1CompToggleBtn');
+      if (compBtn) {
+        if (ch1.comp) {
+          compBtn.textContent = 'ON';
+          compBtn.className = 'px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[9px] font-mono font-bold';
+        } else {
+          compBtn.textContent = 'OFF';
+          compBtn.className = 'px-1.5 py-0.2 rounded bg-slate-800 text-slate-500 border border-slate-700 text-[9px] font-mono font-bold';
+        }
+      }
+      const rawBtn = document.getElementById('btnRawMusicMode');
+      const rawLbl = document.getElementById('rawMusicModeBtnLabel');
+      const isRaw = fairlightState.rawMusicMode !== false;
+      if (rawBtn && rawLbl) {
+        if (isRaw) {
+          rawBtn.className = 'px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-xs font-bold text-emerald-300 flex items-center gap-1.5 transition active:scale-95';
+          rawLbl.textContent = 'Música Pura USB (RAW): ON';
+        } else {
+          rawBtn.className = 'px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-bold text-amber-300 flex items-center gap-1.5 transition active:scale-95';
+          rawLbl.textContent = 'Filtro Voz Directa: ON';
+        }
+      }
+    }
+
+    async function toggleRawMusicAudioMode() {
+      fairlightState.rawMusicMode = !(fairlightState.rawMusicMode !== false);
+      if (fairlightState.rawMusicMode) {
+        fairlightState.channels[1].comp = false;
+        fairlightState.channels[1].eqHi = 0;
+        fairlightState.channels[1].eqMid = 0;
+        fairlightState.channels[1].eqLo = 0;
+        fairlightState.master.limiter = false;
+      }
+      syncCh1ControlsUI();
+      omniAudio.syncDspParameters();
+
+      // Reconectar entradas físicas activas con las nuevas restricciones WebRTC RAW / Voz
+      if (hardwareConfig && hardwareConfig.audioInput && hardwareConfig.audioInput.deviceId && hardwareConfig.audioInput.type === 'hardware') {
+        await connectAudioStream(hardwareConfig.audioInput.deviceId);
+      }
+      if (hardwareConfig && hardwareConfig.audioInput2 && hardwareConfig.audioInput2.deviceId && hardwareConfig.audioInput2.type === 'hardware') {
+        await connectAudioCh2Stream(hardwareConfig.audioInput2.deviceId);
+      }
+      updateUsbSignalDiagnosticUI();
+      showToast(
+        fairlightState.rawMusicMode
+          ? '🎸 Modo Música Pura USB (RAW Estéreo): 0% filtros de voz, instrumentos al 100%'
+          : '🎙️ Modo Micrófono Hablado: filtro de voz activado',
+        fairlightState.rawMusicMode ? '🎸' : '🎙️'
+      );
+    }
+
+    function updateUsbSignalDiagnosticUI() {
+      const diagText = document.getElementById('fairlightHardwareDiagText');
+      const badge = document.getElementById('fairlightUsbSignalBadge');
+      if (!diagText || !badge) return;
+
+      const stream = (typeof activeHardwareStreams !== 'undefined') ? activeHardwareStreams.audio : null;
+      const track = stream && stream.getAudioTracks && stream.getAudioTracks()[0];
+      const isRaw = fairlightState.rawMusicMode !== false;
+
+      if (!track || track.readyState !== 'live') {
+        badge.textContent = isRaw ? 'RAW ESTÉREO 256kbps' : 'MODO VOZ';
+        badge.className = 'text-[10px] font-mono text-emerald-300 bg-emerald-500/10 px-2.5 py-0.5 rounded border border-emerald-500/25 shrink-0';
+        return;
+      }
+
+      let settings = {};
+      try { settings = track.getSettings ? track.getSettings() : {}; } catch (e) {}
+      const chCount = settings.channelCount || 2;
+      const sr = settings.sampleRate ? `${(settings.sampleRate / 1000).toFixed(1).replace('.0', '')}kHz` : '48kHz';
+      const nsActive = Boolean(settings.noiseSuppression);
+      const ecActive = Boolean(settings.echoCancellation);
+      const agcActive = Boolean(settings.autoGainControl);
+
+      if (isRaw && (nsActive || ecActive || agcActive)) {
+        badge.textContent = `⚠️ FILTRO DRIVER ACTIVO (${chCount}CH)`;
+        badge.className = 'text-[10px] font-mono text-amber-300 bg-amber-500/15 px-2.5 py-0.5 rounded border border-amber-500/40 shrink-0';
+        diagText.innerHTML = `<b>Aviso de Driver USB (${track.label || 'Audio USB'}):</b> El sistema operativo reporta filtros de voz activos. En <b>Windows → Configuración → Sonido → Entrada USB</b> desactiva <b>"Mejoras de audio"</b> para que no recorte instrumentos.`;
+      } else if (isRaw && chCount === 1) {
+        badge.textContent = `USB RAW 1CH • ${sr} • FILTROS OFF`;
+        badge.className = 'text-[10px] font-mono text-sky-300 bg-sky-500/15 px-2.5 py-0.5 rounded border border-sky-500/35 shrink-0';
+        diagText.innerHTML = `<b>✅ Señal USB Limpia sin filtros de voz (${track.label || 'Consola USB'}):</b> Instrumentos protegidos al 100%. <i>Nota: Windows está entregando 1 canal; si deseas Estéreo L/R cámbialo a "2 canales" en Propiedades de Sonido de Windows.</i>`;
+      } else if (isRaw) {
+        badge.textContent = `✅ USB RAW ${chCount}CH • ${sr} • 256kbps`;
+        badge.className = 'text-[10px] font-mono text-emerald-300 bg-emerald-500/15 px-2.5 py-0.5 rounded border border-emerald-500/35 shrink-0';
+        diagText.innerHTML = `<b>✅ Consola USB en Modo Música Pura (${track.label || 'Audio USB'}):</b> ${chCount} canales a ${sr}, <b>0% supresión de ruido</b>, EQ plana 0 dB y grabación/stream a <b>256 kbps Estéreo</b>.`;
+      } else {
+        badge.textContent = `🎙️ FILTRO VOZ ACTIVO`;
+        badge.className = 'text-[10px] font-mono text-amber-300 bg-amber-500/15 px-2.5 py-0.5 rounded border border-amber-500/35 shrink-0';
+        diagText.innerHTML = `<b>Modo Micrófono Hablado:</b> Supresión de ruido activa (úsalo solo para micrófono sin consola; para alabanza activa <b>Música Pura USB</b>).`;
+      }
+    }
+
     function switchFairlightMode(mode) {
       fairlightState.mode = mode;
       const notice = document.getElementById('fairlightModeNoticeFOH');
-      if (notice) {
-        if (mode === 'foh') notice.classList.remove('hidden');
-        else notice.classList.add('hidden');
+      if (notice) notice.classList.remove('hidden');
+
+      if (mode === 'foh') {
+        fairlightState.rawMusicMode = true;
+        fairlightState.channels[1].comp = false;
+        fairlightState.channels[1].eqHi = 0;
+        fairlightState.channels[1].eqMid = 0;
+        fairlightState.channels[1].eqLo = 0;
+        fairlightState.master.limiter = false;
       }
+      syncCh1ControlsUI();
+      omniAudio.syncDspParameters();
 
       const ch1Card = document.getElementById('ch1Fader') ? document.getElementById('ch1Fader').closest('.w-48') : null;
       if (ch1Card) {
@@ -20652,14 +20871,14 @@ Pues resucitaste, Rey`
         const title = ch1Card.querySelector('span.text-xs.font-bold');
         const sub = ch1Card.querySelector('span.text-\\[10px\\].text-slate-400');
         if (mode === 'foh') {
-          if (badge) badge.textContent = 'CH 1-2 • FOH';
-          if (title) title.textContent = 'Consola de Sala (FOH)';
-          if (sub) sub.textContent = 'Pastor + Alabanza General';
-          showToast('Modo Mezcla de Sala (FOH) activado', '🎚️');
+          if (badge) badge.textContent = 'CH 1-2 • USB FOH';
+          if (title) title.textContent = 'Consola de Sala (USB)';
+          if (sub) sub.textContent = 'Alabanza + Predicación';
+          showToast('🎸 Modo Consola de Sala USB (Música Pura RAW Estéreo) activado', '🎚️');
         } else {
-          if (badge) badge.textContent = 'CH 1 • MIC';
-          if (title) title.textContent = 'Pastor Principal';
-          if (sub) sub.textContent = 'Púlpito / Lavalier';
+          if (badge) badge.textContent = 'CH 1 • DIRECT';
+          if (title) title.textContent = 'Canal 1 Principal';
+          if (sub) sub.textContent = 'Entrada Directa';
           showToast('Modo Canales Separados (Direct Outs) activado', '🎙️');
         }
       }
@@ -20893,15 +21112,15 @@ Pues resucitaste, Rey`
     function updateAudioStatusIndicators() {
       const hasMic = hasRealAudioInputConnected() || hasRealCh2InputConnected();
       const hasAnySrc = (typeof omniAudio !== 'undefined' && omniAudio.hasAnySignalSource()) || hasMic;
-      const isLayerOn = typeof layerPower === 'undefined' ? true : Boolean(layerPower[5]);
-      const isMasterMuted = typeof fairlightState !== 'undefined' && fairlightState.master && Boolean(fairlightState.master.mute);
+      const isMasterMuted = (typeof fairlightState !== 'undefined' && fairlightState.master && Boolean(fairlightState.master.mute)) ||
+                            (typeof isStreamAudioMuted !== 'undefined' && Boolean(isStreamAudioMuted));
 
       const audioLabel = document.getElementById('audioLabelMute');
       if (audioLabel) {
-        if (!isLayerOn || isMasterMuted) {
+        if (isMasterMuted) {
           audioLabel.innerHTML = '<span class="text-rose-400 font-bold">MUTED</span>';
         } else if (hasMic) {
-          audioLabel.innerHTML = '<span class="text-emerald-400 font-bold">REAL</span>';
+          audioLabel.innerHTML = '<span class="text-emerald-400 font-bold">USB ON</span>';
         } else if (hasAnySrc) {
           audioLabel.innerHTML = '<span class="text-sky-400 font-bold">DSP ON</span>';
         } else {
@@ -20911,11 +21130,11 @@ Pues resucitaste, Rey`
 
       const topBadge = document.getElementById('topAudioStatusBadge');
       if (topBadge) {
-        if (!isLayerOn || isMasterMuted) {
+        if (isMasterMuted) {
           topBadge.textContent = 'MUTED';
           topBadge.className = 'text-xs font-mono text-rose-400 bg-rose-500/10 px-2 py-1 rounded-lg border border-rose-500/30 whitespace-nowrap shrink-0';
         } else if (hasMic) {
-          topBadge.textContent = 'MIC REAL ON';
+          topBadge.textContent = (fairlightState.rawMusicMode !== false) ? 'USB RAW ON' : 'MIC VOZ ON';
           topBadge.className = 'text-xs font-mono text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded-lg border border-emerald-500/20 whitespace-nowrap shrink-0';
         } else if (hasAnySrc) {
           topBadge.textContent = 'BUS DSP ON';
@@ -20928,12 +21147,12 @@ Pues resucitaste, Rey`
 
       const busBadge = document.getElementById('fairlightBusStatusBadge');
       if (busBadge) {
-        if (!isLayerOn || isMasterMuted) {
+        if (isMasterMuted) {
           busBadge.className = 'flex items-center gap-1.5 bg-rose-950/50 border border-rose-500/30 px-2.5 py-1.5 rounded-lg text-xs font-mono text-rose-300 font-semibold';
           busBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-500"></span><span>MUTED</span>';
         } else if (hasAnySrc) {
           busBadge.className = 'flex items-center gap-1.5 bg-emerald-950/40 border border-emerald-500/30 px-2.5 py-1.5 rounded-lg text-xs font-mono text-emerald-300 font-semibold';
-          busBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span><span>BUS DSP 48kHz</span>';
+          busBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span><span>RAW ESTÉREO</span>';
         } else {
           busBadge.className = 'flex items-center gap-1.5 bg-slate-800/80 border border-slate-700 px-2.5 py-1.5 rounded-lg text-xs font-mono text-slate-400 font-semibold';
           busBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-slate-500"></span><span>SIN ENTRADA</span>';
@@ -20942,11 +21161,11 @@ Pues resucitaste, Rey`
 
       const masterStatus = document.getElementById('masterBusStatusLabel');
       if (masterStatus) {
-        if (!isLayerOn || isMasterMuted) {
+        if (isMasterMuted) {
           masterStatus.textContent = 'MUTED';
           masterStatus.className = 'text-[9px] font-mono text-rose-400 font-bold';
         } else if (hasMic) {
-          masterStatus.textContent = 'MIC + DSP';
+          masterStatus.textContent = (fairlightState.rawMusicMode !== false) ? 'USB RAW 256k' : 'MIC + DSP';
           masterStatus.className = 'text-[9px] font-mono text-emerald-400 font-bold';
         } else if (hasAnySrc) {
           masterStatus.textContent = 'DSP ACTIVO';
@@ -20955,6 +21174,9 @@ Pues resucitaste, Rey`
           masterStatus.textContent = 'SIN ENTRADA';
           masterStatus.className = 'text-[9px] font-mono text-slate-400 font-bold';
         }
+      }
+      if (typeof updateUsbSignalDiagnosticUI === 'function') {
+        updateUsbSignalDiagnosticUI();
       }
     }
 
@@ -20979,21 +21201,21 @@ Pues resucitaste, Rey`
           const isAudioViewVisible = viewAudioEl && !viewAudioEl.classList.contains('hidden');
           if (!document.hidden && isAudioViewVisible) {
             const ch1Vu = document.getElementById('ch1VuMeter');
-            if (ch1Vu) ch1Vu.style.height = `${m.ch1Pct}%`;
+            setVerticalVuLevel(ch1Vu, m.ch1Pct);
 
             const grBar = document.getElementById('ch1GrMeter');
             if (grBar) grBar.style.width = `${m.ch1GrPct}%`;
 
             const ch2Vu = document.getElementById('ch2VuMeter');
-            if (ch2Vu) ch2Vu.style.height = `${m.ch2Pct}%`;
+            setVerticalVuLevel(ch2Vu, m.ch2Pct);
 
             const ch3VuL = document.getElementById('ch3VuMeterL');
-            if (ch3VuL) ch3VuL.style.height = `${m.ch3PctL}%`;
+            setVerticalVuLevel(ch3VuL, m.ch3PctL);
             const ch3VuR = document.getElementById('ch3VuMeterR');
-            if (ch3VuR) ch3VuR.style.height = `${m.ch3PctR}%`;
+            setVerticalVuLevel(ch3VuR, m.ch3PctR);
 
             const ch4Vu = document.getElementById('ch4VuMeter');
-            if (ch4Vu) ch4Vu.style.height = `${m.ch4Pct}%`;
+            setVerticalVuLevel(ch4Vu, m.ch4Pct);
 
             const duckTag = document.getElementById('ch4DuckingActiveTag');
             if (duckTag) {
@@ -21003,14 +21225,14 @@ Pues resucitaste, Rey`
 
             const mVuL = document.getElementById('masterVuMeterL');
             const mVuR = document.getElementById('masterVuMeterR');
-            if (mVuL) mVuL.style.height = `${m.masterPctL}%`;
-            if (mVuR) mVuR.style.height = `${m.masterPctR}%`;
+            setVerticalVuLevel(mVuL, m.masterPctL);
+            setVerticalVuLevel(mVuR, m.masterPctR);
 
             const peakEl = document.getElementById('masterTruePeakDisplay');
             if (peakEl) {
               peakEl.textContent = isFinite(m.peakDb) ? `${m.peakDb.toFixed(1)} dBFS` : '-- dBFS';
               peakEl.className = isFinite(m.peakDb)
-                ? (m.peakDb > -2 ? 'text-rose-400 font-bold' : 'text-emerald-400 font-bold')
+                ? (m.peakDb > -3 ? 'text-rose-400 font-bold' : (m.peakDb > -12 ? 'text-amber-300 font-bold' : 'text-emerald-400 font-bold'))
                 : 'text-slate-400';
             }
 
@@ -21128,7 +21350,15 @@ Pues resucitaste, Rey`
 
       try {
         if (promptUser) {
-          const tempStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true }).catch(err => {
+          const tempStream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: {
+              echoCancellation: false,
+              noiseSuppression: false,
+              autoGainControl: false,
+              voiceIsolation: false
+            }
+          }).catch(err => {
             console.log('Permission fallback:', err);
             return navigator.mediaDevices.getUserMedia({ video: true }).catch(() => null);
           });
@@ -21650,21 +21880,51 @@ Pues resucitaste, Rey`
     }
 
     function buildAudioConstraintsForDevice(deviceId, exactMode = true) {
-      const dev = (typeof detectedAudioDevices !== 'undefined') ? detectedAudioDevices.find(d => d.deviceId === deviceId) : null;
-      const savedLabel = (hardwareConfig && hardwareConfig.audioInput && hardwareConfig.audioInput.deviceId === deviceId)
-        ? hardwareConfig.audioInput.label
-        : ((hardwareConfig && hardwareConfig.audioInput2 && hardwareConfig.audioInput2.deviceId === deviceId) ? hardwareConfig.audioInput2.label : '');
-      const label = ((dev && dev.label) || savedLabel || '').toLowerCase();
-      const isDedicatedInterface = /usb|scarlett|behringer|yamaha|focusrite|allen|midas|soundcraft|presonus|mackie|interface|mixer|consola|line in|aux/i.test(label);
-      const constraints = {
-        echoCancellation: !isDedicatedInterface,
-        noiseSuppression: !isDedicatedInterface,
-        autoGainControl: false
-      };
+      const isRawMusic = (typeof fairlightState === 'undefined') || (fairlightState.rawMusicMode !== false);
+      const constraints = isRawMusic
+        ? {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false,
+            voiceIsolation: false,
+            googEchoCancellation: false,
+            googAutoGainControl: false,
+            googAutoGainControl2: false,
+            googNoiseSuppression: false,
+            googHighpassFilter: false,
+            googTypingNoiseDetection: false,
+            googAudioMirroring: false,
+            channelCount: { ideal: 2 },
+            sampleRate: { ideal: 48000 },
+            latency: { ideal: 0 }
+          }
+        : {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: false
+          };
       if (deviceId && deviceId !== 'default' && deviceId !== 'none') {
         constraints.deviceId = exactMode ? { exact: deviceId } : { ideal: deviceId };
       }
       return constraints;
+    }
+
+    async function enforceRawTrackConstraints(stream) {
+      if (!stream || !stream.getAudioTracks) return;
+      const isRawMusic = (typeof fairlightState === 'undefined') || (fairlightState.rawMusicMode !== false);
+      if (!isRawMusic) return;
+      for (const track of stream.getAudioTracks()) {
+        try {
+          if (track.applyConstraints) {
+            await track.applyConstraints({
+              echoCancellation: false,
+              noiseSuppression: false,
+              autoGainControl: false,
+              voiceIsolation: false
+            });
+          }
+        } catch (e) {}
+      }
     }
 
     async function connectAudioStream(deviceId) {
@@ -21688,6 +21948,7 @@ Pues resucitaste, Rey`
           }).catch(() => null);
         }
         if (!stream) return;
+        await enforceRawTrackConstraints(stream);
         activeHardwareStreams.audio = stream;
         omniAudio.connectCh1Stream(stream);
         updateAudioStatusIndicators();
@@ -21732,6 +21993,7 @@ Pues resucitaste, Rey`
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: buildAudioConstraintsForDevice(deviceId, true)
         });
+        await enforceRawTrackConstraints(stream);
         activeHardwareStreams.audio2 = stream;
         omniAudio.connectCh2Stream(stream);
         updateAudioStatusIndicators();
@@ -24099,21 +24361,22 @@ Pues resucitaste, Rey`
               const vuL = document.getElementById('vuLeft');
               const vuR = document.getElementById('vuRight');
               const metrics = (typeof omniAudio !== 'undefined') ? omniAudio.lastMetrics : null;
-              const isMasterUnmuted = Boolean(layerPower[5]) && !(typeof fairlightState !== 'undefined' && fairlightState.master && fairlightState.master.mute);
+              const isMasterUnmuted = !(typeof fairlightState !== 'undefined' && fairlightState.master && fairlightState.master.mute) &&
+                                      !(typeof isStreamAudioMuted !== 'undefined' && isStreamAudioMuted);
               const pgmPctL = (isMasterUnmuted && metrics) ? metrics.masterPctL : 0;
               const pgmPctR = (isMasterUnmuted && metrics) ? metrics.masterPctR : 0;
-              if (vuL) vuL.style.height = `${pgmPctL}%`;
-              if (vuR) vuR.style.height = `${pgmPctR}%`;
+              setVerticalVuLevel(vuL, pgmPctL);
+              setVerticalVuLevel(vuR, pgmPctR);
             }
 
             if (isHwModalVisible) {
               const rawCh1Pct = measureRealAudioInputLevelPct();
               const modalMeter = document.getElementById('hwModalAudioMeter');
-              if (modalMeter) modalMeter.style.width = `${rawCh1Pct}%`;
+              setHorizontalVuLevel(modalMeter, rawCh1Pct);
 
               const rawCh2Pct = typeof measureRealCh2InputLevelPct === 'function' ? measureRealCh2InputLevelPct() : 0;
               const modalMeterCh2 = document.getElementById('hwModalAudioMeterCh2');
-              if (modalMeterCh2) modalMeterCh2.style.width = `${rawCh2Pct}%`;
+              setHorizontalVuLevel(modalMeterCh2, rawCh2Pct);
             }
           }
         }
@@ -24855,7 +25118,10 @@ Pues resucitaste, Rey`
         masterRecordedChunks = [];
         masterRecordedBytes = 0;
 
-        const options = { videoBitsPerSecond: 8000000 };
+        const options = {
+          videoBitsPerSecond: 8000000,
+          audioBitsPerSecond: 256000
+        };
         if (selectedMime) options.mimeType = selectedMime;
 
         masterMediaRecorder = new MediaRecorder(recordStream, options);
