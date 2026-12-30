@@ -7205,6 +7205,45 @@ Te adoraré, te adoraré..."
         syncPadStreamTally(true);
       }
 
+      if (layerId === 5) {
+        if (typeof fairlightState !== 'undefined' && fairlightState.master) {
+          fairlightState.master.mute = !layerPower[5];
+          const mBtn = document.getElementById('masterAudioMuteBtn');
+          const mLabel = document.getElementById('masterAudioMuteLabel');
+          if (mBtn) {
+            if (fairlightState.master.mute) {
+              mBtn.className = 'w-full py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-black text-xs border border-rose-500 transition active:scale-95 shadow-lg shadow-rose-600/30';
+              if (mLabel) mLabel.textContent = 'MUTED (EN SILENCIO)';
+            } else {
+              mBtn.className = 'w-full py-1.5 rounded-lg bg-slate-900 hover:bg-rose-950 text-slate-200 hover:text-rose-300 font-black text-xs border border-slate-800 transition active:scale-95 shadow';
+              if (mLabel) mLabel.textContent = 'MASTER MUTE';
+            }
+          }
+        }
+        if (layerPower[5] && typeof isStreamAudioMuted !== 'undefined' && isStreamAudioMuted) {
+          isStreamAudioMuted = false;
+          try { localStorage.setItem('omnicast_stream_audio_muted', 'false'); } catch (e) {}
+        }
+        if (typeof omniAudio !== 'undefined') {
+          omniAudio.syncDspParameters();
+        }
+        const effectiveMuted = isEffectiveStreamAudioMuted();
+        if (typeof liveStreamWs !== 'undefined' && liveStreamWs && liveStreamWs.readyState === WebSocket.OPEN) {
+          try {
+            liveStreamWs.send(JSON.stringify({ action: 'set_audio_mute', muted: effectiveMuted }));
+          } catch (e) {}
+        }
+        if (typeof updateStreamAudioButtonUI === 'function') updateStreamAudioButtonUI();
+        if (typeof showToast === 'function') {
+          showToast(
+            layerPower[5]
+              ? '🔊 Capa 5 (Audio) ENCENDIDA: Audio activo en transmisión'
+              : '🔇 Capa 5 (Audio) APAGADA: Audio de transmisión silenciado',
+            layerPower[5] ? '🔊' : '🔇'
+          );
+        }
+      }
+
       updateLayerPowerUI(layerId);
       if (typeof updateWirecastRackUI === 'function') {
         updateWirecastRackUI();
@@ -7482,11 +7521,13 @@ Te adoraré, te adoraré..."
             lyricsStyleConfig.videoLoopUrl = '';
             themesPalette.custom.css = `url("${data.url}") center / cover no-repeat`;
 
+            const prevLoopActiveId = getActiveProjectedItemId();
             if (Array.isArray(data.libraryItems)) {
               libraryItems.splice(0, libraryItems.length, ...data.libraryItems);
             } else if (data.item) {
               libraryItems.unshift(data.item);
             }
+            restoreActiveProjectedItemById(prevLoopActiveId);
             renderSongsList();
             renderMediaCatalogModal();
 
@@ -7528,11 +7569,13 @@ Te adoraré, te adoraré..."
             lyricsStyleConfig.videoLoopUrl = vUrl;
             themesPalette.custom.css = 'linear-gradient(135deg, #090d16 0%, #1e1b4b 100%)';
 
+            const prevVidLoopActiveId = getActiveProjectedItemId();
             if (Array.isArray(data.libraryItems)) {
               libraryItems.splice(0, libraryItems.length, ...data.libraryItems);
             } else if (data.item) {
               libraryItems.unshift(data.item);
             }
+            restoreActiveProjectedItemById(prevVidLoopActiveId);
             if (Array.isArray(data.layer3Videos)) {
               layer3Videos = data.layer3Videos;
             }
@@ -12599,11 +12642,13 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         });
         const resp = await res.json();
         if (res.ok && resp.success) {
+          const prevYtActiveId = getActiveProjectedItemId();
           if (Array.isArray(resp.libraryItems)) {
             libraryItems.splice(0, libraryItems.length, ...resp.libraryItems);
           } else if (resp.item) {
             libraryItems.unshift(resp.item);
           }
+          if (!goToLive) restoreActiveProjectedItemById(prevYtActiveId);
           if (Array.isArray(resp.layer3Videos)) {
             layer3Videos = resp.layer3Videos;
           }
@@ -12615,7 +12660,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
           const searchIn = document.getElementById('catalogVideosSearchInput');
           if (searchIn) searchIn.value = '';
           renderSongsList();
-          renderSlidesGrid();
+          if (goToLive) renderSlidesGrid();
           renderLayer3VideoShots();
           renderCatalogVideos();
           if (goToLive && createdId) {
@@ -13113,7 +13158,9 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         ]
       };
 
+      const prevSingleActiveId = getActiveProjectedItemId();
       libraryItems.unshift(newItem);
+      restoreActiveProjectedItemById(prevSingleActiveId);
       if (!serviceItemIds.includes(newItem.id)) {
         serviceItemIds.unshift(newItem.id);
         saveServiceItems();
@@ -13121,7 +13168,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
 
       renderSongsList();
       saveDatabaseToServer();
-      showToast(`📖 ${title} agregado al Servicio de Hoy`, '✓');
+      showToast(`📖 ${title} agregado al Servicio de Hoy (sin alterar proyección activa)`, '✓');
     }
 
     // Añadir todo el capítulo completo al Servicio de Hoy (Diapositiva por cada versículo)
@@ -13160,7 +13207,11 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         slides: slides
       };
 
+      const prevChapActiveId = getActiveProjectedItemId();
       libraryItems.unshift(newItem);
+      if (!andProjectNow) {
+        restoreActiveProjectedItemById(prevChapActiveId);
+      }
       if (!serviceItemIds.includes(newItem.id)) {
         serviceItemIds.unshift(newItem.id);
         saveServiceItems();
@@ -13170,7 +13221,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       saveDatabaseToServer();
 
       if (andProjectNow) {
-        selectItem(0);
+        selectItem(newItem.id);
         if (!layerPower[2]) {
           layerPower[2] = true;
           updateLayerPowerUI(2);
@@ -13294,10 +13345,14 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         });
         const data = await res.json();
         if (res.ok && data.success) {
+          const prevImgActiveId = getActiveProjectedItemId();
           if (Array.isArray(data.libraryItems)) {
             libraryItems.splice(0, libraryItems.length, ...data.libraryItems);
           } else if (data.item) {
             libraryItems.unshift(data.item);
+          }
+          if (!andProjectNow) {
+            restoreActiveProjectedItemById(prevImgActiveId);
           }
           const createdId = data.item ? data.item.id : (libraryItems[0] ? libraryItems[0].id : null);
           if (createdId && !serviceItemIds.includes(createdId)) {
@@ -14201,6 +14256,27 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       });
     })();
 
+    function getActiveProjectedItemId() {
+      return (Array.isArray(libraryItems) && libraryItems[currentItemIndex] && libraryItems[currentItemIndex].id)
+        ? libraryItems[currentItemIndex].id
+        : null;
+    }
+
+    function restoreActiveProjectedItemById(savedId) {
+      if (!savedId || !Array.isArray(libraryItems)) return;
+      const idx = libraryItems.findIndex(it => it && it.id === savedId);
+      if (idx !== -1 && idx !== currentItemIndex) {
+        currentItemIndex = idx;
+      }
+    }
+
+    function isEffectiveStreamAudioMuted() {
+      const l5Off = (typeof layerPower !== 'undefined' && layerPower && layerPower[5] === false);
+      const mMute = Boolean(typeof fairlightState !== 'undefined' && fairlightState.master && fairlightState.master.mute);
+      const sMute = Boolean(typeof isStreamAudioMuted !== 'undefined' && isStreamAudioMuted);
+      return l5Off || mMute || sMute;
+    }
+
     function selectItem(indexOrId) {
       let index = typeof indexOrId === "number" ? indexOrId : libraryItems.findIndex(i => i.id === indexOrId);
       if (index === -1 || !libraryItems[index]) return;
@@ -14614,11 +14690,18 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         studioMainEvtSource.addEventListener('state', (e) => {
           try {
             const state = JSON.parse(e.data);
+            const myChurch = getActiveChurchId();
+            if (state && state.churchId && state.churchId !== myChurch && !(myChurch === 'default' && state.churchId === 'default')) {
+              return;
+            }
             if (state && state.currentSlidePayload) applyRemoteLyricsStyleFromPayload(state.currentSlidePayload);
             if (typeof state.itemIndex === 'number' && typeof state.slideIndex === 'number') {
               const itemChanged = (state.itemIndex !== currentItemIndex);
               const slideChanged = (state.slideIndex !== currentSlideIndex);
               if (itemChanged || slideChanged) {
+                // Preservar siempre el estado actual de Program y Preview en el Switcher (nunca resetear cámaras/escenas por SSE)
+                const savedProg = (typeof wirecastState !== 'undefined' && wirecastState.program) ? { ...wirecastState.program } : null;
+                const savedPrev = (typeof wirecastState !== 'undefined' && wirecastState.preview) ? { ...wirecastState.preview } : null;
                 currentItemIndex = state.itemIndex;
                 currentSlideIndex = state.slideIndex;
                 renderSongsList();
@@ -14628,7 +14711,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
                 const activeItem = libraryItems[currentItemIndex];
                 const isVid = activeItem && !activeItem.isImage && (activeItem.category === 'medios' || Boolean(activeItem.isVideo) || Boolean(activeItem.videoUrl));
                 const progVid = document.getElementById('programMediaVideo');
-                if (isVid && activeItem.videoUrl && progVid) {
+                if (isVid && activeItem.videoUrl && progVid && !isLiveStreaming) {
                   const playableItemUrl = normalizePlayableVideoUrl(activeItem.videoUrl);
                   if (progVid.getAttribute('data-src') !== playableItemUrl) {
                     progVid.src = playableItemUrl;
@@ -14653,6 +14736,8 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
                 }
 
                 broadcastSlide(state.isBlackout, false);
+                if (savedProg && typeof wirecastState !== 'undefined') Object.assign(wirecastState.program, savedProg);
+                if (savedPrev && typeof wirecastState !== 'undefined') Object.assign(wirecastState.preview, savedPrev);
               }
             }
           } catch (err) {}
@@ -14718,7 +14803,9 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
           try {
             const d = JSON.parse(e.data);
             if (d && Array.isArray(d.libraryItems)) {
+              const prevActiveId = getActiveProjectedItemId();
               libraryItems.splice(0, libraryItems.length, ...d.libraryItems);
+              restoreActiveProjectedItemById(prevActiveId);
               if (Array.isArray(d.layer3Videos)) {
                 layer3Videos = d.layer3Videos;
               }
@@ -15531,7 +15618,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         }
       }
 
-      // Asegurar que ninguna toma de cámara quede en modo PiP accidental y limpiar solo el ID demo obsoleto SnmprNK_Yyo
+      // Asegurar que ninguna toma de cámara quede en modo PiP accidental o con videoUrl obsoleta que bloquee OBSBOT/cámaras
       let shotsSanitized = false;
       if (loaded && loaded[4]) {
         loaded[4].forEach(s => {
@@ -15540,7 +15627,10 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
             if (!keepChannel) s.channel = s.id;
             if (s.type === 'pip') s.type = 'camera';
           }
-          if (s.videoUrl && s.videoUrl.includes('SnmprNK_Yyo')) {
+          if (s.type !== 'video' && s.videoUrl) {
+            s.videoUrl = '';
+            shotsSanitized = true;
+          } else if (s.videoUrl && s.videoUrl.includes('SnmprNK_Yyo')) {
             s.videoUrl = '';
             shotsSanitized = true;
           }
@@ -15958,8 +16048,10 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       }
 
       if (btnDel) {
-        // Permitir borrar si es una ranura adicional (id > 4 o isNew)
-        if (shot.id > 3 || (currentEditingShotContext && currentEditingShotContext.isNew)) {
+        // En Capa 4 permitir eliminar cualquier ranura mientras quede al menos 1 (o id > 3 en otras capas)
+        const layerList = shotConfig[layerId] || [];
+        const canDeleteLayer4 = (layerId === 4 && layerList.length > 1);
+        if (canDeleteLayer4 || shot.id > 3 || (currentEditingShotContext && currentEditingShotContext.isNew)) {
           btnDel.classList.remove('hidden');
         } else {
           btnDel.classList.add('hidden');
@@ -16198,7 +16290,8 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         `;
       } else if (layerId === 4) {
         const curType = shot.type || (shot.id === 5 ? 'video' : (shot.id === 4 ? 'pip' : 'camera'));
-        const curChannel = shot.channel || (shot.id <= 4 ? shot.id : 1);
+        const curChannel = shot.deviceId ? `dev_${shot.deviceId}` : (shot.channel || (shot.id <= 4 ? shot.id : 1));
+        setTimeout(() => { if (typeof refreshDetectedCameraButtonsInShotModal === 'function') refreshDetectedCameraButtonsInShotModal(); }, 40);
 
         specHtml = `
           <div class="space-y-2">
@@ -16262,6 +16355,11 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
               <button type="button" onclick="scanDevicesFromShotModal()" class="text-[10px] font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 transition bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-500/30">
                 <i data-lucide="refresh-cw" class="w-3 h-3"></i> <span>Escanear USB/OBSBOT</span>
               </button>
+            </div>
+
+            <!-- Cámaras Físicas USB / OBSBOT Detectadas (Clic directo para asignar a este botón) -->
+            <div id="shotPhysicalDevicesBox" class="space-y-1.5">
+              ${typeof buildPhysicalCameraButtonsHtml === 'function' ? buildPhysicalCameraButtonsHtml(curChannel) : ''}
             </div>
 
             <!-- Grid de Canales con Botones Táctiles Reales (100% interactivos) -->
@@ -16690,14 +16788,69 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       updateShotModalPreview();
     }
 
+    function buildPhysicalCameraButtonsHtml(selectedVal) {
+      if (!Array.isArray(detectedVideoDevices) || detectedVideoDevices.length === 0) {
+        return `<div class="p-2 rounded-lg bg-slate-950/70 border border-slate-800 text-[10.5px] text-slate-400 flex items-center justify-between">
+          <span>Haz clic en <b class="text-emerald-300">Escanear USB/OBSBOT</b> arriba para listar tus cámaras OBSBOT o USB conectadas.</span>
+        </div>`;
+      }
+      const cards = detectedVideoDevices.map((dev, idx) => {
+        if (!dev || !dev.deviceId) return '';
+        const rawLabel = dev.label || `Cámara USB #${idx + 1}`;
+        const isObsbot = /obsbot/i.test(rawLabel);
+        const isHdmi = /(cam link|elgato|usb video|capture|hdmi|avermedia)/i.test(rawLabel);
+        const val = `dev_${dev.deviceId}`;
+        const safeVal = val.replace(/'/g, "\\'");
+        const isSel = String(selectedVal) === val;
+        const icon = isObsbot ? '🤖' : (isHdmi ? '⚡' : '📷');
+        const tag = isObsbot ? 'OBSBOT 1080p Directa' : (isHdmi ? 'Capturadora HDMI' : 'Cámara USB Física');
+        const cls = isSel
+          ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200 shadow-sm ring-1 ring-emerald-400/50'
+          : (isObsbot
+            ? 'border-emerald-500/40 bg-emerald-950/40 text-emerald-200 hover:border-emerald-400'
+            : 'border-slate-700 bg-slate-950 text-slate-300 hover:text-white hover:border-sky-500/50');
+        return `
+          <button type="button" onclick="selectShotCameraChannel('${safeVal}')" id="btnCamCh-${val.replace(/[^a-zA-Z0-9_-]/g, '_')}" data-cam-val="${val.replace(/"/g, '&quot;')}"
+                  class="flex items-center gap-2.5 p-2 rounded-xl border text-left text-xs transition ${cls}">
+            <span class="text-lg shrink-0">${icon}</span>
+            <div class="truncate min-w-0">
+              <span class="font-bold text-white block truncate">${rawLabel.replace(/</g, '&lt;')}</span>
+              <span class="text-[10px] ${isObsbot ? 'text-emerald-300 font-semibold' : 'text-slate-400'} block truncate">${tag}</span>
+            </div>
+          </button>`;
+      }).join('');
+      return `
+        <div class="text-[10px] font-bold text-emerald-300 uppercase tracking-wider">🤖 Cámaras Físicas USB / OBSBOT Conectadas:</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${cards}</div>
+        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider pt-1">Canales del Switcher:</div>`;
+    }
+
+    async function refreshDetectedCameraButtonsInShotModal() {
+      try {
+        if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+          const devs = await navigator.mediaDevices.enumerateDevices();
+          const vids = devs.filter(d => d.kind === 'videoinput' && d.deviceId);
+          if (vids.some(d => d.label)) {
+            detectedVideoDevices = vids;
+          }
+        }
+      } catch (e) {}
+      const box = document.getElementById('shotPhysicalDevicesBox');
+      const hiddenIn = document.getElementById('shotInputCameraChannel');
+      if (box) {
+        box.innerHTML = buildPhysicalCameraButtonsHtml(hiddenIn ? hiddenIn.value : '');
+      }
+    }
+
     function selectShotCameraChannel(chVal) {
       const hiddenIn = document.getElementById('shotInputCameraChannel');
       if (hiddenIn) hiddenIn.value = chVal;
 
       const chButtons = document.querySelectorAll('[id^="btnCamCh-"]');
       chButtons.forEach(btn => {
-        if (btn.id === `btnCamCh-${chVal}`) {
-          btn.className = 'flex items-center gap-2 p-2.5 rounded-xl border text-left text-xs transition border-sky-500 bg-sky-500/20 text-sky-300 shadow-sm';
+        const btnVal = btn.getAttribute('data-cam-val') || btn.id.replace('btnCamCh-', '');
+        if (btnVal === String(chVal) || btn.id === `btnCamCh-${chVal}`) {
+          btn.className = 'flex items-center gap-2 p-2.5 rounded-xl border text-left text-xs transition border-emerald-400 bg-emerald-500/20 text-emerald-200 shadow-sm ring-1 ring-emerald-400/50';
         } else {
           btn.className = 'flex items-center gap-2 p-2.5 rounded-xl border border-slate-700 bg-slate-950 text-slate-400 hover:text-white text-left text-xs transition';
         }
@@ -16705,18 +16858,33 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
 
       const titleIn = document.getElementById('shotInputTitle');
       const subIn = document.getElementById('shotInputSubtitle');
-      const chNames = {
-        '1': { title: 'CAM 1', sub: 'Púlpito Principal' },
-        '2': { title: 'CAM 2', sub: 'Altar Abierto' },
-        '3': { title: 'CAM 3', sub: 'Músicos / Alabanza' },
-        '4': { title: 'CAM 4 / PiP', sub: 'Pastor + Pantalla' },
-        '5': { title: 'CAM 5 / AUX', sub: 'Ingest Extra' },
-        'mobile': { title: 'CAM CELULAR', sub: 'OmniCast Mobile Cam' },
-        'screen': { title: 'PANTALLA', sub: 'PowerPoint / ProPresenter' }
-      };
-      if (chNames[chVal]) {
-        if (titleIn) titleIn.value = chNames[chVal].title;
-        if (subIn) subIn.value = chNames[chVal].sub;
+      if (String(chVal).startsWith('dev_')) {
+        const devId = String(chVal).slice(4);
+        const dev = (detectedVideoDevices || []).find(d => d.deviceId === devId);
+        if (dev) {
+          const isObs = /obsbot/i.test(dev.label || '');
+          const slotNum = (currentEditingShotContext && currentEditingShotContext.shotId) ? currentEditingShotContext.shotId : 1;
+          if (titleIn && (!titleIn.value || /^CAM\s*\d|^TOMA\s*\d|^AUX/i.test(titleIn.value.trim()))) {
+            titleIn.value = isObs ? `CAM ${slotNum} (OBSBOT)` : `CAM ${slotNum}`;
+          }
+          if (subIn) {
+            subIn.value = dev.label || (isObs ? 'OBSBOT 1080p' : 'Cámara USB');
+          }
+        }
+      } else {
+        const chNames = {
+          '1': { title: 'CAM 1', sub: 'Púlpito Principal' },
+          '2': { title: 'CAM 2', sub: 'Altar Abierto' },
+          '3': { title: 'CAM 3', sub: 'Músicos / Alabanza' },
+          '4': { title: 'CAM 4 / PiP', sub: 'Pastor + Pantalla' },
+          '5': { title: 'CAM 5 / AUX', sub: 'Ingest Extra' },
+          'mobile': { title: 'CAM CELULAR', sub: 'OmniCast Mobile Cam' },
+          'screen': { title: 'PANTALLA', sub: 'PowerPoint / ProPresenter' }
+        };
+        if (chNames[chVal]) {
+          if (titleIn) titleIn.value = chNames[chVal].title;
+          if (subIn) subIn.value = chNames[chVal].sub;
+        }
       }
 
       const qrBox = document.getElementById('shotModalMobileQrBox');
@@ -16913,38 +17081,19 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       showToast('🔍 Escaneando cámaras USB, OBSBOT y HDMI...', 'info');
       await requestPermissionsAndScanDevices(true);
 
-      const sel = document.getElementById('shotInputCameraChannel');
-      if (sel) {
-        // Keep current selected channel
-        const currentVal = sel.value;
-
-        // Base options
-        let html = `
-          <option value="1">⛪ Canal 1: Púlpito Principal (Pastor con luces)</option>
-          <option value="2">✝️ Canal 2: Altar Abierto (Santuario panorámico)</option>
-          <option value="3">🎸 Canal 3: Músicos / Alabanza (Banda en vivo)</option>
-          <option value="4">🔲 Canal 4: Pastor + Pantalla (Split screen)</option>
-          <option value="5">⚡ Canal 5: Entrada Auxiliar / Ingest 5 Extra</option>
-          <option value="mobile">📱 OmniCast Mobile Cam (Celular por WiFi con Tally)</option>
-          <option value="screen">🖥️ Compartir Pantalla Directa (PowerPoint/ProPresenter)</option>
-        `;
-
-        // Add hardware detected devices
-        if (detectedVideoDevices && detectedVideoDevices.length > 0) {
-          detectedVideoDevices.forEach((dev, idx) => {
-            const isObsbot = /obsbot/i.test(dev.label);
-            const isHdmi = /(cam link|elgato|usb video|capture|hdmi|avermedia)/i.test(dev.label);
-            let prefix = '📷 ';
-            if (isObsbot) prefix = '🤖 [OBSBOT] ';
-            else if (isHdmi) prefix = '⚡ [HDMI] ';
-            html += `<option value="dev_${dev.deviceId}">${prefix}${dev.label || 'Cámara USB #' + (idx + 1)}</option>`;
-          });
-        }
-        sel.innerHTML = html;
-        sel.value = currentVal;
+      const hiddenIn = document.getElementById('shotInputCameraChannel');
+      const currentVal = hiddenIn ? hiddenIn.value : '1';
+      const box = document.getElementById('shotPhysicalDevicesBox');
+      if (box) {
+        box.innerHTML = buildPhysicalCameraButtonsHtml(currentVal);
+      }
+      // Si solo hay una OBSBOT detectada o aún no se había elegido dispositivo físico, preseleccionarla para facilitar 1 clic
+      const firstObsbot = (detectedVideoDevices || []).find(d => /obsbot/i.test(d.label || ''));
+      if (firstObsbot && !String(currentVal).startsWith('dev_')) {
+        selectShotCameraChannel(`dev_${firstObsbot.deviceId}`);
       }
 
-      showToast(`✓ ${detectedVideoDevices.length} cámara(s) detectadas y listas para asignar`, 'success');
+      showToast(`✓ ${detectedVideoDevices.length} cámara(s) detectadas — haz clic en tu OBSBOT y presiona Guardar`, 'success');
       if (window.lucide) lucide.createIcons();
     }
 
@@ -17059,23 +17208,31 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
           shot.badge = (typeof extractYouTubeId === 'function' && extractYouTubeId(shot.videoUrl)) ? '▶️ YouTube' : '1080p Video';
           shot.channel = null;
         } else if (shot.type === 'pip') {
+          shot.videoUrl = '';
+          shot.deviceId = '';
           shot.badge = '70/30 PiP';
           shot.channel = 4;
         } else if (shot.type === 'screen') {
+          shot.videoUrl = '';
+          shot.deviceId = '';
           shot.badge = 'Pantalla';
           shot.channel = 'screen';
         } else {
+          // Modo Cámara: limpiar cualquier videoUrl vieja para que Capa 4 jamás trate este botón como video
+          shot.videoUrl = '';
           shot.badge = 'CÁMARA';
           const chSel = document.getElementById('shotInputCameraChannel');
           if (chSel) {
             const chVal = chSel.value;
             if (chVal.startsWith('dev_')) {
               shot.deviceId = chVal.replace('dev_', '');
-              shot.channel = shotId <= 4 ? shotId : 5;
+              shot.channel = (shotId >= 1 && shotId <= 5) ? shotId : 5;
             } else if (chVal === 'mobile' || chVal === 'screen') {
+              shot.deviceId = '';
               shot.channel = chVal;
             } else {
-              shot.channel = parseInt(chVal, 10) || shotId;
+              shot.deviceId = '';
+              shot.channel = parseInt(chVal, 10) || ((shotId >= 1 && shotId <= 5) ? shotId : 1);
             }
           }
         }
@@ -17101,8 +17258,15 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
             if (typeof generateMobileCamQR === 'function') generateMobileCamQR(targetHwCh);
             if (typeof initStudioWebRTCForChannel === 'function') initStudioWebRTCForChannel(targetHwCh);
           } else if (shot.deviceId) {
+            const matchedDev = (detectedVideoDevices || []).find(d => d.deviceId === shot.deviceId);
+            const rawLbl = (matchedDev && matchedDev.label) ? matchedDev.label : shot.subtitle || shot.title;
+            const isObs = /obsbot/i.test(rawLbl);
             hardwareConfig.channels[targetHwCh].type = 'hardware';
             hardwareConfig.channels[targetHwCh].deviceId = shot.deviceId;
+            hardwareConfig.channels[targetHwCh].rawDeviceLabel = rawLbl;
+            if (isObs) hardwareConfig.channels[targetHwCh].sourceDesc = '🤖 OBSBOT 1080p';
+            if (typeof connectChannelStream === 'function') connectChannelStream(targetHwCh);
+          } else if (shot.type === 'camera' && hardwareConfig.channels[targetHwCh].type === 'hardware' && hardwareConfig.channels[targetHwCh].deviceId) {
             if (typeof connectChannelStream === 'function') connectChannelStream(targetHwCh);
           }
           try {
@@ -18708,9 +18872,10 @@ Pues resucitaste, Rey`
           slides: slides,
           rawLyrics: lyrics
         };
+        const prevSongActiveId = getActiveProjectedItemId();
         libraryItems.unshift(newSong);
         if (!goToLive) {
-          currentItemIndex++;
+          restoreActiveProjectedItemById(prevSongActiveId);
         }
         targetIndex = 0;
       }
@@ -18725,7 +18890,9 @@ Pues resucitaste, Rey`
 
       renderSongsList(true);
       renderMediaCatalogModal();
-      renderSlidesGrid();
+      if (goToLive || editingSongIndex === currentItemIndex) {
+        renderSlidesGrid();
+      }
       if (typeof renderHqPublishedSongsList === 'function') renderHqPublishedSongsList();
 
       closeNewSongModal();
@@ -19146,11 +19313,13 @@ Pues resucitaste, Rey`
           });
           const resp = await res.json();
           if (res.ok && resp.success) {
+            const prevYtModalActiveId = getActiveProjectedItemId();
             if (Array.isArray(resp.libraryItems)) {
               libraryItems.splice(0, libraryItems.length, ...resp.libraryItems);
             } else if (resp.item) {
               libraryItems.unshift(resp.item);
             }
+            if (!goToLive) restoreActiveProjectedItemById(prevYtModalActiveId);
             if (Array.isArray(resp.layer3Videos)) {
               layer3Videos = resp.layer3Videos;
             }
@@ -19160,7 +19329,7 @@ Pues resucitaste, Rey`
               saveServiceItems();
             }
             renderSongsList();
-            renderSlidesGrid();
+            if (goToLive) renderSlidesGrid();
             renderLayer3VideoShots();
             renderMediaCatalogModal();
             closeUploadVideoModal();
@@ -19206,7 +19375,9 @@ Pues resucitaste, Rey`
             }
           ]
         };
+        const prevUrlVidActiveId = getActiveProjectedItemId();
         libraryItems.unshift(newVideoItem);
+        if (!goToLive) restoreActiveProjectedItemById(prevUrlVidActiveId);
         if (!serviceItemIds.includes(newVideoItem.id)) {
           serviceItemIds.unshift(newVideoItem.id);
           saveServiceItems();
@@ -19223,7 +19394,7 @@ Pues resucitaste, Rey`
         });
         saveDatabaseToServer();
         renderSongsList();
-        renderSlidesGrid();
+        if (goToLive) renderSlidesGrid();
         renderLayer3VideoShots();
         renderMediaCatalogModal();
         closeUploadVideoModal();
@@ -19279,11 +19450,13 @@ Pues resucitaste, Rey`
         if (xhr.status >= 200 && xhr.status < 300) {
           try {
             const resp = JSON.parse(xhr.responseText);
+            const prevBinVidActiveId = getActiveProjectedItemId();
             if (Array.isArray(resp.libraryItems)) {
               libraryItems.splice(0, libraryItems.length, ...resp.libraryItems);
             } else if (resp.item) {
               libraryItems.unshift(resp.item);
             }
+            if (!goToLive) restoreActiveProjectedItemById(prevBinVidActiveId);
             if (Array.isArray(resp.layer3Videos)) {
               layer3Videos = resp.layer3Videos;
             }
@@ -19292,14 +19465,14 @@ Pues resucitaste, Rey`
               saveServiceItems();
             }
             renderSongsList();
-            renderSlidesGrid();
+            if (goToLive) renderSlidesGrid();
             renderLayer3VideoShots();
             renderMediaCatalogModal();
             closeUploadVideoModal();
 
-            if (goToLive) {
+            if (goToLive && resp.item) {
               switchAtemTab('letras');
-              selectItem(0);
+              selectItem(resp.item.id);
               showToast(`⚡ Video "${title}" subido y proyectándose en vivo`, '🎬');
             } else {
               showToast(`✓ Video "${title}" guardado en Catálogo y agregado al Servicio`, '🎬');
@@ -20221,8 +20394,8 @@ Pues resucitaste, Rey`
         const chs = fairlightState.channels;
         const hasSolo = Object.values(chs).some(c => c.solo);
         const isLayer5On = (typeof layerPower !== 'undefined' && layerPower && layerPower[5] !== undefined) ? Boolean(layerPower[5]) : true;
-        // Master Audio Bus NUNCA depende del toggle de Capa 5 (Capa 5 solo silencia Pads/Ambiente en CH 3)
-        const masterActive = !(fairlightState.master && fairlightState.master.mute);
+        // Apagar Capa 5 (AUDIO) en el Switcher silencia inmediatamente TODO el audio saliente al stream y grabación
+        const masterActive = isLayer5On && !(fairlightState.master && fairlightState.master.mute);
 
         // EQ CH 1
         this._setParam(n.ch1EqLo.gain, Number(chs[1].eqLo || 0));
@@ -20516,6 +20689,7 @@ Pues resucitaste, Rey`
           const inR = ev.inputBuffer.numberOfChannels > 1 ? ev.inputBuffer.getChannelData(1) : inL;
           const len = inL.length;
           if (!len) return;
+          const forceSilence = (typeof isEffectiveStreamAudioMuted === 'function') ? isEffectiveStreamAudioMuted() : false;
 
           if (Math.abs(srcRate - targetRate) < 1) {
             // Copia directa 1:1 a 44.1 kHz nativos sin interpolación ni aliasing
@@ -20526,12 +20700,14 @@ Pues resucitaste, Rey`
             hdr[1] = 0x43; // 'C'
             hdr[2] = 0x4D; // 'M'
             hdr[3] = 0x30; // '0'
-            const pcmSamples = new Int16Array(buf, 4);
-            for (let i = 0; i < len; i++) {
-              const l = inL[i];
-              const r = inR[i];
-              pcmSamples[i * 2] = l >= 1 ? 32767 : (l <= -1 ? -32768 : Math.round(l * 32767));
-              pcmSamples[i * 2 + 1] = r >= 1 ? 32767 : (r <= -1 ? -32768 : Math.round(r * 32767));
+            if (!forceSilence) {
+              const pcmSamples = new Int16Array(buf, 4);
+              for (let i = 0; i < len; i++) {
+                const l = inL[i];
+                const r = inR[i];
+                pcmSamples[i * 2] = l >= 1 ? 32767 : (l <= -1 ? -32768 : Math.round(l * 32767));
+                pcmSamples[i * 2 + 1] = r >= 1 ? 32767 : (r <= -1 ? -32768 : Math.round(r * 32767));
+              }
             }
             this.pcmSender(buf);
             return;
@@ -20543,16 +20719,18 @@ Pues resucitaste, Rey`
           let pos = this.pcmPhase;
 
           while (pos < len) {
-            const idx = Math.floor(pos);
-            const frac = pos - idx;
-            const sL0 = idx === 0 ? this.pcmPrevL : inL[idx - 1];
-            const sL1 = inL[idx];
-            const sR0 = idx === 0 ? this.pcmPrevR : inR[idx - 1];
-            const sR1 = inR[idx];
-            const l = sL0 + (sL1 - sL0) * frac;
-            const r = sR0 + (sR1 - sR0) * frac;
-            pcmSamples[outFrames * 2] = Math.max(-32768, Math.min(32767, Math.round(l * 32767)));
-            pcmSamples[outFrames * 2 + 1] = Math.max(-32768, Math.min(32767, Math.round(r * 32767)));
+            if (!forceSilence) {
+              const idx = Math.floor(pos);
+              const frac = pos - idx;
+              const sL0 = idx === 0 ? this.pcmPrevL : inL[idx - 1];
+              const sL1 = inL[idx];
+              const sR0 = idx === 0 ? this.pcmPrevR : inR[idx - 1];
+              const sR1 = inR[idx];
+              const l = sL0 + (sL1 - sL0) * frac;
+              const r = sR0 + (sR1 - sR0) * frac;
+              pcmSamples[outFrames * 2] = Math.max(-32768, Math.min(32767, Math.round(l * 32767)));
+              pcmSamples[outFrames * 2 + 1] = Math.max(-32768, Math.min(32767, Math.round(r * 32767)));
+            }
             outFrames++;
             pos += step;
           }
@@ -21075,10 +21253,21 @@ Pues resucitaste, Rey`
         }
       }
 
-      // Sync with Capa 5 in Wirecast switcher
+      // Sync with Capa 5 in Wirecast switcher + live stream mute gate
       layerPower[5] = !isMuted;
+      if (!isMuted && typeof isStreamAudioMuted !== 'undefined' && isStreamAudioMuted) {
+        isStreamAudioMuted = false;
+        try { localStorage.setItem('omnicast_stream_audio_muted', 'false'); } catch (e) {}
+      }
       updateLayerPowerUI(5);
+      if (typeof updateWirecastRackUI === 'function') updateWirecastRackUI();
       omniAudio.syncDspParameters();
+      if (typeof updateStreamAudioButtonUI === 'function') updateStreamAudioButtonUI();
+      if (typeof liveStreamWs !== 'undefined' && liveStreamWs && liveStreamWs.readyState === WebSocket.OPEN) {
+        try {
+          liveStreamWs.send(JSON.stringify({ action: 'set_audio_mute', muted: isEffectiveStreamAudioMuted() }));
+        } catch (e) {}
+      }
 
       showToast(isMuted ? '⚠️ Master de Audio MUTED' : '✓ Audio Master ACTIVO', isMuted ? '🔇' : '🔊');
     }
@@ -21112,8 +21301,7 @@ Pues resucitaste, Rey`
     function updateAudioStatusIndicators() {
       const hasMic = hasRealAudioInputConnected() || hasRealCh2InputConnected();
       const hasAnySrc = (typeof omniAudio !== 'undefined' && omniAudio.hasAnySignalSource()) || hasMic;
-      const isMasterMuted = (typeof fairlightState !== 'undefined' && fairlightState.master && Boolean(fairlightState.master.mute)) ||
-                            (typeof isStreamAudioMuted !== 'undefined' && Boolean(isStreamAudioMuted));
+      const isMasterMuted = isEffectiveStreamAudioMuted();
 
       const audioLabel = document.getElementById('audioLabelMute');
       if (audioLabel) {
@@ -21734,9 +21922,23 @@ Pues resucitaste, Rey`
           hardwareConfig.channels[ch] = {
             type: 'hardware',
             deviceId: val,
-            label: isObsbot ? 'OBSBOT Virtual Camera' : lbl,
+            rawDeviceLabel: lbl,
+            label: isObsbot ? lbl : lbl,
             sourceDesc: isObsbot ? '🤖 OBSBOT 1080p' : 'USB / HDMI Ingest'
           };
+          // Sincronizar también el botón correspondiente (Ranura 1..4) en Capa 4 para que acepte la OBSBOT al instante
+          if (shotConfig && Array.isArray(shotConfig[4])) {
+            const matchingSlot = shotConfig[4].find(s => s.id === ch || s.channel === ch);
+            if (matchingSlot) {
+              matchingSlot.type = 'camera';
+              matchingSlot.videoUrl = '';
+              matchingSlot.channel = ch;
+              matchingSlot.deviceId = val;
+              matchingSlot.subtitle = lbl;
+              saveShotsToStorage();
+              renderRackLayer(4);
+            }
+          }
           await connectChannelStream(ch);
           previewTestChannel(ch);
         }
@@ -21807,21 +22009,48 @@ Pues resucitaste, Rey`
             initStudioWebRTCForChannel(ch);
           }
         } else if (cfg.type === 'hardware' && cfg.deviceId) {
+          let resolvedDeviceId = cfg.deviceId;
+          try {
+            if ((!detectedVideoDevices || detectedVideoDevices.length === 0) && navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+              const devs = await navigator.mediaDevices.enumerateDevices();
+              detectedVideoDevices = devs.filter(d => d.kind === 'videoinput');
+            }
+            if (Array.isArray(detectedVideoDevices) && detectedVideoDevices.length > 0) {
+              const exactHit = detectedVideoDevices.find(d => d.deviceId === resolvedDeviceId);
+              if (!exactHit) {
+                const wantLabel = (cfg.rawDeviceLabel || cfg.label || '').toLowerCase();
+                const wantObsbot = /obsbot/i.test(wantLabel) || /obsbot/i.test(cfg.sourceDesc || '');
+                const byLabel = detectedVideoDevices.find(d => d.label && d.label.toLowerCase() === wantLabel) ||
+                                (wantObsbot ? detectedVideoDevices.find(d => /obsbot/i.test(d.label || '')) : null);
+                if (byLabel && byLabel.deviceId) {
+                  resolvedDeviceId = byLabel.deviceId;
+                  cfg.deviceId = resolvedDeviceId;
+                }
+              }
+            }
+          } catch (enumErr) {}
+
           let stream = null;
           try {
             stream = await navigator.mediaDevices.getUserMedia({
               video: {
-                deviceId: cfg.deviceId ? { ideal: cfg.deviceId } : undefined,
+                deviceId: resolvedDeviceId ? { exact: resolvedDeviceId } : undefined,
                 width: { ideal: 1920 },
                 height: { ideal: 1080 },
-                frameRate: { ideal: 60, min: 30 }
+                frameRate: { ideal: 60, min: 24 }
               }
             });
-          } catch (e1) {
-            console.warn(`Retrying camera ${ch} with fallback constraints:`, e1);
-            stream = await navigator.mediaDevices.getUserMedia({
-              video: cfg.deviceId ? { deviceId: { ideal: cfg.deviceId } } : true
-            });
+          } catch (eExact) {
+            try {
+              stream = await navigator.mediaDevices.getUserMedia({
+                video: resolvedDeviceId ? { deviceId: { exact: resolvedDeviceId } } : true
+              });
+            } catch (eFallback) {
+              console.warn(`Retrying camera ${ch} with ideal constraints:`, eFallback);
+              stream = await navigator.mediaDevices.getUserMedia({
+                video: resolvedDeviceId ? { deviceId: { ideal: resolvedDeviceId } } : true
+              });
+            }
           }
           activeHardwareStreams[ch] = stream;
           videoEl.srcObject = stream;
@@ -22354,7 +22583,7 @@ Pues resucitaste, Rey`
       } else if (layer === 4) {
         const wPrev = document.getElementById('wirecastPreviewVideo');
         const shotObj = (shotConfig && shotConfig[4]) ? shotConfig[4].find(s => s.id === shotId) : null;
-        const isVid = Boolean(shotObj && (shotObj.type === 'video' || (shotObj.videoUrl && shotObj.videoUrl.trim() !== '')));
+        const isVid = Boolean(shotObj && shotObj.type === 'video');
         const effUrl = isVid ? resolveEffectiveLayer4VideoUrl(shotObj) : '';
         const isEmbed = (isVid && effUrl) ? Boolean(getLayer4EmbedUrl(effUrl, true)) : false;
         if (isVid && layerPower[1] && shotConfig && shotConfig[1]) {
@@ -22425,7 +22654,7 @@ Pues resucitaste, Rey`
 
         const wProg = document.getElementById('wirecastProgramVideo');
         const shotObj = (shotConfig && shotConfig[4]) ? shotConfig[4].find(s => s.id === shotId) : null;
-        const isVid = Boolean(shotObj && (shotObj.type === 'video' || (shotObj.videoUrl && shotObj.videoUrl.trim() !== '')));
+        const isVid = Boolean(shotObj && shotObj.type === 'video');
         const effUrl = isVid ? resolveEffectiveLayer4VideoUrl(shotObj) : '';
         const isEmbed = (isVid && effUrl) ? Boolean(getLayer4EmbedUrl(effUrl, Boolean(activeVideoMuted))) : false;
         if (wProg) {
@@ -22955,7 +23184,7 @@ Pues resucitaste, Rey`
       }
       const camCfg = (hardwareConfig && hardwareConfig.channels) ? hardwareConfig.channels[targetChannel] : null;
 
-      const isVideoShot = Boolean(currentShot && (currentShot.type === 'video' || (currentShot.videoUrl && currentShot.videoUrl.trim() !== '')));
+      const isVideoShot = Boolean(currentShot && currentShot.type === 'video');
       const effectiveL4VideoUrl = isVideoShot ? resolveEffectiveLayer4VideoUrl(currentShot) : '';
       const embedUrl = (isVideoShot && effectiveL4VideoUrl) ? getLayer4EmbedUrl(effectiveL4VideoUrl, isProgram ? Boolean(activeVideoMuted) : true) : null;
       const embedYtId = (isVideoShot && effectiveL4VideoUrl) ? extractYouTubeId(effectiveL4VideoUrl) : null;
@@ -24361,8 +24590,7 @@ Pues resucitaste, Rey`
               const vuL = document.getElementById('vuLeft');
               const vuR = document.getElementById('vuRight');
               const metrics = (typeof omniAudio !== 'undefined') ? omniAudio.lastMetrics : null;
-              const isMasterUnmuted = !(typeof fairlightState !== 'undefined' && fairlightState.master && fairlightState.master.mute) &&
-                                      !(typeof isStreamAudioMuted !== 'undefined' && isStreamAudioMuted);
+              const isMasterUnmuted = !isEffectiveStreamAudioMuted();
               const pgmPctL = (isMasterUnmuted && metrics) ? metrics.masterPctL : 0;
               const pgmPctR = (isMasterUnmuted && metrics) ? metrics.masterPctR : 0;
               setVerticalVuLevel(vuL, pgmPctL);
@@ -25478,6 +25706,7 @@ Pues resucitaste, Rey`
         ...baseVerses
       ];
 
+      const prevQuickBibleActiveId = getActiveProjectedItemId();
       if (existingIndex === -1) {
         const newItem = {
           id: 'verse-quick-' + Date.now(),
@@ -25489,6 +25718,9 @@ Pues resucitaste, Rey`
         };
         libraryItems.unshift(newItem);
         existingIndex = 0;
+        if (!andProjectNow) {
+          restoreActiveProjectedItemById(prevQuickBibleActiveId);
+        }
       } else {
         // Refrescar las diapositivas si ya existía para que no se quede estancado
         libraryItems[existingIndex].slides = slides;
@@ -25715,6 +25947,7 @@ Pues resucitaste, Rey`
         (it.title || '').toLowerCase() === itemTitle.toLowerCase()
       );
 
+      const prevStrongActiveId = getActiveProjectedItemId();
       if (existingIndex === -1) {
         const newItem = {
           id: `strong-${sid.toLowerCase()}-${Date.now()}`,
@@ -25727,6 +25960,9 @@ Pues resucitaste, Rey`
         };
         libraryItems.unshift(newItem);
         existingIndex = 0;
+        if (!andProjectNow) {
+          restoreActiveProjectedItemById(prevStrongActiveId);
+        }
       } else {
         libraryItems[existingIndex].slides = slides;
         libraryItems[existingIndex].author = authorLabel;
@@ -25912,13 +26148,14 @@ Pues resucitaste, Rey`
       const icon = document.getElementById('streamAudioIcon');
       const label = document.getElementById('streamAudioLabel');
       if (!btn) return;
-      if (isStreamAudioMuted) {
+      const effectiveMuted = typeof isEffectiveStreamAudioMuted === 'function' ? isEffectiveStreamAudioMuted() : Boolean(isStreamAudioMuted);
+      if (effectiveMuted) {
         if (icon) {
           icon.setAttribute('data-lucide', 'volume-x');
           icon.className = 'w-3.5 h-3.5 text-amber-400';
         }
         if (label) {
-          label.textContent = 'AUDIO: MUTE';
+          label.textContent = (typeof layerPower !== 'undefined' && layerPower && layerPower[5] === false) ? 'AUDIO: CAPA 5 OFF' : 'AUDIO: MUTE';
           label.className = 'text-xs font-bold font-mono tracking-wider text-amber-400';
         }
         btn.title = 'Audio saliente a Facebook/YouTube SILENCIADO (afecta Mic, Videos y Música)';
@@ -25939,8 +26176,25 @@ Pues resucitaste, Rey`
     }
 
     function toggleStreamAudioMaster() {
-      isStreamAudioMuted = !isStreamAudioMuted;
+      const wasMuted = typeof isEffectiveStreamAudioMuted === 'function' ? isEffectiveStreamAudioMuted() : Boolean(isStreamAudioMuted);
+      isStreamAudioMuted = !wasMuted;
       try { localStorage.setItem('omnicast_stream_audio_muted', isStreamAudioMuted ? 'true' : 'false'); } catch (e) {}
+      if (!isStreamAudioMuted) {
+        if (typeof layerPower !== 'undefined' && layerPower && layerPower[5] === false) {
+          layerPower[5] = true;
+          if (typeof updateLayerPowerUI === 'function') updateLayerPowerUI(5);
+          if (typeof updateWirecastRackUI === 'function') updateWirecastRackUI();
+        }
+        if (typeof fairlightState !== 'undefined' && fairlightState.master && fairlightState.master.mute) {
+          fairlightState.master.mute = false;
+          const mBtn = document.getElementById('masterAudioMuteBtn');
+          const mLabel = document.getElementById('masterAudioMuteLabel');
+          if (mBtn) {
+            mBtn.className = 'w-full py-1.5 rounded-lg bg-slate-900 hover:bg-rose-950 text-slate-200 hover:text-rose-300 font-black text-xs border border-slate-800 transition active:scale-95 shadow';
+            if (mLabel) mLabel.textContent = 'MASTER MUTE';
+          }
+        }
+      }
       updateStreamAudioButtonUI();
       if (isStreamAudioMuted) {
         showToast('🔇 Transmisión en MODO SILENCIO (Cero ruido de sala / Pista digital silenciosa)', '🔇');
@@ -25949,7 +26203,7 @@ Pues resucitaste, Rey`
       }
       if (typeof omniAudio !== 'undefined') omniAudio.syncDspParameters();
       if (liveStreamWs && liveStreamWs.readyState === WebSocket.OPEN) {
-        liveStreamWs.send(JSON.stringify({ action: 'set_audio_mute', muted: isStreamAudioMuted }));
+        liveStreamWs.send(JSON.stringify({ action: 'set_audio_mute', muted: isEffectiveStreamAudioMuted() }));
       }
     }
     updateStreamAudioButtonUI();
@@ -26227,7 +26481,7 @@ Pues resucitaste, Rey`
           wsProxy.readyState = WebSocket.OPEN;
           logStreamClientEvent('ws_open');
           try {
-            wsProxy.send(JSON.stringify({ action: 'set_audio_mute', muted: Boolean(isStreamAudioMuted) }));
+            wsProxy.send(JSON.stringify({ action: 'set_audio_mute', muted: isEffectiveStreamAudioMuted() }));
             if (isLiveStreaming && pendingStreamConfig && !wsUrl.includes('config=')) {
               wsProxy.send(JSON.stringify({ action: 'start', config: pendingStreamConfig }));
             }
@@ -26451,10 +26705,15 @@ Pues resucitaste, Rey`
         return;
       }
 
+      // Congelar snapshot exacto de lo que el operador ya preparó en Program, Preview y encendido de Capas
+      const lockedProgramSnapshot = (typeof wirecastState !== 'undefined' && wirecastState.program) ? { ...wirecastState.program } : null;
+      const lockedPreviewSnapshot = (typeof wirecastState !== 'undefined' && wirecastState.preview) ? { ...wirecastState.preview } : null;
+      const lockedLayerPowerSnapshot = (typeof layerPower !== 'undefined' && layerPower) ? { ...layerPower } : null;
+
       const streamConfig = {
         youtube: { enabled: hasYt, url: ytUrl, key: hasYt ? ytKey : '' },
         facebook: { enabled: hasFb, url: fbUrl, key: hasFb ? fbKey : '' },
-        audioMuted: Boolean(isStreamAudioMuted),
+        audioMuted: isEffectiveStreamAudioMuted(),
         localTest: hasLocalTest
       };
 
@@ -26506,6 +26765,11 @@ Pues resucitaste, Rey`
       } catch (err) {
         console.warn('[OmniCast Stream] Worker Engine error:', err);
       }
+      if (lockedProgramSnapshot && typeof wirecastState !== 'undefined') Object.assign(wirecastState.program, lockedProgramSnapshot);
+      if (lockedPreviewSnapshot && typeof wirecastState !== 'undefined') Object.assign(wirecastState.preview, lockedPreviewSnapshot);
+      if (lockedLayerPowerSnapshot && typeof layerPower !== 'undefined') Object.assign(layerPower, lockedLayerPowerSnapshot);
+      updateWirecastRackUI();
+      renderCompositor(true);
     }
 
     function stopMasterLiveStream(showNotification = true) {

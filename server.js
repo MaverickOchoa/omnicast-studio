@@ -1257,7 +1257,6 @@ const requestHandler = (req, res) => {
             if (cmd.videoUrl) st.currentSlidePayload.videoUrl = cmd.videoUrl;
           }
           broadcastSSE('video_control', cmd, churchId);
-          broadcastSSE('state', st, churchId);
         }
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ success: true }));
@@ -1332,7 +1331,19 @@ const requestHandler = (req, res) => {
           }
         }
 
-        broadcastSSE('state', st, churchId);
+        const isSlideMutation = (action === 'next_slide' || action === 'prev_slide' || action === 'set_slide' || action === 'blackout');
+        const stateEventPayload = isSlideMutation
+          ? st
+          : {
+              churchId,
+              timerSeconds: st.timerSeconds,
+              timerRunning: st.timerRunning,
+              stageMessage: st.stageMessage,
+              tvMode: st.tvMode,
+              tvAlert: st.tvAlert,
+              tvServiceLive: st.tvServiceLive
+            };
+        broadcastSSE('state', stateEventPayload, churchId);
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ success: true, state: st }));
       } catch (e) {
@@ -2647,7 +2658,6 @@ const requestHandler = (req, res) => {
         studioState.libraryItems = persistentDb.libraryItems;
         savePersistentDatabase();
 
-        broadcastSSE('state', studioState);
         broadcastSSE('db_update', {
           libraryItems: persistentDb.libraryItems,
           layer3Videos: persistentDb.layer3Videos,
@@ -2728,6 +2738,10 @@ const requestHandler = (req, res) => {
 
         loadPersistentDatabase();
         persistentDb.libraryItems.unshift(newVideoItem);
+        for (const [, cSt] of churchStates.entries()) {
+          if (cSt && typeof cSt.itemIndex === 'number') cSt.itemIndex += 1;
+          if (cSt) cSt.libraryItems = persistentDb.libraryItems;
+        }
         persistentDb.layer3Videos.push({
           id: newVideoItem.id,
           title: title,
@@ -2742,7 +2756,6 @@ const requestHandler = (req, res) => {
         studioState.libraryItems = persistentDb.libraryItems;
         savePersistentDatabase();
 
-        broadcastSSE('state', studioState);
         broadcastSSE('db_update', {
           libraryItems: persistentDb.libraryItems,
           layer3Videos: persistentDb.layer3Videos,
@@ -2841,10 +2854,13 @@ const requestHandler = (req, res) => {
 
           loadPersistentDatabase();
           persistentDb.libraryItems.unshift(newImageItem);
+          for (const [, cSt] of churchStates.entries()) {
+            if (cSt && typeof cSt.itemIndex === 'number') cSt.itemIndex += 1;
+            if (cSt) cSt.libraryItems = persistentDb.libraryItems;
+          }
           studioState.libraryItems = persistentDb.libraryItems;
           savePersistentDatabase();
 
-          broadcastSSE('state', studioState);
           broadcastSSE('db_update', {
             libraryItems: persistentDb.libraryItems,
             updatedAt: persistentDb.updatedAt
@@ -3034,6 +3050,10 @@ const requestHandler = (req, res) => {
         };
 
         persistentDb.libraryItems.unshift(newVideoItem);
+        for (const [, cSt] of churchStates.entries()) {
+          if (cSt && typeof cSt.itemIndex === 'number') cSt.itemIndex += 1;
+          if (cSt) cSt.libraryItems = persistentDb.libraryItems;
+        }
         persistentDb.layer3Videos.push({
           id: newVideoItem.id,
           title: title,
@@ -3050,7 +3070,6 @@ const requestHandler = (req, res) => {
         studioState.libraryItems = persistentDb.libraryItems;
         savePersistentDatabase();
 
-        broadcastSSE('state', studioState);
         broadcastSSE('db_update', {
           libraryItems: persistentDb.libraryItems,
           layer3Videos: persistentDb.layer3Videos,
@@ -4775,7 +4794,6 @@ function stopTvFfmpegBroadcast() {
 
   broadcastTvControl({ type: 'tv_status', active: false });
   broadcastSSE('tv_service_live', { active: false });
-  broadcastSSE('state', studioState);
 }
 
 function startTvFfmpegBroadcast() {
@@ -4954,13 +4972,11 @@ function startTvFfmpegBroadcast() {
       tvLatestFragment = null;
       broadcastTvControl({ type: 'tv_status', active: false });
       broadcastSSE('tv_service_live', { active: false });
-      broadcastSSE('state', studioState);
     }
   });
 
   broadcastTvControl({ type: 'tv_status', active: true });
   broadcastSSE('tv_service_live', { active: true });
-  broadcastSSE('state', studioState);
   return { success: true };
 }
 
