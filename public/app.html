@@ -23780,8 +23780,8 @@ Pues resucitaste, Rey`
                   }
                   drawTelestratorOverlayToFrame(ctx, w, h);
                 }
-                const isLetrasTabVisible = document.getElementById('viewLetras') && !document.getElementById('viewLetras').classList.contains('hidden');
-                if (isLetrasTabVisible && imgObj) {
+                const isPantallasTabVisible = document.getElementById('viewPantallas') && !document.getElementById('viewPantallas').classList.contains('hidden');
+                if (isPantallasTabVisible && !document.hidden && imgObj) {
                   const mpCanvas = document.getElementById('monProyectorVideoCanvas');
                   if (mpCanvas && !mpCanvas.classList.contains('hidden')) {
                     const mpCtx = mpCanvas.getContext('2d');
