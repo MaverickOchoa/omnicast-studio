@@ -597,11 +597,18 @@
                   <i data-lucide="book-open" class="w-3 h-3 text-amber-400"></i>
                   Lanzador Bíblico Rápido
                 </span>
-                <select id="quickBibleVersionSelect" onchange="selectActiveBibleVersion(this.value)" title="Seleccionar versión bíblica activa"
-                        class="text-[9.5px] font-mono font-bold text-amber-300 bg-slate-950 px-1.5 py-0.5 rounded border border-amber-500/35 focus:outline-none focus:border-amber-400 cursor-pointer">
-                  <option value="rvr1960">RVR 1960</option>
-                  <option value="rva1909">RVA 1909 (Antigua)</option>
-                </select>
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="openMediaCatalogModal(); setCatalogActiveSection('bibles');"
+                          title="Abrir Tablero Táctil de 3 Clics (Libro → Capítulo → Versículo Ancla)"
+                          class="px-1.5 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 text-[9.5px] font-bold border border-amber-500/40 transition">
+                    ⚡ Tablero
+                  </button>
+                  <select id="quickBibleVersionSelect" onchange="selectActiveBibleVersion(this.value)" title="Seleccionar versión bíblica activa"
+                          class="text-[9.5px] font-mono font-bold text-amber-300 bg-slate-950 px-1.5 py-0.5 rounded border border-amber-500/35 focus:outline-none focus:border-amber-400 cursor-pointer">
+                    <option value="rvr1960">RVR 1960</option>
+                    <option value="rva1909">RVA 1909 (Antigua)</option>
+                  </select>
+                </div>
               </div>
               <div class="flex items-center gap-1.5">
                 <input type="text" id="quickBibleInput" placeholder="Ej: Juan 3:16, Sal 23, Rom 8:28..." 
@@ -3133,16 +3140,14 @@ Te adoraré, te adoraré..."
         </button>
       </div>
 
-      <!-- SECTION 1: CANCIONES & LETRAS -->
-      <div id="catalogSectionSongs" class="flex-1 flex flex-col gap-3 overflow-hidden">
-        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
-          <div class="relative w-full sm:w-80">
-            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
-            <input type="text" id="catalogSongsSearchInput" placeholder="Buscar canción por título, coro o letra..." oninput="renderCatalogSongs()"
-                   class="w-full bg-slate-950 border border-slate-700 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-sky-500 transition">
+      <!-- SECTION 1: CANCIONES & LETRAS (BUSCADOR PROTAGONISTA EN TÍTULO Y LETRA) -->
+      <div id="catalogSectionSongs" class="flex-1 flex flex-col gap-3.5 overflow-hidden">
+        <!-- Barra Superior Compacta de Gestión -->
+        <div class="flex items-center justify-between gap-2 flex-wrap shrink-0">
+          <div class="flex items-center gap-2">
+            <span id="catalogSongsCountBadge" class="text-[11px] font-mono text-slate-400 bg-slate-950/80 border border-slate-800 px-2.5 py-1 rounded-lg">0 cantos listos</span>
           </div>
-          <div class="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
-            <span id="catalogSongsCountBadge" class="text-[11px] font-mono text-slate-400">0 canciones</span>
+          <div class="flex items-center gap-2 flex-wrap justify-end">
             <button type="button" id="btnCatalogSongsDupFilter" onclick="toggleCatalogDuplicatesFilter()"
                     class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-300 flex items-center gap-1 transition"
                     title="Detectar canciones repetidas en el catálogo">
@@ -3158,8 +3163,26 @@ Te adoraré, te adoraré..."
             </button>
           </div>
         </div>
-        <div id="catalogSongsGrid" class="flex-1 overflow-y-auto pr-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 custom-scrollbar min-h-[300px]">
-          <!-- Rendered by JS -->
+
+        <!-- BUSCADOR CENTRAL PROTAGONISTA (TÍTULO, CORO O CUALQUIER FRASE DE LA LETRA) -->
+        <div class="shrink-0 bg-gradient-to-r from-slate-950 via-slate-900/95 to-slate-950 border-2 border-sky-500/45 focus-within:border-sky-400 focus-within:ring-2 focus-within:ring-sky-500/20 rounded-2xl px-4 py-3 shadow-xl transition">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-500/35 flex items-center justify-center text-sky-400 shrink-0">
+              <i data-lucide="search" class="w-5 h-5"></i>
+            </div>
+            <input type="text" id="catalogSongsSearchInput" autocomplete="off"
+                   placeholder="Escribe el título o cualquier frase de la letra que recuerdes..."
+                   oninput="renderCatalogSongs()"
+                   class="flex-1 bg-transparent border-0 text-sm md:text-base font-semibold text-white placeholder-slate-400 focus:outline-none">
+            <button type="button" id="btnClearCatalogSongSearch" onclick="clearCatalogSongSearch()"
+                    class="hidden px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-bold border border-slate-700 transition shrink-0">
+              ✕ Limpiar
+            </button>
+          </div>
+        </div>
+
+        <div id="catalogSongsGrid" class="flex-1 overflow-y-auto pr-1 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 custom-scrollbar min-h-[300px] content-start">
+          <!-- Rendered by JS only when searching or filtering duplicates -->
         </div>
       </div>
 
@@ -3252,20 +3275,16 @@ Te adoraré, te adoraré..."
         </div>
       </div>
 
-      <!-- SECTION 3: SAGRADAS ESCRITURAS (MENU DE VERSIONES OFICIALES) -->
-      <div id="catalogSectionBibles" class="flex-1 flex flex-col gap-3 overflow-hidden hidden">
-        <!-- 4 Official Installed Bible Versions Menu Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
+      <!-- SECTION 3: SAGRADAS ESCRITURAS (TABLERO RÁPIDO DE 3 CLICS CON VERSÍCULO ANCLA) -->
+      <div id="catalogSectionBibles" class="flex-1 flex flex-col gap-2.5 overflow-hidden hidden">
+        <!-- Barra Superior Compacta: 4 Versiones Bíblicas + Acceso Directo Strong -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2 shrink-0">
           <!-- 1. Reina Valera 1909 -->
           <div onclick="selectActiveBibleVersion('rva1909')" id="bibleCard_rva1909"
-               class="p-3 rounded-xl border border-slate-800 bg-slate-950/80 hover:border-amber-500/60 cursor-pointer transition flex flex-col justify-between gap-2 shadow select-none group">
-            <div class="flex items-start justify-between">
-              <span class="text-xl">📜</span>
-              <span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">RVA 1909</span>
-            </div>
-            <div>
-              <h4 class="text-xs font-bold text-white group-hover:text-amber-300 transition">Reina-Valera 1909</h4>
-              <p class="text-[10px] text-slate-400 mt-0.5">Versión Antigua Tradicional</p>
+               class="px-3 py-2 rounded-xl border border-slate-800 bg-slate-950/80 hover:border-amber-500/60 cursor-pointer transition flex flex-col justify-between gap-1 shadow select-none group">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-white group-hover:text-amber-300 transition truncate">📜 Reina-Valera 1909</span>
+              <span class="text-[8.5px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">RVA09</span>
             </div>
             <span class="text-[9px] text-emerald-400 font-mono font-bold flex items-center gap-1">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> INSTALADA
@@ -3274,14 +3293,10 @@ Te adoraré, te adoraré..."
 
           <!-- 2. Reina Valera 1960 -->
           <div onclick="selectActiveBibleVersion('rvr1960')" id="bibleCard_rvr1960"
-               class="p-3 rounded-xl border border-emerald-500/60 bg-emerald-500/10 cursor-pointer transition flex flex-col justify-between gap-2 shadow select-none group">
-            <div class="flex items-start justify-between">
-              <span class="text-xl">📖</span>
-              <span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">RVR 1960</span>
-            </div>
-            <div>
-              <h4 class="text-xs font-bold text-emerald-200 group-hover:text-emerald-100 transition">Reina-Valera 1960</h4>
-              <p class="text-[10px] text-emerald-300/80 mt-0.5">Estándar Congregacional</p>
+               class="px-3 py-2 rounded-xl border border-emerald-500/60 bg-emerald-500/10 cursor-pointer transition flex flex-col justify-between gap-1 shadow select-none group">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-emerald-200 group-hover:text-emerald-100 transition truncate">📖 Reina-Valera 1960</span>
+              <span class="text-[8.5px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shrink-0">RVR60</span>
             </div>
             <span class="text-[9px] text-emerald-400 font-mono font-bold flex items-center gap-1">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> ACTIVA
@@ -3290,14 +3305,10 @@ Te adoraré, te adoraré..."
 
           <!-- 3. King James Version -->
           <div onclick="selectActiveBibleVersion('kjv')" id="bibleCard_kjv"
-               class="p-3 rounded-xl border border-slate-800 bg-slate-950/80 hover:border-sky-500/60 cursor-pointer transition flex flex-col justify-between gap-2 shadow select-none group">
-            <div class="flex items-start justify-between">
-              <span class="text-xl">👑</span>
-              <span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">KJV 1611</span>
-            </div>
-            <div>
-              <h4 class="text-xs font-bold text-white group-hover:text-sky-300 transition">King James Version</h4>
-              <p class="text-[10px] text-slate-400 mt-0.5">Authorized English Bible</p>
+               class="px-3 py-2 rounded-xl border border-slate-800 bg-slate-950/80 hover:border-sky-500/60 cursor-pointer transition flex flex-col justify-between gap-1 shadow select-none group">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-white group-hover:text-sky-300 transition truncate">👑 King James</span>
+              <span class="text-[8.5px] font-mono font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">KJV</span>
             </div>
             <span class="text-[9px] text-emerald-400 font-mono font-bold flex items-center gap-1">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> INSTALADA
@@ -3306,151 +3317,45 @@ Te adoraré, te adoraré..."
 
           <!-- 4. Kadosh Israelita Mesiánica -->
           <div onclick="selectActiveBibleVersion('kadosh')" id="bibleCard_kadosh"
-               class="p-3 rounded-xl border border-slate-800 bg-slate-950/80 hover:border-purple-500/60 cursor-pointer transition flex flex-col justify-between gap-2 shadow select-none group">
-            <div class="flex items-start justify-between">
-              <span class="text-xl">✡️</span>
-              <span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">KADOSH</span>
-            </div>
-            <div>
-              <h4 class="text-xs font-bold text-white group-hover:text-purple-300 transition">Kadosh Mesiánica</h4>
-              <p class="text-[10px] text-slate-400 mt-0.5">Nombres Hebreos Originales</p>
+               class="px-3 py-2 rounded-xl border border-slate-800 bg-slate-950/80 hover:border-purple-500/60 cursor-pointer transition flex flex-col justify-between gap-1 shadow select-none group">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-white group-hover:text-purple-300 transition truncate">✡️ Kadosh</span>
+              <span class="text-[8.5px] font-mono font-bold px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 shrink-0">KDSH</span>
             </div>
             <span class="text-[9px] text-emerald-400 font-mono font-bold flex items-center gap-1">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> INSTALADA
             </span>
           </div>
-        </div>
 
-        <!-- Acceso Directo a Concordancia & Léxico Strong (Hebreo y Griego en Español) -->
-        <div class="px-3.5 py-2.5 rounded-xl border border-indigo-500/35 bg-gradient-to-r from-indigo-950/60 via-slate-900/90 to-amber-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
-          <div class="flex items-center gap-2.5">
-            <span class="text-lg">📜</span>
-            <div>
-              <div class="flex items-center gap-2">
-                <h4 class="text-xs font-black text-indigo-200 tracking-wide">Concordancia & Léxico Strong en Español</h4>
-                <span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">14,197 CÓDIGOS (H + G)</span>
-              </div>
-              <p class="text-[10.5px] text-slate-400">Busca por código (<span class="font-mono text-amber-300">H7965, G5485</span>), pronunciación (<span class="italic text-slate-300">shalom, cháris, ágape</span>) o palabra en español y proyéctalo en 1920×1080.</p>
-            </div>
-          </div>
+          <!-- 5. Acceso Directo a Concordancia Strong -->
           <button type="button" onclick="openStrongModal()"
-                  class="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white font-black text-xs flex items-center gap-1.5 shadow-md shadow-indigo-500/20 transition active:scale-95 shrink-0">
-            <i data-lucide="search" class="w-3.5 h-3.5"></i>
-            <span>Abrir Buscador Strong</span>
+                  class="col-span-2 sm:col-span-4 lg:col-span-1 px-3 py-2 rounded-xl border border-indigo-500/40 bg-gradient-to-r from-indigo-950/70 to-purple-950/60 hover:from-indigo-900/70 hover:to-purple-900/70 text-left transition flex flex-col justify-between gap-1 shadow active:scale-95">
+            <div class="flex items-center justify-between w-full">
+              <span class="text-xs font-black text-indigo-200 truncate">📜 Léxico Strong</span>
+              <span class="text-[8.5px] font-mono font-bold px-1.5 py-0.5 rounded bg-indigo-500/25 text-indigo-200 border border-indigo-400/30">H+G</span>
+            </div>
+            <span class="text-[9.5px] text-indigo-300/90 font-semibold truncate">Abrir Buscador 14,197 códigos →</span>
           </button>
         </div>
 
-        <!-- Bible Navigator / Passage Builder -->
-        <div class="flex-1 bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 flex flex-col lg:flex-row gap-4 overflow-hidden">
-          <!-- Columna Izquierda: Selectores -->
-          <div class="w-full lg:w-4/12 flex flex-col gap-3 shrink-0">
-            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-              <span class="text-xs font-bold text-white flex items-center gap-1.5">
-                <i data-lucide="compass" class="w-3.5 h-3.5 text-sky-400"></i>
-                <span>Navegador de Escrituras</span>
-              </span>
+        <!-- TABLERO TÁCTIL RÁPIDO DE 3 PASOS: LIBRO (3/4 LETRAS) -> CAPÍTULO -> VERSÍCULO ANCLA -->
+        <div id="bibleQuickBoardShell" class="flex-1 bg-slate-950/80 border border-slate-800 rounded-2xl p-3 flex flex-col gap-2.5 overflow-hidden shadow-inner">
+          <!-- Barra de Navegación de Pasos (Breadcrumbs) -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800/90 shrink-0">
+            <div id="bibleBoardBreadcrumb" class="flex items-center gap-1.5 flex-wrap text-xs">
+              <!-- Populated dynamically -->
+            </div>
+            <div class="flex items-center gap-2">
               <span id="activeBibleBadgeDisplay" class="text-[10px] font-mono font-bold text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded border border-emerald-500/30">
                 Reina-Valera 1960
               </span>
-            </div>
-
-            <!-- Entrada rápida / Búsqueda -->
-            <div>
-              <label class="block text-[10.5px] font-bold text-slate-400 uppercase mb-1">Búsqueda rápida por cita o libro:</label>
-              <div class="relative">
-                <input type="text" id="bibleSearchCitationInput" placeholder="Ej: Juan 3, Salmos 23, Mateo 6, Bereshit 1..."
-                       oninput="handleBibleCitationSearch(this.value)"
-                       class="w-full bg-slate-900 border border-slate-700 rounded-lg pl-3 pr-8 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 transition font-mono">
-                <i data-lucide="search" class="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-2.5"></i>
-              </div>
-            </div>
-
-            <!-- Selectores de Libro y Capítulo -->
-            <div class="space-y-2">
-              <div>
-                <label class="block text-[10.5px] font-bold text-slate-400 uppercase mb-1">Libro Bíblico:</label>
-                <select id="bibleBookSelect" onchange="handleBibleBookChange()"
-                        class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-sky-500 transition font-sans">
-                  <!-- Populated dynamically -->
-                </select>
-              </div>
-              <div>
-                <label class="block text-[10.5px] font-bold text-slate-400 uppercase mb-1">Capítulo a Mostrar:</label>
-                <select id="bibleChapterSelect" onchange="handleBibleChapterChange()"
-                        class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-sky-500 transition font-mono">
-                  <!-- Populated dynamically -->
-                </select>
-              </div>
-            </div>
-
-            <!-- Filtro interno de texto o versículo -->
-            <div class="pt-2 border-t border-slate-800/80">
-              <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Buscar palabra o versículo en el capítulo:</label>
-              <div class="relative">
-                <input type="text" id="bibleVerseFilterInput" placeholder="Filtrar ej. amor, pastor, v. 16..."
-                       oninput="filterBibleChapterVerses(this.value)"
-                       class="w-full bg-slate-900/80 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-amber-500/50 transition">
-              </div>
-            </div>
-
-            <div class="p-3 rounded-lg bg-sky-950/20 border border-sky-500/20 text-[11px] text-sky-300 space-y-1">
-              <span class="font-bold flex items-center gap-1.5">
-                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-sky-400"></i>
-                Lectura Continua de Púlpito:
-              </span>
-              <p class="text-slate-400 text-[10px] leading-relaxed">
-                Al añadir el capítulo completo, cada versículo se convierte en una diapositiva individual para que el operador avance con las flechas a la par de la lectura del pastor.
-              </p>
+              <span id="bibleChapterVersionBadge" class="hidden">RVR 1960</span>
             </div>
           </div>
 
-          <!-- Columna Derecha: Vista y Lista de Versículos del Capítulo Completo -->
-          <div class="flex-1 flex flex-col justify-between bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 gap-3 overflow-hidden">
-            <!-- Header del Capítulo -->
-            <div class="flex items-center justify-between border-b border-slate-800/80 pb-2.5 shrink-0">
-              <div class="flex items-center gap-2.5">
-                <div class="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 font-bold shrink-0">
-                  <i data-lucide="book-open" class="w-4 h-4"></i>
-                </div>
-                <div>
-                  <div class="flex items-center gap-2">
-                    <h4 id="bibleChapterHeaderTitle" class="text-sm font-black text-amber-300 tracking-wide">Juan 3</h4>
-                    <span id="bibleChapterVersionBadge" class="text-[9px] font-mono px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold">RVR 1960</span>
-                  </div>
-                  <p id="bibleChapterSubTitle" class="text-[10px] text-slate-400 mt-0.5">Capítulo Completo • Versículos para lectura en pantalla</p>
-                </div>
-              </div>
-              <div class="flex items-center gap-2">
-                <span id="bibleVersesCountBadge" class="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-                  Cargando versículos...
-                </span>
-              </div>
-            </div>
-
-            <!-- Contenedor Scrollable de Versículos -->
-            <div id="bibleVersesContainer" class="flex-1 overflow-y-auto pr-1 space-y-2">
-              <!-- Versículos inyectados dinámicamente -->
-            </div>
-
-            <!-- Actions Bar -->
-            <div class="flex flex-col sm:flex-row items-center justify-between gap-2.5 pt-2.5 border-t border-slate-800 shrink-0">
-              <div class="text-[11px] text-slate-400 flex items-center gap-1.5">
-                <i data-lucide="monitor" class="w-3.5 h-3.5 text-sky-400"></i>
-                <span>Listo para Proyección HDMI (Pantalla de Sala) y Capa 2 (Switcher)</span>
-              </div>
-              <div class="flex items-center gap-2 shrink-0">
-                <button type="button" onclick="addAllChapterVersesToService(false)"
-                        class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-sky-500/20 transition active:scale-95">
-                  <i data-lucide="plus" class="w-4 h-4"></i>
-                  <span>Añadir Todo el Capítulo al Servicio</span>
-                </button>
-                <button type="button" onclick="addAllChapterVersesToService(true)"
-                        class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition active:scale-95">
-                  <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
-                  <span>Proyectar Ahora</span>
-                </button>
-              </div>
-            </div>
+          <!-- Escenario Dinámico de Botones (Libros -> Capítulos -> Versículos) -->
+          <div id="bibleQuickBoardStage" class="flex-1 overflow-y-auto pr-1 custom-scrollbar select-none">
+            <!-- Populated dynamically by renderBibleQuickBoard() -->
           </div>
         </div>
       </div>
@@ -9780,6 +9685,10 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       if (typeof renderMediaCatalogModal === 'function') renderMediaCatalogModal();
       if (typeof syncLayer1ToProjector === 'function') syncLayer1ToProjector();
       if (typeof connectCabinPadWs === 'function') connectCabinPadWs();
+      if (typeof initAllStudioMobileCamWsReceivers === 'function') initAllStudioMobileCamWsReceivers();
+      if (typeof generateMobileCamQR === 'function') {
+        [1, 2, 3, 4].forEach(c => generateMobileCamQR(c));
+      }
 
       broadcastSlide();
       if (window.lucide) lucide.createIcons();
@@ -11469,75 +11378,75 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
     };
 
     const canonicalBibleBooks = [
-      // Antiguo Testamento (39 libros)
-      { id: 'genesis', es: 'Génesis', he: 'Bereshit', en: 'Genesis', chapters: 50, testament: 'AT' },
-      { id: 'exodo', es: 'Éxodo', he: 'Shemot', en: 'Exodus', chapters: 40, testament: 'AT' },
-      { id: 'levitico', es: 'Levítico', he: 'Vayikrá', en: 'Leviticus', chapters: 27, testament: 'AT' },
-      { id: 'numeros', es: 'Números', he: 'Bamidbar', en: 'Numbers', chapters: 36, testament: 'AT' },
-      { id: 'deuteronomio', es: 'Deuteronomio', he: 'Devarim', en: 'Deuteronomy', chapters: 34, testament: 'AT' },
-      { id: 'josue', es: 'Josué', he: 'Yehoshúa', en: 'Joshua', chapters: 24, testament: 'AT' },
-      { id: 'jueces', es: 'Jueces', he: 'Shoftim', en: 'Judges', chapters: 21, testament: 'AT' },
-      { id: 'rut', es: 'Rut', he: 'Rut', en: 'Ruth', chapters: 4, testament: 'AT' },
-      { id: '1samuel', es: '1 Samuel', he: '1 Shmuel', en: '1 Samuel', chapters: 31, testament: 'AT' },
-      { id: '2samuel', es: '2 Samuel', he: '2 Shmuel', en: '2 Samuel', chapters: 24, testament: 'AT' },
-      { id: '1reyes', es: '1 Reyes', he: '1 Melajim', en: '1 Kings', chapters: 22, testament: 'AT' },
-      { id: '2reyes', es: '2 Reyes', he: '2 Melajim', en: '2 Kings', chapters: 25, testament: 'AT' },
-      { id: '1cronicas', es: '1 Crónicas', he: '1 Divrei Hayamim', en: '1 Chronicles', chapters: 29, testament: 'AT' },
-      { id: '2cronicas', es: '2 Crónicas', he: '2 Divrei Hayamim', en: '2 Chronicles', chapters: 36, testament: 'AT' },
-      { id: 'esdras', es: 'Esdras', he: 'Ezra', en: 'Ezra', chapters: 10, testament: 'AT' },
-      { id: 'nehemias', es: 'Nehemías', he: 'Nejemyah', en: 'Nehemiah', chapters: 13, testament: 'AT' },
-      { id: 'ester', es: 'Ester', he: 'Ester', en: 'Esther', chapters: 10, testament: 'AT' },
-      { id: 'job', es: 'Job', he: 'Iyov', en: 'Job', chapters: 42, testament: 'AT' },
-      { id: 'salmos', es: 'Salmos', he: 'Tehilim', en: 'Psalms', chapters: 150, testament: 'AT' },
-      { id: 'proverbios', es: 'Proverbios', he: 'Mishlei', en: 'Proverbs', chapters: 31, testament: 'AT' },
-      { id: 'eclesiastes', es: 'Eclesiastés', he: 'Qohelet', en: 'Ecclesiastes', chapters: 12, testament: 'AT' },
-      { id: 'cantares', es: 'Cantares', he: 'Shir HaShirim', en: 'Song of Solomon', chapters: 8, testament: 'AT' },
-      { id: 'isaias', es: 'Isaías', he: 'Yeshayahu', en: 'Isaiah', chapters: 66, testament: 'AT' },
-      { id: 'jeremias', es: 'Jeremías', he: 'Yirmeyahu', en: 'Jeremiah', chapters: 52, testament: 'AT' },
-      { id: 'lamentaciones', es: 'Lamentaciones', he: 'Eijah', en: 'Lamentations', chapters: 5, testament: 'AT' },
-      { id: 'ezequiel', es: 'Ezequiel', he: 'Yejezqel', en: 'Ezekiel', chapters: 48, testament: 'AT' },
-      { id: 'daniel', es: 'Daniel', he: 'Daniye’l', en: 'Daniel', chapters: 12, testament: 'AT' },
-      { id: 'oseas', es: 'Oseas', he: 'Hoshea', en: 'Hosea', chapters: 14, testament: 'AT' },
-      { id: 'joel', es: 'Joel', he: 'Yoel', en: 'Joel', chapters: 3, testament: 'AT' },
-      { id: 'amos', es: 'Amós', he: 'Amos', en: 'Amos', chapters: 9, testament: 'AT' },
-      { id: 'abdias', es: 'Abdías', he: 'Ovadyah', en: 'Obadiah', chapters: 1, testament: 'AT' },
-      { id: 'jonas', es: 'Jonás', he: 'Yonah', en: 'Jonah', chapters: 4, testament: 'AT' },
-      { id: 'miqueas', es: 'Miqueas', he: 'Mijah', en: 'Micah', chapters: 7, testament: 'AT' },
-      { id: 'nahum', es: 'Nahúm', he: 'Najum', en: 'Nahum', chapters: 3, testament: 'AT' },
-      { id: 'habacuc', es: 'Habacuc', he: 'Javaquq', en: 'Habakkuk', chapters: 3, testament: 'AT' },
-      { id: 'sofonias', es: 'Sofonías', he: 'Tzefanyah', en: 'Zephaniah', chapters: 3, testament: 'AT' },
-      { id: 'hageo', es: 'Hageo', he: 'Jagai', en: 'Haggai', chapters: 2, testament: 'AT' },
-      { id: 'zacarias', es: 'Zacarías', he: 'Zejaryah', en: 'Zechariah', chapters: 14, testament: 'AT' },
-      { id: 'malaquias', es: 'Malaquías', he: 'Malaji', en: 'Malachi', chapters: 4, testament: 'AT' },
+      // Antiguo Testamento (39 libros: 3 letras estándar, 4 caracteres cuando lleva número)
+      { id: 'genesis', abbr: 'GEN', es: 'Génesis', he: 'Bereshit', en: 'Genesis', chapters: 50, testament: 'AT' },
+      { id: 'exodo', abbr: 'EXO', es: 'Éxodo', he: 'Shemot', en: 'Exodus', chapters: 40, testament: 'AT' },
+      { id: 'levitico', abbr: 'LEV', es: 'Levítico', he: 'Vayikrá', en: 'Leviticus', chapters: 27, testament: 'AT' },
+      { id: 'numeros', abbr: 'NUM', es: 'Números', he: 'Bamidbar', en: 'Numbers', chapters: 36, testament: 'AT' },
+      { id: 'deuteronomio', abbr: 'DEU', es: 'Deuteronomio', he: 'Devarim', en: 'Deuteronomy', chapters: 34, testament: 'AT' },
+      { id: 'josue', abbr: 'JOS', es: 'Josué', he: 'Yehoshúa', en: 'Joshua', chapters: 24, testament: 'AT' },
+      { id: 'jueces', abbr: 'JUE', es: 'Jueces', he: 'Shoftim', en: 'Judges', chapters: 21, testament: 'AT' },
+      { id: 'rut', abbr: 'RUT', es: 'Rut', he: 'Rut', en: 'Ruth', chapters: 4, testament: 'AT' },
+      { id: '1samuel', abbr: '1SAM', es: '1 Samuel', he: '1 Shmuel', en: '1 Samuel', chapters: 31, testament: 'AT' },
+      { id: '2samuel', abbr: '2SAM', es: '2 Samuel', he: '2 Shmuel', en: '2 Samuel', chapters: 24, testament: 'AT' },
+      { id: '1reyes', abbr: '1REY', es: '1 Reyes', he: '1 Melajim', en: '1 Kings', chapters: 22, testament: 'AT' },
+      { id: '2reyes', abbr: '2REY', es: '2 Reyes', he: '2 Melajim', en: '2 Kings', chapters: 25, testament: 'AT' },
+      { id: '1cronicas', abbr: '1CRO', es: '1 Crónicas', he: '1 Divrei Hayamim', en: '1 Chronicles', chapters: 29, testament: 'AT' },
+      { id: '2cronicas', abbr: '2CRO', es: '2 Crónicas', he: '2 Divrei Hayamim', en: '2 Chronicles', chapters: 36, testament: 'AT' },
+      { id: 'esdras', abbr: 'ESD', es: 'Esdras', he: 'Ezra', en: 'Ezra', chapters: 10, testament: 'AT' },
+      { id: 'nehemias', abbr: 'NEH', es: 'Nehemías', he: 'Nejemyah', en: 'Nehemiah', chapters: 13, testament: 'AT' },
+      { id: 'ester', abbr: 'EST', es: 'Ester', he: 'Ester', en: 'Esther', chapters: 10, testament: 'AT' },
+      { id: 'job', abbr: 'JOB', es: 'Job', he: 'Iyov', en: 'Job', chapters: 42, testament: 'AT' },
+      { id: 'salmos', abbr: 'SAL', es: 'Salmos', he: 'Tehilim', en: 'Psalms', chapters: 150, testament: 'AT' },
+      { id: 'proverbios', abbr: 'PRO', es: 'Proverbios', he: 'Mishlei', en: 'Proverbs', chapters: 31, testament: 'AT' },
+      { id: 'eclesiastes', abbr: 'ECL', es: 'Eclesiastés', he: 'Qohelet', en: 'Ecclesiastes', chapters: 12, testament: 'AT' },
+      { id: 'cantares', abbr: 'CAN', es: 'Cantares', he: 'Shir HaShirim', en: 'Song of Solomon', chapters: 8, testament: 'AT' },
+      { id: 'isaias', abbr: 'ISA', es: 'Isaías', he: 'Yeshayahu', en: 'Isaiah', chapters: 66, testament: 'AT' },
+      { id: 'jeremias', abbr: 'JER', es: 'Jeremías', he: 'Yirmeyahu', en: 'Jeremiah', chapters: 52, testament: 'AT' },
+      { id: 'lamentaciones', abbr: 'LAM', es: 'Lamentaciones', he: 'Eijah', en: 'Lamentations', chapters: 5, testament: 'AT' },
+      { id: 'ezequiel', abbr: 'EZE', es: 'Ezequiel', he: 'Yejezqel', en: 'Ezekiel', chapters: 48, testament: 'AT' },
+      { id: 'daniel', abbr: 'DAN', es: 'Daniel', he: 'Daniye’l', en: 'Daniel', chapters: 12, testament: 'AT' },
+      { id: 'oseas', abbr: 'OSE', es: 'Oseas', he: 'Hoshea', en: 'Hosea', chapters: 14, testament: 'AT' },
+      { id: 'joel', abbr: 'JOE', es: 'Joel', he: 'Yoel', en: 'Joel', chapters: 3, testament: 'AT' },
+      { id: 'amos', abbr: 'AMO', es: 'Amós', he: 'Amos', en: 'Amos', chapters: 9, testament: 'AT' },
+      { id: 'abdias', abbr: 'ABD', es: 'Abdías', he: 'Ovadyah', en: 'Obadiah', chapters: 1, testament: 'AT' },
+      { id: 'jonas', abbr: 'JON', es: 'Jonás', he: 'Yonah', en: 'Jonah', chapters: 4, testament: 'AT' },
+      { id: 'miqueas', abbr: 'MIQ', es: 'Miqueas', he: 'Mijah', en: 'Micah', chapters: 7, testament: 'AT' },
+      { id: 'nahum', abbr: 'NAH', es: 'Nahúm', he: 'Najum', en: 'Nahum', chapters: 3, testament: 'AT' },
+      { id: 'habacuc', abbr: 'HAB', es: 'Habacuc', he: 'Javaquq', en: 'Habakkuk', chapters: 3, testament: 'AT' },
+      { id: 'sofonias', abbr: 'SOF', es: 'Sofonías', he: 'Tzefanyah', en: 'Zephaniah', chapters: 3, testament: 'AT' },
+      { id: 'hageo', abbr: 'HAG', es: 'Hageo', he: 'Jagai', en: 'Haggai', chapters: 2, testament: 'AT' },
+      { id: 'zacarias', abbr: 'ZAC', es: 'Zacarías', he: 'Zejaryah', en: 'Zechariah', chapters: 14, testament: 'AT' },
+      { id: 'malaquias', abbr: 'MAL', es: 'Malaquías', he: 'Malaji', en: 'Malachi', chapters: 4, testament: 'AT' },
 
-      // Nuevo Testamento (27 libros)
-      { id: 'mateo', es: 'Mateo', he: 'Mattityahu', en: 'Matthew', chapters: 28, testament: 'NT' },
-      { id: 'marcos', es: 'Marcos', he: 'Marqos', en: 'Mark', chapters: 16, testament: 'NT' },
-      { id: 'lucas', es: 'Lucas', he: 'Luqas', en: 'Luke', chapters: 24, testament: 'NT' },
-      { id: 'juan', es: 'Juan', he: 'Yojanán', en: 'John', chapters: 21, testament: 'NT' },
-      { id: 'hechos', es: 'Hechos', he: 'Ma’asei HaShlujim', en: 'Acts', chapters: 28, testament: 'NT' },
-      { id: 'romanos', es: 'Romanos', he: 'Romiyim', en: 'Romans', chapters: 16, testament: 'NT' },
-      { id: '1corintios', es: '1 Corintios', he: '1 Qorintiyim', en: '1 Corinthians', chapters: 16, testament: 'NT' },
-      { id: '2corintios', es: '2 Corintios', he: '2 Qorintiyim', en: '2 Corinthians', chapters: 13, testament: 'NT' },
-      { id: 'galatas', es: 'Gálatas', he: 'Galatiyim', en: 'Galatians', chapters: 6, testament: 'NT' },
-      { id: 'efesios', es: 'Efesios', he: 'Efesiyim', en: 'Ephesians', chapters: 6, testament: 'NT' },
-      { id: 'filipenses', es: 'Filipenses', he: 'Filipiyim', en: 'Philippians', chapters: 4, testament: 'NT' },
-      { id: 'colosenses', es: 'Colosenses', he: 'Qolasiyim', en: 'Colossians', chapters: 4, testament: 'NT' },
-      { id: '1tesalonicenses', es: '1 Tesalonicenses', he: '1 Tesaloniqiyim', en: '1 Thessalonians', chapters: 5, testament: 'NT' },
-      { id: '2tesalonicenses', es: '2 Tesalonicenses', he: '2 Tesaloniqiyim', en: '2 Thessalonians', chapters: 3, testament: 'NT' },
-      { id: '1timoteo', es: '1 Timoteo', he: '1 Timotiyos', en: '1 Timothy', chapters: 6, testament: 'NT' },
-      { id: '2timoteo', es: '2 Timoteo', he: '2 Timotiyos', en: '2 Timothy', chapters: 4, testament: 'NT' },
-      { id: 'tito', es: 'Tito', he: 'Titos', en: 'Titus', chapters: 3, testament: 'NT' },
-      { id: 'filemon', es: 'Filemón', he: 'Filemon', en: 'Philemon', chapters: 1, testament: 'NT' },
-      { id: 'hebreos', es: 'Hebreos', he: 'Ivrim', en: 'Hebrews', chapters: 13, testament: 'NT' },
-      { id: 'santiago', es: 'Santiago', he: 'Ya’akov', en: 'James', chapters: 5, testament: 'NT' },
-      { id: '1pedro', es: '1 Pedro', he: '1 Kefa', en: '1 Peter', chapters: 5, testament: 'NT' },
-      { id: '2pedro', es: '2 Pedro', he: '2 Kefa', en: '2 Peter', chapters: 3, testament: 'NT' },
-      { id: '1juan', es: '1 Juan', he: '1 Yojanán', en: '1 John', chapters: 5, testament: 'NT' },
-      { id: '2juan', es: '2 Juan', he: '2 Yojanán', en: '2 John', chapters: 1, testament: 'NT' },
-      { id: '3juan', es: '3 Juan', he: '3 Yojanán', en: '3 John', chapters: 1, testament: 'NT' },
-      { id: 'judas', es: 'Judas', he: 'Yehudah', en: 'Jude', chapters: 1, testament: 'NT' },
-      { id: 'apocalipsis', es: 'Apocalipsis', he: 'Gilyana', en: 'Revelation', chapters: 22, testament: 'NT' }
+      // Nuevo Testamento (27 libros: 3 letras estándar, 4 caracteres cuando lleva número)
+      { id: 'mateo', abbr: 'MAT', es: 'Mateo', he: 'Mattityahu', en: 'Matthew', chapters: 28, testament: 'NT' },
+      { id: 'marcos', abbr: 'MAR', es: 'Marcos', he: 'Marqos', en: 'Mark', chapters: 16, testament: 'NT' },
+      { id: 'lucas', abbr: 'LUC', es: 'Lucas', he: 'Luqas', en: 'Luke', chapters: 24, testament: 'NT' },
+      { id: 'juan', abbr: 'JUA', es: 'Juan', he: 'Yojanán', en: 'John', chapters: 21, testament: 'NT' },
+      { id: 'hechos', abbr: 'HEC', es: 'Hechos', he: 'Ma’asei HaShlujim', en: 'Acts', chapters: 28, testament: 'NT' },
+      { id: 'romanos', abbr: 'ROM', es: 'Romanos', he: 'Romiyim', en: 'Romans', chapters: 16, testament: 'NT' },
+      { id: '1corintios', abbr: '1COR', es: '1 Corintios', he: '1 Qorintiyim', en: '1 Corinthians', chapters: 16, testament: 'NT' },
+      { id: '2corintios', abbr: '2COR', es: '2 Corintios', he: '2 Qorintiyim', en: '2 Corinthians', chapters: 13, testament: 'NT' },
+      { id: 'galatas', abbr: 'GAL', es: 'Gálatas', he: 'Galatiyim', en: 'Galatians', chapters: 6, testament: 'NT' },
+      { id: 'efesios', abbr: 'EFE', es: 'Efesios', he: 'Efesiyim', en: 'Ephesians', chapters: 6, testament: 'NT' },
+      { id: 'filipenses', abbr: 'FIL', es: 'Filipenses', he: 'Filipiyim', en: 'Philippians', chapters: 4, testament: 'NT' },
+      { id: 'colosenses', abbr: 'COL', es: 'Colosenses', he: 'Qolasiyim', en: 'Colossians', chapters: 4, testament: 'NT' },
+      { id: '1tesalonicenses', abbr: '1TES', es: '1 Tesalonicenses', he: '1 Tesaloniqiyim', en: '1 Thessalonians', chapters: 5, testament: 'NT' },
+      { id: '2tesalonicenses', abbr: '2TES', es: '2 Tesalonicenses', he: '2 Tesaloniqiyim', en: '2 Thessalonians', chapters: 3, testament: 'NT' },
+      { id: '1timoteo', abbr: '1TIM', es: '1 Timoteo', he: '1 Timotiyos', en: '1 Timothy', chapters: 6, testament: 'NT' },
+      { id: '2timoteo', abbr: '2TIM', es: '2 Timoteo', he: '2 Timotiyos', en: '2 Timothy', chapters: 4, testament: 'NT' },
+      { id: 'tito', abbr: 'TIT', es: 'Tito', he: 'Titos', en: 'Titus', chapters: 3, testament: 'NT' },
+      { id: 'filemon', abbr: 'FLM', es: 'Filemón', he: 'Filemon', en: 'Philemon', chapters: 1, testament: 'NT' },
+      { id: 'hebreos', abbr: 'HEB', es: 'Hebreos', he: 'Ivrim', en: 'Hebrews', chapters: 13, testament: 'NT' },
+      { id: 'santiago', abbr: 'STG', es: 'Santiago', he: 'Ya’akov', en: 'James', chapters: 5, testament: 'NT' },
+      { id: '1pedro', abbr: '1PED', es: '1 Pedro', he: '1 Kefa', en: '1 Peter', chapters: 5, testament: 'NT' },
+      { id: '2pedro', abbr: '2PED', es: '2 Pedro', he: '2 Kefa', en: '2 Peter', chapters: 3, testament: 'NT' },
+      { id: '1juan', abbr: '1JUA', es: '1 Juan', he: '1 Yojanán', en: '1 John', chapters: 5, testament: 'NT' },
+      { id: '2juan', abbr: '2JUA', es: '2 Juan', he: '2 Yojanán', en: '2 John', chapters: 1, testament: 'NT' },
+      { id: '3juan', abbr: '3JUA', es: '3 Juan', he: '3 Yojanán', en: '3 John', chapters: 1, testament: 'NT' },
+      { id: 'judas', abbr: 'JUD', es: 'Judas', he: 'Yehudah', en: 'Jude', chapters: 1, testament: 'NT' },
+      { id: 'apocalipsis', abbr: 'APO', es: 'Apocalipsis', he: 'Gilyana', en: 'Revelation', chapters: 22, testament: 'NT' }
     ];
 
     let localBibleDatabase = null;
@@ -12183,7 +12092,13 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         }
       });
 
-      if (sec === 'songs') renderCatalogSongs();
+      if (sec === 'songs') {
+        renderCatalogSongs();
+        setTimeout(() => {
+          const sIn = document.getElementById('catalogSongsSearchInput');
+          if (sIn) sIn.focus();
+        }, 40);
+      }
       if (sec === 'images') renderCatalogImages();
       if (sec === 'videos') renderCatalogVideos();
       if (sec === 'bibles') initBibleSection();
@@ -12449,15 +12364,60 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       renderHqPublishedSongsList();
     }
 
+    function normalizeCatalogSongSearchText(str) {
+      return String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9ñ\s]/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function escapeCatalogHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function highlightSongLyricSnippet(rawLine, queryTokens) {
+      const safeLine = escapeCatalogHtml(String(rawLine || '').trim());
+      if (!safeLine || !queryTokens || !queryTokens.length) return safeLine;
+      // Resaltar palabras buscadas de forma tolerante a tildes
+      return safeLine.split(/(\s+)/).map(word => {
+        if (/^\s+$/.test(word)) return word;
+        const normW = normalizeCatalogSongSearchText(word);
+        if (normW && queryTokens.some(tok => tok.length >= 2 && normW.includes(tok))) {
+          return `<mark class="bg-sky-500/30 text-sky-100 px-1 rounded font-semibold">${word}</mark>`;
+        }
+        return word;
+      }).join('');
+    }
+
+    function clearCatalogSongSearch() {
+      const searchIn = document.getElementById('catalogSongsSearchInput');
+      if (searchIn) {
+        searchIn.value = '';
+        searchIn.focus();
+      }
+      renderCatalogSongs();
+    }
+
     function renderCatalogSongs() {
       const grid = document.getElementById('catalogSongsGrid');
       const badge = document.getElementById('catalogSongsCountBadge');
       const dupBtn = document.getElementById('btnCatalogSongsDupFilter');
+      const clearBtn = document.getElementById('btnClearCatalogSongSearch');
       if (!grid) return;
       grid.innerHTML = '';
 
       const searchIn = document.getElementById('catalogSongsSearchInput');
-      const q = (searchIn ? searchIn.value : '').toLowerCase().trim();
+      const rawQ = (searchIn ? searchIn.value : '').trim();
+      const qNorm = normalizeCatalogSongSearchText(rawQ);
+      const qTokens = qNorm ? qNorm.split(' ').filter(Boolean) : [];
+      if (clearBtn) clearBtn.classList.toggle('hidden', !rawQ);
 
       const allVisibleSongs = libraryItems.filter(item => {
         if (!isSongItem(item)) return false;
@@ -12481,39 +12441,126 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         }
       }
 
-      let songs = allVisibleSongs.filter(item => {
-        if (catalogOnlyDuplicates && !dupMap.has(item.id)) return false;
-        if (!q) return true;
-        const matchTitle = item.title && item.title.toLowerCase().includes(q);
-        const matchAuthor = item.author && item.author.toLowerCase().includes(q);
-        const matchLyrics = item.slides && item.slides.some(s => (s.text && s.text.toLowerCase().includes(q)) || (s.subText && s.subText.toLowerCase().includes(q)));
-        return matchTitle || matchAuthor || matchLyrics;
+      // MODO LIMPIO POR DEFECTO: Sin saturar con cientos de cantos cuando aún no se escribe ninguna búsqueda
+      if (!qNorm && !catalogOnlyDuplicates) {
+        if (badge) badge.textContent = `🎵 ${allVisibleSongs.length} cantos listos`;
+        grid.innerHTML = `
+          <div class="col-span-full py-14 px-4 text-center flex flex-col items-center justify-center gap-3 select-none">
+            <div class="w-14 h-14 rounded-2xl bg-sky-500/10 border border-sky-500/25 flex items-center justify-center text-sky-400 shadow-inner">
+              <i data-lucide="music-2" class="w-7 h-7"></i>
+            </div>
+            <div class="space-y-1 max-w-md">
+              <h4 class="text-sm md:text-base font-black text-white">Busca por título o por cualquier frase de la letra</h4>
+              <p class="text-xs text-slate-400 leading-relaxed">
+                Empieza a escribir arriba el nombre del canto o un fragmento del coro o estrofa que recuerdes; aquí aparecerán únicamente las coincidencias.
+              </p>
+            </div>
+            <span class="text-[10.5px] font-mono text-sky-300/90 bg-sky-950/40 border border-sky-500/25 px-3 py-1 rounded-full">
+              ${allVisibleSongs.length} cantos indexados en título y letra completa
+            </span>
+          </div>`;
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      const matchedEntries = [];
+      allVisibleSongs.forEach(item => {
+        if (catalogOnlyDuplicates && !dupMap.has(item.id)) return;
+        if (!qNorm) {
+          matchedEntries.push({ item, score: 1, matchedSnippet: '' });
+          return;
+        }
+
+        const normTitle = normalizeCatalogSongSearchText(item.title);
+        const normAuthor = normalizeCatalogSongSearchText(item.author);
+
+        // Extraer todas las líneas limpias de letra (diapositivas + rawLyrics/rawText sin acordes en corchetes)
+        const lyricLines = [];
+        if (Array.isArray(item.slides)) {
+          item.slides.forEach(s => {
+            if (!s || s.isClean) return;
+            if (s.text) lyricLines.push(String(s.text).trim());
+            if (s.subText) lyricLines.push(String(s.subText).trim());
+          });
+        }
+        const rawExtra = item.rawLyrics || item.rawText || item.lyrics || '';
+        if (rawExtra) {
+          String(rawExtra)
+            .replace(/\[[^\]]*\]/g, '')
+            .split(/\r?\n/)
+            .map(l => l.trim())
+            .filter(Boolean)
+            .forEach(l => lyricLines.push(l));
+        }
+
+        const normLyricLines = lyricLines.map(line => ({
+          raw: line,
+          norm: normalizeCatalogSongSearchText(line)
+        })).filter(x => x.norm);
+
+        const fullNormLyrics = normLyricLines.map(x => x.norm).join(' ');
+
+        let score = 0;
+        let matchedSnippet = '';
+
+        if (normTitle === qNorm || normTitle.startsWith(qNorm)) {
+          score = 100;
+        } else if (normTitle.includes(qNorm)) {
+          score = 85;
+        } else if (qTokens.length > 1 && qTokens.every(t => normTitle.includes(t))) {
+          score = 75;
+        }
+
+        // Buscar coincidencia exacta de frase o de palabras dentro de la letra
+        const exactLine = normLyricLines.find(x => x.norm.includes(qNorm));
+        if (exactLine) {
+          if (score < 65) score = 65;
+          matchedSnippet = exactLine.raw;
+        } else if (qTokens.length > 0 && qTokens.every(t => fullNormLyrics.includes(t))) {
+          if (score < 45) score = 45;
+          const bestLine = normLyricLines.find(x => qTokens.some(t => t.length >= 2 && x.norm.includes(t)));
+          if (bestLine) matchedSnippet = bestLine.raw;
+        }
+
+        if (!score && normAuthor && (normAuthor.includes(qNorm) || (qTokens.length > 0 && qTokens.every(t => normAuthor.includes(t))))) {
+          score = 30;
+        }
+
+        if (score > 0) {
+          matchedEntries.push({ item, score, matchedSnippet });
+        }
       });
 
       if (catalogOnlyDuplicates) {
-        songs = songs.slice().sort((a, b) => normalizeSongBaseTitle(a.title).localeCompare(normalizeSongBaseTitle(b.title)));
+        matchedEntries.sort((a, b) => normalizeSongBaseTitle(a.item.title).localeCompare(normalizeSongBaseTitle(b.item.title)));
+      } else {
+        matchedEntries.sort((a, b) => (b.score - a.score) || String(a.item.title || '').localeCompare(String(b.item.title || '')));
       }
 
-      if (badge) badge.textContent = `${songs.length} canciones`;
+      if (badge) {
+        badge.textContent = qNorm
+          ? `${matchedEntries.length} coincidencia${matchedEntries.length === 1 ? '' : 's'} de ${allVisibleSongs.length}`
+          : `${matchedEntries.length} canciones`;
+      }
 
-      if (songs.length === 0) {
+      if (matchedEntries.length === 0) {
         grid.innerHTML = catalogOnlyDuplicates ? `
           <div class="col-span-full py-12 text-center text-slate-400 flex flex-col items-center gap-2">
             <span class="text-2xl">✅</span>
             <span class="text-xs font-bold text-emerald-300">¡No se detectaron canciones repetidas en el catálogo!</span>
             <button onclick="toggleCatalogDuplicatesFilter()" class="mt-2 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition">
-              Ver todas las canciones
+              Volver al buscador
             </button>
           </div>` : `
-          <div class="col-span-full py-12 text-center text-slate-500 flex flex-col items-center gap-2">
-            <i data-lucide="music" class="w-8 h-8 opacity-40"></i>
-            <span class="text-xs">No se encontraron canciones en el catálogo</span>
+          <div class="col-span-full py-12 text-center text-slate-400 flex flex-col items-center gap-2">
+            <i data-lucide="search-x" class="w-8 h-8 opacity-45 text-slate-500"></i>
+            <span class="text-xs font-semibold text-slate-300">Ninguna canción coincide con "${escapeCatalogHtml(rawQ)}" en título ni en letra</span>
             <div class="flex items-center gap-2 mt-2">
+              <button onclick="clearCatalogSongSearch()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition">
+                Limpiar búsqueda
+              </button>
               <button onclick="openNewSongModal()" class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 text-xs font-bold border border-sky-500/30 transition">
                 + Agregar Nueva Letra
-              </button>
-              <button onclick="openChurchBulkSongsModal()" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-bold border border-amber-500/30 transition">
-                📚 Importar Masivo (100+)
               </button>
             </div>
           </div>`;
@@ -12521,19 +12568,24 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         return;
       }
 
-      songs.forEach(item => {
+      matchedEntries.forEach(({ item, matchedSnippet }) => {
         const libIdx = libraryItems.indexOf(item);
         const inService = serviceItemIds.includes(item.id);
         const isBunker = isBunkerOwnedSong(item);
         const dupInfo = dupMap.get(item.id) || null;
-        const slideCount = item.slides ? item.slides.length : 0;
+        const slideCount = item.slides ? item.slides.filter(s => !s.isClean).length : 0;
         const displayScope = isBunker
           ? '🔒 OFICIAL BÚNKER'
           : ((item.scope && item.scope.length > 20) ? item.scope.substring(0, 18) + '...' : (item.scope || '📍 SEDE LOCAL'));
+        const snippetHtml = matchedSnippet
+          ? `<div class="text-[11px] px-2.5 py-1.5 rounded-lg bg-sky-950/45 border border-sky-500/25 text-slate-200 italic leading-snug line-clamp-2">
+               <span class="text-sky-400 not-italic font-bold mr-1">♪</span>“${highlightSongLyricSnippet(matchedSnippet, qTokens)}”
+             </div>`
+          : '';
         const card = document.createElement('div');
         card.className = `p-3 rounded-xl border flex flex-col justify-between gap-2.5 transition ${
           dupInfo ? 'bg-amber-950/20 border-amber-500/45 shadow-sm' :
-          (inService ? 'bg-slate-900/90 border-emerald-500/40 shadow-sm' : 'bg-slate-950/80 border-slate-800 hover:border-slate-700')
+          (inService ? 'bg-slate-900/90 border-emerald-500/40 shadow-sm' : 'bg-slate-950/80 border-slate-800 hover:border-sky-500/40')
         }`;
         card.innerHTML = `
           <div class="flex items-start justify-between gap-2">
@@ -12550,6 +12602,8 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
               ${displayScope}
             </span>
           </div>
+
+          ${snippetHtml}
 
           ${dupInfo ? `
             <div class="text-[10px] px-2 py-1 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-200 flex items-center gap-1.5">
@@ -12830,24 +12884,35 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
     }
 
     // -------------------------------------------------------------------------
-    // BIBLE VERSIONS & FULL CHAPTERS CONTROLLER (OFFLINE 100% REAL)
+    // BIBLE VERSIONS & 3-CLICK TACTILE BOARD WITH ANCHOR VERSE (OFFLINE 100% REAL)
     // -------------------------------------------------------------------------
+    let bibleBoardStep = 'books'; // 'books' | 'chapters' | 'verses'
+    let pendingBibleAnchorScrollItemId = null;
+
     function initBibleSection() {
-      selectActiveBibleVersion(activeBibleVersion || 'rvr1960');
+      bibleBoardStep = 'books';
+      selectActiveBibleVersion(activeBibleVersion || 'rvr1960', true);
     }
 
-    function selectActiveBibleVersion(verKey) {
+    function getLocalizedBibleBookName(book) {
+      if (!book) return '';
+      if (activeBibleVersion === 'kadosh') return book.he || book.es;
+      if (activeBibleVersion === 'kjv') return book.en || book.es;
+      return book.es;
+    }
+
+    function selectActiveBibleVersion(verKey, keepBoardStep = true) {
       activeBibleVersion = verKey;
       const versions = ['rva1909', 'rvr1960', 'kjv', 'kadosh'];
       versions.forEach(v => {
         const card = document.getElementById(`bibleCard_${v}`);
         if (card) {
           if (v === verKey) {
-            card.className = 'p-3 rounded-xl border border-emerald-500/60 bg-emerald-500/10 cursor-pointer transition flex flex-col justify-between gap-2 shadow select-none group';
+            card.className = 'px-3 py-2 rounded-xl border border-emerald-500/60 bg-emerald-500/10 cursor-pointer transition flex flex-col justify-between gap-1 shadow select-none group';
             const status = card.querySelector('span:last-child');
             if (status) status.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> ACTIVA';
           } else {
-            card.className = 'p-3 rounded-xl border border-slate-800 bg-slate-950/80 hover:border-slate-700 cursor-pointer transition flex flex-col justify-between gap-2 shadow select-none group';
+            card.className = 'px-3 py-2 rounded-xl border border-slate-800 bg-slate-950/80 hover:border-slate-700 cursor-pointer transition flex flex-col justify-between gap-1 shadow select-none group';
             const status = card.querySelector('span:last-child');
             if (status) status.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400/60"></span> INSTALADA';
           }
@@ -12868,166 +12933,198 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         quickVerSel.value = verKey;
       }
 
-      populateBibleBooksSelect();
+      if (!keepBoardStep) bibleBoardStep = 'books';
+      renderBibleQuickBoard();
     }
 
-    function populateBibleBooksSelect() {
-      const select = document.getElementById('bibleBookSelect');
-      if (!select) return;
-      const prevBook = selectedBibleBookId || select.value || 'juan';
-      select.innerHTML = '';
-
-      canonicalBibleBooks.forEach(b => {
-        const opt = document.createElement('option');
-        opt.value = b.id;
-        if (activeBibleVersion === 'kadosh') {
-          opt.textContent = `${b.he} (${b.es})`;
-        } else if (activeBibleVersion === 'kjv') {
-          opt.textContent = `${b.en} (${b.es})`;
-        } else {
-          opt.textContent = b.es;
-        }
-        select.appendChild(opt);
-      });
-
-      if (canonicalBibleBooks.some(b => b.id === prevBook)) {
-        select.value = prevBook;
-      } else {
-        select.value = 'juan';
-      }
-
-      handleBibleBookChange();
+    function setBibleBoardStep(step) {
+      bibleBoardStep = step || 'books';
+      renderBibleQuickBoard();
     }
 
-    function handleBibleBookChange() {
-      const bookSelect = document.getElementById('bibleBookSelect');
-      const chapterSelect = document.getElementById('bibleChapterSelect');
-      if (!bookSelect || !chapterSelect) return;
-
-      selectedBibleBookId = bookSelect.value;
-      const book = canonicalBibleBooks.find(b => b.id === selectedBibleBookId) || canonicalBibleBooks[24]; // Juan
-      chapterSelect.innerHTML = '';
-
-      const totalChapters = book.chapters || 1;
-      const isSalmos = book.id === 'salmos';
-
-      for (let c = 1; c <= totalChapters; c++) {
-        const opt = document.createElement('option');
-        opt.value = c;
-        opt.textContent = isSalmos ? `Salmo ${c}` : `Capítulo ${c}`;
-        chapterSelect.appendChild(opt);
-      }
-
-      if (selectedBibleChapterNum && selectedBibleChapterNum <= totalChapters) {
-        chapterSelect.value = selectedBibleChapterNum;
-      } else {
-        selectedBibleChapterNum = 1;
-        chapterSelect.value = 1;
-      }
-
-      handleBibleChapterChange();
+    function selectBibleBoardBook(bookId) {
+      const book = canonicalBibleBooks.find(b => b.id === bookId);
+      if (!book) return;
+      selectedBibleBookId = book.id;
+      selectedBibleChapterNum = 1;
+      bibleBoardStep = 'chapters';
+      renderBibleQuickBoard();
     }
 
-    function handleBibleChapterChange() {
-      const chapterSelect = document.getElementById('bibleChapterSelect');
-      if (chapterSelect && chapterSelect.value) {
-        selectedBibleChapterNum = parseInt(chapterSelect.value, 10) || 1;
-      }
-      const filterInput = document.getElementById('bibleVerseFilterInput');
-      if (filterInput) filterInput.value = '';
-      renderBibleChapterVerses();
+    function selectBibleBoardChapter(chapNum) {
+      selectedBibleChapterNum = parseInt(chapNum, 10) || 1;
+      bibleBoardStep = 'verses';
+      renderBibleQuickBoard();
     }
 
-    function filterBibleChapterVerses(filterText) {
-      renderBibleChapterVerses(filterText);
+    function selectBibleBoardAnchorVerse(verseNum) {
+      const vNum = parseInt(verseNum, 10) || 1;
+      addAllChapterVersesToService(false, vNum, true);
     }
 
-    function renderBibleChapterVerses(filterText = '') {
-      const container = document.getElementById('bibleVersesContainer');
-      const titleEl = document.getElementById('bibleChapterHeaderTitle');
-      const subTitleEl = document.getElementById('bibleChapterSubTitle');
-      const countBadge = document.getElementById('bibleVersesCountBadge');
-      const versionBadge = document.getElementById('bibleChapterVersionBadge');
+    function renderBibleQuickBoard() {
+      const stage = document.getElementById('bibleQuickBoardStage');
+      const crumb = document.getElementById('bibleBoardBreadcrumb');
+      if (!stage) return;
 
-      if (!container) return;
+      const book = canonicalBibleBooks.find(b => b.id === selectedBibleBookId) || canonicalBibleBooks[42] || canonicalBibleBooks[0];
+      const bookName = getLocalizedBibleBookName(book);
+      const isSalmos = book && book.id === 'salmos';
 
-      const meta = bibleVersionsMetadata[activeBibleVersion] || bibleVersionsMetadata['rvr1960'];
-      const book = canonicalBibleBooks.find(b => b.id === selectedBibleBookId) || canonicalBibleBooks[24];
-      const bookName = activeBibleVersion === 'kadosh' ? book.he : (activeBibleVersion === 'kjv' ? book.en : book.es);
-      const isSalmos = book.id === 'salmos';
-      const chapterTitle = isSalmos ? `${bookName} ${selectedBibleChapterNum}` : `${bookName} ${selectedBibleChapterNum}`;
-
-      if (titleEl) titleEl.textContent = chapterTitle;
-      if (versionBadge) versionBadge.textContent = meta.badge;
-
-      const allVerses = getBibleChapterVerses(book.id, selectedBibleChapterNum, activeBibleVersion);
-      currentChapterVerses = allVerses;
-
-      const q = (filterText || '').toLowerCase().trim();
-      const filteredVerses = allVerses.filter(v => {
-        if (!q) return true;
-        const matchNum = `${v.num}` === q || `v. ${v.num}` === q || `v.${v.num}` === q;
-        const matchText = v.text.toLowerCase().includes(q);
-        return matchNum || matchText;
-      });
-
-      if (subTitleEl) {
-        subTitleEl.textContent = `Capítulo Completo • ${meta.name}`;
-      }
-      if (countBadge) {
-        countBadge.textContent = `${allVerses.length} versículos disponibles`;
-      }
-
-      container.innerHTML = '';
-
-      if (filteredVerses.length === 0) {
-        container.innerHTML = `
-          <div class="py-12 text-center text-slate-500 flex flex-col items-center gap-2">
-            <i data-lucide="search-x" class="w-8 h-8 opacity-40"></i>
-            <span class="text-xs">No se encontraron versículos con la búsqueda "${filterText}"</span>
-          </div>`;
-        if (window.lucide) lucide.createIcons();
-        return;
-      }
-
-      filteredVerses.forEach(v => {
-        const verseCard = document.createElement('div');
-        verseCard.id = `verseCard_${v.num}`;
-        verseCard.className = 'p-3 rounded-xl bg-slate-950/80 border border-slate-800/90 hover:border-slate-700 transition flex items-start justify-between gap-3 group';
-        verseCard.innerHTML = `
-          <div class="flex items-start gap-3 min-w-0">
-            <span class="w-7 h-7 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 font-mono text-xs font-bold shrink-0 mt-0.5">
-              ${v.num}
+      if (bibleBoardStep === 'books') {
+        if (crumb) {
+          crumb.innerHTML = `
+            <span class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/35 font-black flex items-center gap-1.5">
+              <span>1. ELIGE LIBRO</span>
             </span>
-            <div class="space-y-1 min-w-0">
-              <p class="text-xs sm:text-[13px] leading-relaxed text-slate-100 font-serif">
-                "${v.text}"
-              </p>
-              <div class="text-[10px] font-mono text-slate-400">
-                ${chapterTitle}:${v.num} • ${meta.shortName}
+            <span class="text-slate-600">›</span>
+            <span class="text-slate-500 font-semibold">2. Capítulo</span>
+            <span class="text-slate-600">›</span>
+            <span class="text-slate-500 font-semibold">3. Versículo Ancla</span>
+          `;
+        }
+
+        const atBooks = canonicalBibleBooks.filter(b => b.testament === 'AT');
+        const ntBooks = canonicalBibleBooks.filter(b => b.testament === 'NT');
+
+        const buildBookBtn = (b, isNt) => {
+          const fullName = getLocalizedBibleBookName(b);
+          const code = b.abbr || b.es.substring(0, 3).toUpperCase();
+          const baseStyle = isNt
+            ? 'bg-sky-950/35 hover:bg-sky-500/25 border-sky-500/30 hover:border-sky-400 text-sky-200 hover:text-white'
+            : 'bg-amber-950/25 hover:bg-amber-500/25 border-amber-500/25 hover:border-amber-400 text-amber-100 hover:text-white';
+          return `
+            <button type="button" onclick="selectBibleBoardBook('${b.id}')"
+                    title="${escapeCatalogHtml(fullName)} (${b.chapters} ${b.chapters === 1 ? 'capítulo' : 'capítulos'})"
+                    class="py-2 px-1 rounded-xl border ${baseStyle} transition active:scale-95 flex flex-col items-center justify-center gap-0.5 shadow-sm">
+              <span class="font-mono font-black text-xs sm:text-[13px] tracking-wider leading-none">${code}</span>
+              <span class="text-[8.5px] text-slate-400 font-medium truncate max-w-full px-0.5 leading-tight">${escapeCatalogHtml(b.es)}</span>
+            </button>`;
+        };
+
+        stage.innerHTML = `
+          <div class="space-y-3">
+            <div>
+              <div class="flex items-center justify-between mb-1.5 px-0.5">
+                <span class="text-[10.5px] font-black uppercase tracking-wider text-amber-300/90">📜 Antiguo Testamento (39)</span>
+                <span class="text-[10px] text-slate-500">Toca las iniciales del libro</span>
+              </div>
+              <div class="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-13 gap-1.5">
+                ${atBooks.map(b => buildBookBtn(b, false)).join('')}
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-800/80">
+              <div class="flex items-center justify-between mb-1.5 px-0.5">
+                <span class="text-[10.5px] font-black uppercase tracking-wider text-sky-300/90">✝️ Nuevo Testamento (27)</span>
+              </div>
+              <div class="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-13 gap-1.5">
+                ${ntBooks.map(b => buildBookBtn(b, true)).join('')}
               </div>
             </div>
           </div>
+        `;
+        stage.scrollTop = 0;
+        return;
+      }
 
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button onclick="projectVerseByIndex(${v.num})" 
-                    class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-bold border border-amber-500/30 flex items-center gap-1 transition active:scale-95" 
-                    title="Proyectar inmediatamente este versículo en HDMI y Capa 2">
-              <i data-lucide="play" class="w-3 h-3 fill-current"></i>
-              <span>Proyectar</span>
+      if (bibleBoardStep === 'chapters') {
+        const totalChapters = book.chapters || 1;
+        if (crumb) {
+          crumb.innerHTML = `
+            <button type="button" onclick="setBibleBoardStep('books')"
+                    class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold flex items-center gap-1 transition active:scale-95">
+              <span>← Libros</span>
             </button>
-            <button onclick="addVerseByIndexToService(${v.num})" 
-                    class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition active:scale-95" 
-                    title="Añadir solo este versículo al Servicio de Hoy">
-              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-            </button>
+            <span class="text-slate-500">›</span>
+            <span class="px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-200 border border-sky-500/35 font-black">
+              ${escapeCatalogHtml(book.abbr)} • ${escapeCatalogHtml(bookName)} — Elige ${isSalmos ? 'Salmo' : 'Capítulo'}
+            </span>
+            <span class="text-slate-600">›</span>
+            <span class="text-slate-500 font-semibold">3. Versículo Ancla</span>
+          `;
+        }
+
+        const chapButtons = [];
+        for (let c = 1; c <= totalChapters; c++) {
+          chapButtons.push(`
+            <button type="button" onclick="selectBibleBoardChapter(${c})"
+                    class="h-11 rounded-xl bg-slate-900 hover:bg-sky-500/25 border border-slate-700/90 hover:border-sky-400 text-white font-mono font-black text-sm transition active:scale-95 shadow-sm flex items-center justify-center">
+              ${c}
+            </button>`);
+        }
+
+        stage.innerHTML = `
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between px-0.5">
+              <span class="text-xs font-bold text-slate-300">Selecciona el ${isSalmos ? 'Salmo' : 'capítulo'} de <strong class="text-white">${escapeCatalogHtml(bookName)}</strong> (${totalChapters}):</span>
+            </div>
+            <div class="grid grid-cols-6 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2">
+              ${chapButtons.join('')}
+            </div>
           </div>
         `;
-        container.appendChild(verseCard);
+        stage.scrollTop = 0;
+        return;
+      }
+
+      // Paso 3: Plantilla de Versículos del Capítulo -> Clic añade todo el capítulo con Versículo Ancla y cierra modal
+      const allVerses = getBibleChapterVerses(book.id, selectedBibleChapterNum, activeBibleVersion);
+      currentChapterVerses = allVerses;
+      const chapLabel = `${bookName} ${selectedBibleChapterNum}`;
+
+      if (crumb) {
+        crumb.innerHTML = `
+          <button type="button" onclick="setBibleBoardStep('books')"
+                  class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold flex items-center gap-1 transition active:scale-95">
+            <span>← Libros</span>
+          </button>
+          <span class="text-slate-500">›</span>
+          <button type="button" onclick="setBibleBoardStep('chapters')"
+                  class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 font-bold transition active:scale-95">
+            <span>${escapeCatalogHtml(book.abbr)} (${book.chapters} caps)</span>
+          </button>
+          <span class="text-slate-500">›</span>
+          <span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-200 border border-emerald-500/40 font-black">
+            ⚓ ${escapeCatalogHtml(chapLabel)} — Toca el Versículo Ancla
+          </span>
+        `;
+      }
+
+      const verseButtons = allVerses.map(v => {
+        const previewTip = `${chapLabel}:${v.num} — ${String(v.text || '').substring(0, 140)}`;
+        return `
+          <button type="button" onclick="selectBibleBoardAnchorVerse(${v.num})"
+                  title="${escapeCatalogHtml(previewTip)}"
+                  class="h-11 rounded-xl bg-slate-900 hover:bg-emerald-500/25 border border-slate-700/90 hover:border-emerald-400 text-white hover:text-emerald-200 font-mono font-black text-sm transition active:scale-95 shadow-sm flex items-center justify-center">
+            ${v.num}
+          </button>`;
       });
 
-      if (window.lucide) lucide.createIcons();
+      stage.innerHTML = `
+        <div class="space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
+            <span class="text-xs text-slate-300">
+              Toca el versículo donde iniciará la lectura en <strong class="text-amber-300">${escapeCatalogHtml(chapLabel)}</strong>: se añadirá <strong>todo el capítulo</strong> al Servicio anclado en ese versículo.
+            </span>
+            <span class="text-[10.5px] font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 px-2 py-0.5 rounded">
+              ${allVerses.length} versículos
+            </span>
+          </div>
+          <div class="grid grid-cols-6 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2">
+            ${verseButtons.join('')}
+          </div>
+        </div>
+      `;
+      stage.scrollTop = 0;
     }
+
+    // Wrappers compatibles por si el motor asíncrono de JSON refresca la vista activa
+    function populateBibleBooksSelect() { renderBibleQuickBoard(); }
+    function handleBibleBookChange() { renderBibleQuickBoard(); }
+    function handleBibleChapterChange() { renderBibleQuickBoard(); }
+    function filterBibleChapterVerses() { renderBibleQuickBoard(); }
+    function renderBibleChapterVerses() { renderBibleQuickBoard(); }
 
     function projectVerseByIndex(verseNum) {
       const v = currentChapterVerses.find(x => x.num === verseNum);
@@ -13043,56 +13140,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       }
     }
 
-    // Búsqueda inteligente por cita (ej. Juan 3, Salmos 23, Bereshit 1, Rom 8:28)
-    function handleBibleCitationSearch(val) {
-      if (!val) return;
-      const clean = val.toLowerCase().trim();
-
-      // Buscar si el usuario escribió un libro y capítulo
-      for (const b of canonicalBibleBooks) {
-        const names = [b.id, b.es.toLowerCase(), b.en.toLowerCase(), b.he.toLowerCase()];
-        if (b.id === 'salmos') names.push('salmo', 'psalm', 'tehilim');
-        if (b.id === 'romanos') names.push('rom');
-        if (b.id === 'mateo') names.push('mat');
-        if (b.id === '1corintios') names.push('1 cor', '1cor', '1 corintios', '1corintios');
-
-        const matchedName = names.find(n => clean.startsWith(n));
-        if (matchedName) {
-          const remainder = clean.substring(matchedName.length).trim();
-          const matchNum = remainder.match(/^(\d+)/);
-          const chap = matchNum ? parseInt(matchNum[1], 10) : 1;
-
-          selectedBibleBookId = b.id;
-          selectedBibleChapterNum = chap;
-
-          const bookSelect = document.getElementById('bibleBookSelect');
-          if (bookSelect) bookSelect.value = b.id;
-
-          handleBibleBookChange();
-
-          const chapterSelect = document.getElementById('bibleChapterSelect');
-          if (chapterSelect) {
-            chapterSelect.value = chap;
-            handleBibleChapterChange();
-          }
-
-          // Si incluye versículo específico (ej. :16), hacer scroll al versículo
-          const verseMatch = remainder.match(/:(\d+)/);
-          if (verseMatch) {
-            const verseNum = parseInt(verseMatch[1], 10);
-            setTimeout(() => {
-              const el = document.getElementById(`verseCard_${verseNum}`);
-              if (el) {
-                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                el.classList.add('ring-2', 'ring-amber-400');
-                setTimeout(() => el.classList.remove('ring-2', 'ring-amber-400'), 2500);
-              }
-            }, 100);
-          }
-          return;
-        }
-      }
-    }
+    function handleBibleCitationSearch() {}
 
     // Proyectar un versículo específico de inmediato
     function projectSingleVerseNow(bookId, chapNum, verseNum, verseText) {
@@ -13171,13 +13219,12 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       showToast(`📖 ${title} agregado al Servicio de Hoy (sin alterar proyección activa)`, '✓');
     }
 
-    // Añadir todo el capítulo completo al Servicio de Hoy (Diapositiva por cada versículo)
-    function addAllChapterVersesToService(andProjectNow = false) {
+    // Añadir todo el capítulo completo al Servicio de Hoy (Diapositiva por cada versículo, con Versículo Ancla opcional)
+    function addAllChapterVersesToService(andProjectNow = false, anchorVerseNum = null, closeModalAfter = false) {
       const meta = bibleVersionsMetadata[activeBibleVersion] || bibleVersionsMetadata['rvr1960'];
-      const book = canonicalBibleBooks.find(b => b.id === selectedBibleBookId) || canonicalBibleBooks[24];
+      const book = canonicalBibleBooks.find(b => b.id === selectedBibleBookId) || canonicalBibleBooks[42] || canonicalBibleBooks[0];
       const bookName = activeBibleVersion === 'kadosh' ? book.he : (activeBibleVersion === 'kjv' ? book.en : book.es);
-      const isSalmos = book.id === 'salmos';
-      const chapterTitle = isSalmos ? `${bookName} ${selectedBibleChapterNum}` : `${bookName} ${selectedBibleChapterNum}`;
+      const chapterTitle = `${bookName} ${selectedBibleChapterNum}`;
 
       const allVerses = getBibleChapterVerses(book.id, selectedBibleChapterNum, activeBibleVersion);
 
@@ -13194,16 +13241,33 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
         ...allVerses.map(v => ({
           text: `"${v.text}"`,
           subText: `${chapterTitle}:${v.num}`, // Cita limpia al pie, sin versión
-          badge: '' // Sin cita arriba
+          badge: '', // Sin cita arriba
+          verseNum: v.num
         }))
       ];
+
+      const parsedAnchor = anchorVerseNum ? parseInt(anchorVerseNum, 10) : null;
+      let resolvedAnchorSlideIdx = 0;
+      if (parsedAnchor && parsedAnchor > 0) {
+        const foundIdx = slides.findIndex((s, idx) => idx > 0 && (s.verseNum === parsedAnchor || idx === parsedAnchor));
+        resolvedAnchorSlideIdx = foundIdx > 0 ? foundIdx : Math.min(parsedAnchor, Math.max(1, slides.length - 1));
+      }
+
+      const displayTitle = parsedAnchor
+        ? `${chapterTitle}:${parsedAnchor} (${meta.shortName})`
+        : `${chapterTitle} Completo (${meta.shortName})`;
+      const displayAuthor = parsedAnchor
+        ? `${meta.name} • Cap. Completo (⚓ Ancla v. ${parsedAnchor})`
+        : meta.name;
 
       const newItem = {
         id: 'bible-chapter-' + Date.now(),
         category: 'biblia',
-        title: `${chapterTitle} Completo (${meta.shortName})`,
-        author: meta.name,
+        title: displayTitle,
+        author: displayAuthor,
         scope: 'SAGRADAS ESCRITURAS',
+        anchorVerse: parsedAnchor || null,
+        anchorSlideIndex: resolvedAnchorSlideIdx || null,
         slides: slides
       };
 
@@ -13219,6 +13283,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
 
       renderSongsList();
       saveDatabaseToServer();
+      bibleBoardStep = 'books';
 
       if (andProjectNow) {
         selectItem(newItem.id);
@@ -13228,9 +13293,17 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
           updateWirecastRackUI();
         }
         closeMediaCatalogModal();
-        showToast(`⚡ ${chapterTitle} proyectado en pantalla (${slides.length} versículos)`, '📖');
+        showToast(`⚡ ${displayTitle} proyectado en pantalla`, '📖');
       } else {
-        showToast(`📖 ${chapterTitle} agregado con ${slides.length} versículos al Servicio de Hoy`, '✓');
+        if (closeModalAfter) {
+          closeMediaCatalogModal();
+        }
+        showToast(
+          parsedAnchor
+            ? `📖 ${chapterTitle} añadido al Servicio (⚓ Ancla lista en versículo ${parsedAnchor})`
+            : `📖 ${chapterTitle} agregado con ${allVerses.length} versículos al Servicio de Hoy`,
+          '✓'
+        );
       }
     }
 
@@ -14097,18 +14170,29 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
 
       const currentThemeConfig = themesPalette[currentTheme] || themesPalette.purple;
       
-      // Caso 2: Versículos Bíblicos (Diseño Ergonómico ProPresenter)
+      // Caso 2: Versículos Bíblicos (Diseño Ergonómico ProPresenter con Versículo Ancla sin Scroll)
       if (isBible) {
+        const anchorIdx = (item.anchorSlideIndex && item.anchorSlideIndex > 0) ? item.anchorSlideIndex : 0;
         (item.slides || []).forEach((slide, idx) => {
           const isCurrent = idx === currentSlideIndex;
+          const isAnchor = Boolean(anchorIdx && idx === anchorIdx);
           const card = document.createElement('div');
+          card.setAttribute('data-slide-idx', String(idx));
           
           card.className = `w-full min-h-[150px] h-auto rounded-xl border-2 p-3.5 flex flex-col justify-between cursor-pointer transition shadow-lg relative group ${
             isCurrent 
               ? 'border-amber-500 bg-gradient-to-br from-amber-500/15 via-slate-900 to-slate-950 ring-2 ring-amber-500/40 shadow-amber-950/40 shadow-xl' 
-              : 'border-slate-800/90 bg-[#0d131f] hover:border-amber-500/40 hover:bg-slate-900/80'
+              : (isAnchor
+                  ? 'border-emerald-400/85 bg-gradient-to-br from-emerald-950/35 via-slate-900 to-slate-950 ring-2 ring-emerald-500/30 hover:border-emerald-300 shadow-emerald-950/40'
+                  : 'border-slate-800/90 bg-[#0d131f] hover:border-amber-500/40 hover:bg-slate-900/80')
           }`;
           card.onclick = () => triggerSlide(idx);
+
+          const topBadgeLabel = slide.isClean
+            ? (slide.label || '⬛ Pantalla Limpia')
+            : (isAnchor
+                ? `⚓ ANCLA • VERSÍCULO ${slide.verseNum || item.anchorVerse || idx}`
+                : (slide.badge || 'VERSÍCULO ' + (slide.verseNum || idx)));
 
           card.innerHTML = `
             <!-- Top Bar: Cita Bíblica y Número de Versículo -->
@@ -14116,11 +14200,13 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
               <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md ${
                 isCurrent 
                   ? 'bg-amber-500 text-slate-950 shadow-sm' 
-                  : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                  : (isAnchor
+                      ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/50 shadow-sm'
+                      : 'bg-amber-500/15 text-amber-300 border border-amber-500/30')
               }">
-                ${slide.isClean ? (slide.label || '⬛ Pantalla Limpia') : (slide.badge || 'VERSÍCULO ' + idx)}
+                ${topBadgeLabel}
               </span>
-              <span class="text-xs font-mono font-bold ${isCurrent ? 'text-amber-300' : 'text-slate-400'}">
+              <span class="text-xs font-mono font-bold ${isCurrent ? 'text-amber-300' : (isAnchor ? 'text-emerald-300' : 'text-slate-400')}">
                 #${idx + 1}
               </span>
             </div>
@@ -14128,7 +14214,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
             <!-- Body: Texto Bíblico Completo, Legible y Bien Espaciado -->
             <div class="flex-1 flex items-center ${slide.isClean ? 'justify-center' : ''} my-1.5">
               <p class="text-xs md:text-[13px] font-sans font-medium leading-relaxed ${
-                slide.isClean ? 'text-slate-500 italic text-center' : (isCurrent ? 'text-white text-left' : 'text-slate-200 text-left')
+                slide.isClean ? 'text-slate-500 italic text-center' : (isCurrent || isAnchor ? 'text-white text-left' : 'text-slate-200 text-left')
               } select-none">
                 ${slide.isClean ? 'Fondo limpio (sin texto hasta elegir versículo)' : slide.text}
               </p>
@@ -14140,14 +14226,24 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
                 ${slide.subText || ''}
               </span>
               <span class="font-mono font-bold ${
-                isCurrent ? 'text-amber-400 animate-pulse flex items-center gap-1' : 'text-slate-500'
+                isCurrent ? 'text-amber-400 animate-pulse flex items-center gap-1' : (isAnchor ? 'text-emerald-300' : 'text-slate-500')
               }">
-                ${isCurrent ? '● EN PANTALLA' : 'Listo'}
+                ${isCurrent ? '● EN PANTALLA' : (isAnchor && currentSlideIndex === 0 ? '⚓ INICIAR AQUÍ (Clic o →)' : (isAnchor ? '⚓ ANCLA' : 'Listo'))}
               </span>
             </div>
           `;
           grid.appendChild(card);
         });
+
+        if (pendingBibleAnchorScrollItemId === item.id && anchorIdx > 0) {
+          pendingBibleAnchorScrollItemId = null;
+          requestAnimationFrame(() => {
+            const anchorCard = grid.querySelector(`[data-slide-idx="${anchorIdx}"]`);
+            if (anchorCard) {
+              grid.scrollTop = Math.max(0, anchorCard.offsetTop - grid.offsetTop - 8);
+            }
+          });
+        }
 
         if (window.lucide) lucide.createIcons();
         updateMonitors();
@@ -14284,6 +14380,7 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
       currentSlideIndex = 0;
       isLiveTextCleared = false;
       const item = libraryItems[currentItemIndex];
+      pendingBibleAnchorScrollItemId = (item && item.anchorSlideIndex && item.anchorSlideIndex > 0) ? item.id : null;
       const isImage = Boolean(item.isImage || (item.imageUrl && !item.videoUrl));
       const isVideo = !isImage && (item.category === 'medios' || Boolean(item.isVideo) || Boolean(item.videoUrl));
       studioImageIntendedProject = isImage;
@@ -15095,7 +15192,10 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
     document.getElementById('blackScreenBtn').onclick = () => broadcastSlide(true);
     document.getElementById('nextSlideBtn').onclick = () => {
       const item = libraryItems[currentItemIndex];
-      if (currentSlideIndex < item.slides.length - 1) {
+      if (!item || !item.slides) return;
+      if (currentSlideIndex === 0 && item.anchorSlideIndex && item.anchorSlideIndex > 0 && item.anchorSlideIndex < item.slides.length) {
+        triggerSlide(item.anchorSlideIndex);
+      } else if (currentSlideIndex < item.slides.length - 1) {
         triggerSlide(currentSlideIndex + 1);
       }
     };
@@ -16902,19 +17002,19 @@ _Generado automáticamente por OmniCast Studio Ministerial Suite_`;
     }
 
     async function renderShotModalMobileQR(ch = 1) {
-      const targetCh = (ch >= 1 && ch <= 4) ? ch : 1;
+      const targetCh = (ch >= 1 && ch <= 5) ? ch : 1;
       const info = (typeof fetchServerNetworkInfo === 'function')
         ? await fetchServerNetworkInfo()
         : { primaryIp: window.location.hostname || 'localhost', httpsPort: '3443' };
-      const ip = info.primaryIp || window.location.hostname;
-      const port = info.httpsPort || '3443';
-      const mobileUrl = `https://${ip}:${port}/cam.html?id=${targetCh}`;
+      const mobileUrl = (typeof buildMobileCamUrl === 'function')
+        ? buildMobileCamUrl(targetCh, info)
+        : `${window.location.origin}/cam.html?id=${targetCh}`;
 
       const urlInput = document.getElementById('shotModalMobileUrlInput');
       if (urlInput) urlInput.value = mobileUrl;
 
       const openBtn = document.getElementById('shotModalMobileOpenBtn');
-      if (openBtn) openBtn.href = `/cam.html?id=${targetCh}`;
+      if (openBtn) openBtn.href = mobileUrl;
 
       const qrContainer = document.getElementById('shotModalMobileQrContainer');
       if (qrContainer) {
@@ -24677,23 +24777,39 @@ Pues resucitaste, Rey`
       }
     }
 
+    function isPrivateOrLocalHostname(hostname) {
+      const h = String(hostname || '').toLowerCase().trim();
+      if (!h || h === 'localhost' || h === '127.0.0.1' || h === '::1' || h.endsWith('.local')) return true;
+      if (/^10\./.test(h) || /^192\.168\./.test(h) || /^172\.(1[6-9]|2\d|3[0-1])\./.test(h)) return true;
+      return false;
+    }
+
+    function buildMobileCamUrl(ch, info) {
+      const targetCh = (ch >= 1 && ch <= 5) ? ch : 1;
+      const church = (typeof getActiveChurchId === 'function') ? getActiveChurchId() : 'default';
+      const churchParam = (church && church !== 'default') ? `&church=${encodeURIComponent(church)}` : '';
+      const curHost = window.location.hostname || '';
+      // 1. Si el estudio está abierto en un dominio público HTTPS (ej. Railway), usar siempre ese mismo origen HTTPS
+      if (window.location.protocol === 'https:' && !isPrivateOrLocalHostname(curHost)) {
+        return `${window.location.origin}/cam.html?id=${targetCh}${churchParam}`;
+      }
+      // 2. Si existe túnel público Cloudflare o publicOrigin reportado por el servidor
+      if (info && (info.tunnelUrl || info.publicOrigin)) {
+        const base = String(info.tunnelUrl || info.publicOrigin).replace(/\/+$/, '');
+        return `${base}/cam.html?id=${targetCh}${churchParam}`;
+      }
+      // 3. Red local WiFi del templo (HTTPS puerto 3443)
+      const ip = (info && info.primaryIp) ? info.primaryIp : (curHost || 'localhost');
+      const port = (info && info.httpsPort) ? info.httpsPort : '3443';
+      return `https://${ip}:${port}/cam.html?id=${targetCh}${churchParam}`;
+    }
+
     async function generateMobileCamQR(ch) {
       const container = document.getElementById(`mobileCamQrContainer-${ch}`);
       const input = document.getElementById(`mobileCamUrlInput-${ch}`);
       const link = document.getElementById(`mobileCamTestLink-${ch}`);
       const info = await fetchServerNetworkInfo();
-
-      // Prefer Cloudflare Tunnel HTTPS (official trusted certificate) or local HTTPS port
-      const church = getActiveChurchId();
-      const churchParam = (church && church !== 'default') ? `&church=${encodeURIComponent(church)}` : '';
-      let camUrl = '';
-      if (info && info.tunnelUrl) {
-        camUrl = `${info.tunnelUrl}/cam.html?id=${ch}${churchParam}`;
-      } else {
-        const ip = info.primaryIp || window.location.hostname;
-        const port = info.httpsPort || '3443';
-        camUrl = `https://${ip}:${port}/cam.html?id=${ch}${churchParam}`;
-      }
+      const camUrl = buildMobileCamUrl(ch, info);
 
       if (input) input.value = camUrl;
       if (link) link.href = camUrl;
@@ -24957,12 +25073,16 @@ Pues resucitaste, Rey`
       }
     }
 
+    let mobileCamStandbyPullTimer = null;
     function initStudioMobileCamWsReceiver(ch) {
-      if (mobileCamWebSockets[ch]) {
-        try { mobileCamWebSockets[ch].close(); } catch(e) {}
+      const targetChurch = getActiveChurchId();
+      const prevWs = mobileCamWebSockets[ch];
+      if (prevWs) {
+        prevWs._intentionalClose = true;
+        try { prevWs.close(); } catch(e) {}
       }
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${proto}//${window.location.host}/api/cam/ws?role=receiver&cam=${ch}&church=${encodeURIComponent(getActiveChurchId())}`;
+      const wsUrl = `${proto}//${window.location.host}/api/cam/ws?role=receiver&cam=${ch}&church=${encodeURIComponent(targetChurch)}`;
       let ws;
       try {
         ws = new WebSocket(wsUrl);
@@ -24980,7 +25100,10 @@ Pues resucitaste, Rey`
       };
 
       ws.onclose = () => {
-        setTimeout(() => initStudioMobileCamWsReceiver(ch), 2500);
+        if (ws._intentionalClose) return;
+        setTimeout(() => {
+          if (mobileCamWebSockets[ch] === ws) initStudioMobileCamWsReceiver(ch);
+        }, 2500);
       };
     }
 
@@ -24988,7 +25111,8 @@ Pues resucitaste, Rey`
       [1, 2, 3, 4, 5].forEach(ch => initStudioMobileCamWsReceiver(ch));
 
       // Dual-relay standby puller (only polls channels explicitly configured as 'mobile' to preserve HTTP socket pool)
-      setInterval(async () => {
+      if (mobileCamStandbyPullTimer) clearInterval(mobileCamStandbyPullTimer);
+      mobileCamStandbyPullTimer = setInterval(async () => {
         for (const ch of [1, 2, 3, 4, 5]) {
           const chCfg = (hardwareConfig && hardwareConfig.channels) ? hardwareConfig.channels[ch] : null;
           if (!chCfg || chCfg.type !== 'mobile') continue;
@@ -29288,7 +29412,10 @@ Resucitaste en majestad`;
 
     // Keyboard navigation
     window.addEventListener('keydown', (e) => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      const tag = (e.target && e.target.tagName) ? e.target.tagName : '';
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable)) return;
+      const catModal = document.getElementById('mediaCatalogModal');
+      if (catModal && !catModal.classList.contains('hidden')) return;
       if (e.code === 'Space' || e.code === 'ArrowRight' || e.code === 'ArrowDown') {
         e.preventDefault();
         document.getElementById('nextSlideBtn').click();

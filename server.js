@@ -1036,7 +1036,7 @@ const requestHandler = (req, res) => {
 
   const parsedUrl = req.url.split('?')[0];
 
-  // API 1: Local Network Info & Cloudflare Public Tunnel Details
+  // API 1: Local Network Info & Cloudflare / Public HTTPS Domain Details
   if (parsedUrl === '/api/info') {
     const ips = getLocalIpAddresses();
     const primaryIp = ips[0] || 'localhost';
@@ -1049,13 +1049,27 @@ const requestHandler = (req, res) => {
         }
       } catch (e) {}
     }
-    const publicUrl = activeCloudflareTunnelUrl || null;
+    const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+    const reqHostname = reqHost.split(':')[0].toLowerCase();
+    const isPrivateOrLocalHost = !reqHostname ||
+      reqHostname === 'localhost' ||
+      reqHostname === '127.0.0.1' ||
+      reqHostname === '::1' ||
+      reqHostname.endsWith('.local') ||
+      /^10\./.test(reqHostname) ||
+      /^192\.168\./.test(reqHostname) ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(reqHostname);
+    const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+    const isPublicHttpsHost = !isPrivateOrLocalHost && (forwardedProto === 'https' || Boolean(process.env.RAILWAY_ENVIRONMENT) || Boolean(req.connection && req.connection.encrypted));
+    const publicOrigin = isPublicHttpsHost ? `https://${reqHost}` : null;
+    const publicUrl = activeCloudflareTunnelUrl || publicOrigin || null;
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({
       primaryIp,
       port: PORT,
       httpsPort: HTTPS_PORT,
       allIps: ips,
+      publicOrigin,
       tunnelUrl: publicUrl,
       isTunnelActive: Boolean(publicUrl),
       remoteUrl: publicUrl ? `${publicUrl}/remote.html` : `http://${primaryIp}:${PORT}/remote.html`,
@@ -1369,16 +1383,28 @@ const requestHandler = (req, res) => {
         const camSt = getChurchCamState(churchId);
         const camId = parseInt(sig.camId || 1, 10);
 
-        // De-mDNS any .local candidates so mobile devices can connect on local WiFi
-        const primaryIp = getLocalIpAddresses()[0] || '127.0.0.1';
-        const clientIp = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').replace(/^.*:/, '');
-        const targetIp = (sig.from === 'phone') ? (clientIp || primaryIp) : primaryIp;
+        // De-mDNS any .local candidates ONLY on local LAN (never overwrite with Docker internal IP on Railway/cloud)
+        const reqHostSig = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(':')[0].toLowerCase();
+        const isLocalLanHost = !process.env.RAILWAY_ENVIRONMENT && (
+          !reqHostSig ||
+          reqHostSig === 'localhost' ||
+          reqHostSig === '127.0.0.1' ||
+          reqHostSig.endsWith('.local') ||
+          /^10\./.test(reqHostSig) ||
+          /^192\.168\./.test(reqHostSig) ||
+          /^172\.(1[6-9]|2\d|3[0-1])\./.test(reqHostSig)
+        );
+        if (isLocalLanHost) {
+          const primaryIp = getLocalIpAddresses()[0] || '127.0.0.1';
+          const clientIp = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').replace(/^.*:/, '');
+          const targetIp = (sig.from === 'phone') ? (clientIp || primaryIp) : primaryIp;
 
-        if (sig.candidate && typeof sig.candidate.candidate === 'string') {
-          sig.candidate.candidate = sig.candidate.candidate.replace(/[a-f0-9-]+\.local/gi, targetIp);
-        }
-        if (sig.sdp && typeof sig.sdp.sdp === 'string') {
-          sig.sdp.sdp = sig.sdp.sdp.replace(/[a-f0-9-]+\.local/gi, targetIp);
+          if (sig.candidate && typeof sig.candidate.candidate === 'string') {
+            sig.candidate.candidate = sig.candidate.candidate.replace(/[a-f0-9-]+\.local/gi, targetIp);
+          }
+          if (sig.sdp && typeof sig.sdp.sdp === 'string') {
+            sig.sdp.sdp = sig.sdp.sdp.replace(/[a-f0-9-]+\.local/gi, targetIp);
+          }
         }
 
         if (sig.from === 'phone') {

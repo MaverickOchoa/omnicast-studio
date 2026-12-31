@@ -150,9 +150,9 @@
   <script>
     // URL Parameters
     const urlParams = new URLSearchParams(window.location.search);
-    const activeChurch = urlParams.get('church') || '';
+    const activeChurch = urlParams.get('church') || 'default';
     let currentCamId = parseInt(urlParams.get('id') || urlParams.get('cam') || '1', 10);
-    if (![1, 2, 3, 4].includes(currentCamId)) currentCamId = 1;
+    if (![1, 2, 3, 4, 5].includes(currentCamId)) currentCamId = 1;
 
     let localStream = null;
     let peerConnection = null;
@@ -350,26 +350,33 @@
     // =========================================================================
     let camWebSocket = null;
     let wsFrameLoopRunning = false;
+    let wsRelayConnected = false;
     const sendCanvas = document.createElement('canvas');
     const sendCtx = sendCanvas.getContext('2d');
-    sendCanvas.width = 1280;
-    sendCanvas.height = 720;
+    sendCanvas.width = 960;
+    sendCanvas.height = 540;
 
     function initCamWebSocket() {
       if (camWebSocket) {
         try { camWebSocket.close(); } catch(e) {}
       }
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${proto}//${window.location.host}/api/cam/ws?role=sender&cam=${currentCamId}&church=${encodeURIComponent(activeChurch)}`;
+      const wsUrl = `${proto}//${window.location.host}/api/cam/ws?role=sender&cam=${currentCamId}&church=${encodeURIComponent(activeChurch || 'default')}`;
       camWebSocket = new WebSocket(wsUrl);
       camWebSocket.binaryType = 'arraybuffer';
       
       camWebSocket.onopen = () => {
+        wsRelayConnected = true;
         console.log('[Mobile Cam WS] Conectado a OmniCast Studio Video Relay');
+        sendTelemetry({ wsRelay: true });
+        if (currentTally === 'DISCONNECTED' || document.getElementById('tallySubText')?.textContent.includes('Conectando')) {
+          setTallyState(currentTally === 'DISCONNECTED' ? 'IDLE' : currentTally);
+        }
         if (!wsFrameLoopRunning) startWsFrameStreamLoop();
       };
       
       camWebSocket.onclose = () => {
+        wsRelayConnected = false;
         setTimeout(() => {
           if (localStream) initCamWebSocket();
         }, 2000);
@@ -411,7 +418,19 @@
           isSendingFrame = true;
           lastFrameSentTs = now;
           try {
-            sendCtx.drawImage(vid, 0, 0, 640, 360);
+            // Match phone aspect ratio cleanly inside 16:9 960x540 frame without stretching or quarter-cropping
+            const vw = vid.videoWidth;
+            const vh = vid.videoHeight;
+            const cw = sendCanvas.width;
+            const ch = sendCanvas.height;
+            sendCtx.fillStyle = '#000000';
+            sendCtx.fillRect(0, 0, cw, ch);
+            const scale = Math.min(cw / vw, ch / vh);
+            const dw = Math.round(vw * scale);
+            const dh = Math.round(vh * scale);
+            const dx = Math.round((cw - dw) / 2);
+            const dy = Math.round((ch - dh) / 2);
+            sendCtx.drawImage(vid, dx, dy, dw, dh);
             sendCanvas.toBlob((blob) => {
               if (!blob) {
                 isSendingFrame = false;
@@ -487,7 +506,11 @@
           stopWsFrameStreamLoop(); // WebRTC is active: stop software encoding to free 100% of mobile CPU
         } else if (peerConnection.connectionState === 'disconnected' || peerConnection.connectionState === 'failed') {
           isConnectedToStudio = false;
-          setTallyState('DISCONNECTED');
+          if (!wsRelayConnected) {
+            setTallyState('DISCONNECTED');
+          } else {
+            setTallyState(currentTally === 'DISCONNECTED' ? 'IDLE' : currentTally);
+          }
           startWsFrameStreamLoop(); // Fallback if WebRTC drops
         }
       };
